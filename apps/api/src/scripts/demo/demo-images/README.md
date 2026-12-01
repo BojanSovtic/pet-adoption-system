@@ -20,12 +20,12 @@ The seed (`pnpm dev:seed` or `pnpm qa:seed`) gives each demo pet up to 5 photos 
 You don't rename files by hand. [mapping.json](mapping.json) lists which downloaded file becomes which pet's photo, in order (the first is the main photo):
 
 ```json
-"max": ["dog.4048.jpg", "dog.4161.jpg"]
+"max": ["dog.4045.jpg", "dog.4161.jpg"]
 ```
 
 ```sh
 pnpm demo:images --dry-run   # show what would be copied
-pnpm demo:images             # copy, e.g. dog.4048.jpg → max.jpg, dog.4161.jpg → max-2.jpg
+pnpm demo:images             # copy, e.g. dog.4045.jpg → max.jpg, dog.4161.jpg → max-2.jpg
 ```
 
 - **Originals are kept:** the script copies; it doesn't rename.

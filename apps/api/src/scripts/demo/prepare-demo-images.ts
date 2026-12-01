@@ -10,7 +10,7 @@ import {
 
 /**
  * Copies downloaded images to the names the seed (pnpm dev:seed / qa:seed) looks for, as listed
- * in demo-images/mapping.json (e.g. "dog.4048.jpg" → "max.jpg"). The
+ * in demo-images/mapping.json (e.g. "dog.4045.jpg" → "max.jpg"). The
  * originals are kept. It never overwrites a different file and is safe to run
  * again. `--dry-run` only shows what it would do.
  */
