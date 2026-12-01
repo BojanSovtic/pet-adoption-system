@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-import { getErrorMessage } from '../../../lib/get-error-message';
 import { useFormValidation } from '../../../lib/use-form-validation';
+import { FormApiError } from '../../auth/components/form-api-error';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { isPetOwner } from '../../pets/utils/is-pet-owner';
 import {
@@ -223,9 +223,6 @@ const PetApplicationSection = ({ pet }: PetApplicationSectionProps) => {
   };
 
   const fieldError = validation.getError('message');
-  const errorMessage = mutation.error
-    ? getErrorMessage(mutation.error, t('form.error'))
-    : null;
 
   return (
     <form
@@ -286,11 +283,7 @@ const PetApplicationSection = ({ pet }: PetApplicationSectionProps) => {
         </div>
       </div>
 
-      {errorMessage && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage}
-        </p>
-      )}
+      <FormApiError error={mutation.error} fallback={t('form.error')} />
 
       <Button type="submit" className="w-full" disabled={mutation.isPending}>
         {mutation.isPending ? t('form.submitting') : t('form.submit')}

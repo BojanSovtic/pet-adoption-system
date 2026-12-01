@@ -64,7 +64,12 @@
     "APPLICANT_SUSPENDED": "The applicant's account is suspended, so this application can't be accepted. You can reject it.",
     "CANNOT_SUSPEND_ADMIN": "Administrators can't be suspended. Remove their admin role first.",
     "CANNOT_SUSPEND_SELF": "You can't suspend your own account.",
-    "USER_SUSPENDED": "The account is suspended. Reinstate it first."
+    "USER_SUSPENDED": "The account is suspended. Reinstate it first.",
+    "VERIFICATION_TOKEN_INVALID": "This confirmation link is no longer valid. It may have been used already or replaced by a newer one.",
+    "VERIFICATION_TOKEN_EXPIRED": "This confirmation link has expired.",
+    "EMAIL_ALREADY_VERIFIED": "Your email address is already confirmed.",
+    "EMAIL_DELIVERY_FAILED": "The email could not be sent. Please try again later.",
+    "EMAIL_NOT_VERIFIED": "Confirm your email address first: open the link we emailed you, or request a new one."
   },
   "validation": {
     "invalid": "This value is invalid.",

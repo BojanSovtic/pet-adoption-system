@@ -64,7 +64,12 @@
     "APPLICANT_SUSPENDED": "Nalog podnosioca je suspendovan, pa se zahtev ne može prihvatiti. Možeš da ga odbiješ.",
     "CANNOT_SUSPEND_ADMIN": "Administratori ne mogu biti suspendovani. Prvo ukloni administratorsku ulogu.",
     "CANNOT_SUSPEND_SELF": "Ne možeš da suspenduješ svoj nalog.",
-    "USER_SUSPENDED": "Nalog je suspendovan. Prvo vrati pristup."
+    "USER_SUSPENDED": "Nalog je suspendovan. Prvo vrati pristup.",
+    "VERIFICATION_TOKEN_INVALID": "Ovaj link za potvrdu više ne važi. Možda je već iskorišćen ili zamenjen novijim.",
+    "VERIFICATION_TOKEN_EXPIRED": "Ovaj link za potvrdu je istekao.",
+    "EMAIL_ALREADY_VERIFIED": "Tvoja email adresa je već potvrđena.",
+    "EMAIL_DELIVERY_FAILED": "Email nije poslat. Pokušaj ponovo kasnije.",
+    "EMAIL_NOT_VERIFIED": "Prvo potvrdi email adresu: otvori link koji smo ti poslali ili zatraži novi."
   },
   "validation": {
     "invalid": "Vrednost nije ispravna.",

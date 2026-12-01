@@ -34,7 +34,9 @@ export const shouldRetry = (failureCount: number, error: Error): boolean => {
  * - the session expired, was ended elsewhere, or the account was suspended
  *   (the API ended the session): the user is now signed out;
  * - the user is no longer an admin: the cached user (and its role) is stale,
- *   so refetch it and the admin navigation disappears.
+ *   so refetch it and the admin navigation disappears;
+ * - the email address is confirmed, or isn't, unlike in the cached user (e.g.
+ *   confirmed in another tab): refetch it, so the notice matches.
  */
 const handleUnauthenticated = (error: Error) => {
   if (!(error instanceof ApiError)) {
@@ -45,7 +47,11 @@ const handleUnauthenticated = (error: Error) => {
     setCurrentUser(queryClient, null);
   }
 
-  if (error.code === 'ADMIN_REQUIRED') {
+  if (
+    error.code === 'ADMIN_REQUIRED' ||
+    error.code === 'EMAIL_NOT_VERIFIED' ||
+    error.code === 'EMAIL_ALREADY_VERIFIED'
+  ) {
     void queryClient.invalidateQueries({ queryKey: currentUserQueryKey });
   }
 };

@@ -47,7 +47,8 @@ The same user can be an owner of some pets and an applicant for others.
 - Users register with a name, an email address and a password (8–128 characters).
 - Each email address can be registered only once. Email addresses are not case-sensitive.
 - Registering signs the user in straight away.
-- Registering also sends an email with a confirmation link. The link works once, for 24 hours. If the email can't be sent, the registration still succeeds. Signed-in users can request a new link (through the API; there is no page for it yet), which replaces the previous one. Accounts created before this existed count as confirmed.
+- Registering also sends an email with a confirmation link. The link works once, for 24 hours. If the email can't be sent, the registration still succeeds. The link opens a page where the user confirms with a button. Signed-in users can request a new link, which replaces the previous one. Accounts created before this existed count as confirmed.
+- Unconfirmed users see a notice on every page that says what they can't do yet and lets them request a new link. A form whose action is refused for this reason says so, keeps what was typed and offers the same.
 - An operator with access to the server can confirm the address of one account with `pnpm users:verify <email> --yes`, for accounts that can't receive the email (such as demo accounts). It is recorded in the audit log.
 - Until they confirm their email address, users can't post a new pet, apply for a pet, or send messages (neither start a conversation nor reply). This includes admins. Everything else stays available: browsing, profiles, reading their applications and conversations, deciding on or withdrawing applications, and managing the pets they already posted.
 - Users sign in with email and password and stay signed in for 7 days, or until they sign out.
@@ -157,7 +158,6 @@ Text-only conversations between a pet's owner and someone interested in that pet
 Not supported today:
 
 - Users can't report listings or accounts to admins; admins act on what they find themselves (see [Administration](#administration)).
-- Email confirmation has no page in the web app yet, and the app doesn't explain the restrictions on unconfirmed users.
 - No password reset, account editing or account deletion.
 - No sign-in with Google, GitHub or other providers.
 - Messaging is basic: no notifications (email or in-app), unread counts, live updates or attachments, and users can't block each other or report messages.

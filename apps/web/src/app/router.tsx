@@ -19,6 +19,7 @@ import { LoginPage } from '../features/auth/pages/login-page';
 import { ConversationPage } from '../features/messages/pages/conversation-page';
 import { ConversationsPage } from '../features/messages/pages/conversations-page';
 import { RegisterPage } from '../features/auth/pages/register-page';
+import { VerifyEmailPage } from '../features/auth/pages/verify-email-page';
 import { PetsPage } from '../features/pets/pages/pets-page';
 import { PetDetailsPage } from '../features/pets/pages/pet-details-page';
 import { MyPetsPage } from '../features/pets/pages/my-pets-page';
@@ -80,6 +81,8 @@ export const routes: RouteObject[] = [
           },
           { path: '/login', element: <LoginPage /> },
           { path: '/register', element: <RegisterPage /> },
+          // The link in the confirmation email (the API builds it).
+          { path: '/verify-email', element: <VerifyEmailPage /> },
           {
             path: '*',
             element: <NotFoundPage />,

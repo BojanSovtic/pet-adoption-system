@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { PawPrint } from 'lucide-react';
 
+import { EmailVerificationNotice } from '../features/auth/components/email-verification-notice';
 import { UserMenu } from '../features/auth/components/user-menu';
 import { LanguageSelect } from './language-select';
 
@@ -40,6 +41,8 @@ const AppShell = ({ children }: AppShellProps) => {
           </div>
         </div>
       </header>
+
+      <EmailVerificationNotice />
 
       <main
         id="main-content"

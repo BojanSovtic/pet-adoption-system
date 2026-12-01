@@ -60,7 +60,7 @@ Recorded so they aren't rediscovered; none blocks deployment.
 
 ## Next steps
 
-**In progress (2026-11-27): email confirmation, phases 1–5 of 7 done (no web page yet).**
+**In progress (2026-11-27): email confirmation, implemented (API and web), not deployed.**
 
 - Phase 1: users have `emailVerifiedAt` (new: `null`; older users without the field count as confirmed, so no migration), and the auth responses (`register`, `login`, `/auth/me`) and the admin user list include `emailVerified`. Sign-in works as before.
 - Phase 2: `core/email/` (`EmailSender`, chosen by `EMAIL_DRIVER`): memory (API tests), outbox files (development, QA, E2E) and Brevo's HTTPS API (provisional provider: Render Free blocks SMTP, and `pages.dev` has no DNS for a sending domain). The Brevo driver has only been tested against a mocked `fetch`; real delivery is unverified.
@@ -69,8 +69,8 @@ Recorded so they aren't rediscovered; none blocks deployment.
 - Phase 4 (2026-12-01): `requireVerifiedEmail` refuses new listings, applications and messages from unconfirmed users (403 `EMAIL_NOT_VERIFIED`; architecture.md §3a). E2E users confirm through the outbox email.
 - Phase 5 (2026-12-01): `pnpm users:verify <email>` (operator command, audited); `dev:seed` and `qa:seed` confirm their accounts with it; QA writes emails to `/tmp/pet-adoption-outbox` in its API container. Checked with the real commands against throwaway local servers, the production flow included (pointed at a local API). **Not run:** the Docker containers (Docker was not running) and anything against production.
 - **`prod:seed` takes two confirmed runs:** the first registers the accounts and stops; the operator confirms each with `users:verify`; the second adds the rest. Each confirmed run uses up to 12 of the 20 sign-ins and registrations allowed per 15 minutes, so wait between runs. **Before it:** registering sends real emails to `@demo.example.com`, which can't receive them; the bounces count against the Brevo account. Decide first (e.g. seed before email sending is live, or use addresses that receive mail).
-- **Don't deploy phases 3 and 4 without the web page:** every new registration sends a real email whose link opens `/verify-email`, which doesn't exist yet. The web also has no translations yet for `VERIFICATION_TOKEN_INVALID`, `VERIFICATION_TOKEN_EXPIRED`, `EMAIL_ALREADY_VERIFIED`, `EMAIL_DELIVERY_FAILED` and `EMAIL_NOT_VERIFIED`, and the manual QA cases are still to be written.
-- Next phase: to be agreed (the web page).
+- Phase 6 (2026-12-01): the `/verify-email` page, resending, the notice for unconfirmed users, `EMAIL_NOT_VERIFIED` in the forms, and `en`/`sr` texts. Deploy the API and the web together. The manual QA cases are still to be written.
+- Remaining before deployment: the Render settings above, a first real email through Brevo, and the decision about the demo accounts. Known: the toast library's success colours are slightly below AA contrast (4.25:1), on every success toast.
 
 **Current (2026-11-25): demo data for the live site.** The seed (`apps/api/src/scripts/demo/seed-demo.ts`) can now target the live demo: `pnpm prod:seed` is a dry run; changing it needs `--confirm-prod --confirm-host=<host>`, a private `DEMO_PASSWORD`, and runs a read-only preflight first (`seed-demo.ts`; the public README deliberately doesn't document it). Verified on QA with a copy pointed at QA (confirmed run, rerun, duplicate pet, visitor application, taken address) and by a production dry run (35 planned changes, no problems, nothing changed). **Production has not been seeded.** Before the real run:
 

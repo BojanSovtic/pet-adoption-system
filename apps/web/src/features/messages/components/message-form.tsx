@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-import { getErrorMessage } from '../../../lib/get-error-message';
 import { useFormValidation } from '../../../lib/use-form-validation';
+import { FormApiError } from '../../auth/components/form-api-error';
 
 const messageFormSchema = z.object({
   body: z
@@ -79,9 +79,6 @@ const MessageForm = ({
     [hint ? hintId : null, fieldError ? errorId : null]
       .filter(Boolean)
       .join(' ') || undefined;
-  const errorMessage = mutation.error
-    ? getErrorMessage(mutation.error, t('form.error'))
-    : null;
 
   return (
     <form
@@ -131,11 +128,7 @@ const MessageForm = ({
         </div>
       </div>
 
-      {errorMessage && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage}
-        </p>
-      )}
+      <FormApiError error={mutation.error} fallback={t('form.error')} />
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={mutation.isPending}>
