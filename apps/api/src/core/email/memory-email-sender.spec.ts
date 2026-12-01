@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createEmailSender } from './create-email-sender';
-import { emailSender } from './index';
+import { emailDriver, emailSender } from './index';
 import {
   createMemoryEmailSender,
   isMemoryEmailSender,
@@ -63,8 +63,8 @@ describe('createMemoryEmailSender', () => {
 });
 
 describe('the app email sender in API tests', () => {
-  it('is a memory sender', () => {
-    expect(isMemoryEmailSender(emailSender)).toBe(true);
+  it('uses the memory driver', () => {
+    expect(isMemoryEmailSender(emailDriver)).toBe(true);
   });
 
   // The two tests below run in order: the first sends, the second must not

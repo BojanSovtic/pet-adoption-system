@@ -47,6 +47,7 @@ The same user can be an owner of some pets and an applicant for others.
 - Users register with a name, an email address and a password (8–128 characters).
 - Each email address can be registered only once. Email addresses are not case-sensitive.
 - Registering signs the user in straight away.
+- Registering also sends an email with a confirmation link. The link works once, for 24 hours. If the email can't be sent, the registration still succeeds. Signed-in users can request a new link (through the API; there is no page for it yet), which replaces the previous one. Accounts created before this existed count as confirmed. Confirming has no effect on what a user may do yet.
 - Users sign in with email and password and stay signed in for 7 days, or until they sign out.
 - Repeated sign-in attempts are slowed down: too many attempts in a short time are temporarily refused.
 - Pages that need an account (posting a pet, editing a pet, My pets, the applications page, messages, member profiles) send visitors to the sign-in page and return them afterwards.
@@ -147,14 +148,15 @@ Text-only conversations between a pet's owner and someone interested in that pet
 - **Account menu:** signed-in users open a menu from their name in the header with My pets, Add a pet, Applications, Messages, My profile, Admin (admins only) and Sign out. It works with mouse, touch and keyboard, closes on Escape (focus returns to the button), on a click outside, when focus leaves it, and after choosing an item. Visitors see Sign in and Register instead.
 - The interface is available in English and Serbian. A language selector in the header switches it, and the browser remembers the choice. English is the default.
 - The server sends error codes, not text; the app turns them into translated messages.
-- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day; other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
+- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day; other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
 
 ## Known limitations
 
 Not supported today:
 
 - Users can't report listings or accounts to admins; admins act on what they find themselves (see [Administration](#administration)).
-- No email verification, password reset, account editing or account deletion.
+- Email confirmation has no page in the web app yet, and unconfirmed users have no restrictions.
+- No password reset, account editing or account deletion.
 - No sign-in with Google, GitHub or other providers.
 - Messaging is basic: no notifications (email or in-app), unread counts, live updates or attachments, and users can't block each other or report messages.
 - Public profiles show only the name, join date and listed pets; there is no bio or other profile information.

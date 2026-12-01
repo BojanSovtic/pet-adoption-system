@@ -38,6 +38,11 @@ export type LoginInput = {
   password: string;
 };
 
+/** The token from the link in the verification email. */
+export type ConfirmEmailInput = {
+  token: string;
+};
+
 /**
  * What one signed-in user may see about another (`GET /api/users/:id`).
  * Deliberately small: no email, role, suspension or other account data. The

@@ -4,6 +4,7 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   USER_NAME_MAX_LENGTH,
+  type ConfirmEmailInput,
   type LoginInput,
   type RegisterInput,
 } from '@pet-adoption/models';
@@ -29,3 +30,9 @@ export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
 }) satisfies z.ZodType<LoginInput>;
+
+// Only the type: the service checks the token's format, so that every
+// unusable token gets the same VERIFICATION_TOKEN_INVALID.
+export const confirmEmailSchema = z.object({
+  token: z.string(),
+}) satisfies z.ZodType<ConfirmEmailInput>;

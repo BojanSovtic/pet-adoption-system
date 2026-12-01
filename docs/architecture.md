@@ -52,6 +52,7 @@ flowchart LR
   - `brevo` (production, where it is the only driver allowed and is required): Brevo's transactional HTTPS API with the built-in `fetch` (Render's free instances block SMTP), a 10-second timeout, and `BREVO_API_KEY`/`EMAIL_FROM` checked at startup. Failures are `EmailDeliveryError`s that contain only the kind of failure, the HTTP status and Brevo's error code.
   - `outbox` (the default in development, QA and E2E): one JSON file per email in `EMAIL_OUTBOX_DIR` (default `apps/api/outbox`, git-ignored; E2E uses a temporary directory), written under a temporary name and then renamed. File names are the time plus a UUID.
   - `memory` (the API tests only; `test/setup.ts` sets it): kept in memory, read with `sentEmails()` from `test/email-capture.ts`, cleared after each test.
+  - A daily cap wraps the driver (`daily-capped-email-sender.ts`, 250 attempts per UTC day). It is a soft safeguard below the provider's quota: the count is in process memory, so a restart resets it.
   - Drivers write no logs. Callers log only the receipt id, never recipients, contents or links.
 - **A replica set is required.** Adoption decisions use transactions, which a standalone MongoDB rejects, so `connectDatabase` refuses to start without one.
   - **Development:** `docker-compose.yml` runs a single-node replica set.
@@ -121,7 +122,7 @@ flowchart TB
 
   router -- "/api/health" --> health["{ status: 'ok' }"]
   router -- "/api/ready" --> ready["MongoDB ping<br/>→ { status: 'ok' } or 503 DATABASE_UNAVAILABLE"]
-  router -- "/api/auth/*" --> rate["rate limiters<br/>(login, register only)"]
+  router -- "/api/auth/*" --> rate["rate limiters<br/>(login, register, email verification)"]
   router -- "GET /api/pets/mine<br/>POST/PUT/DELETE /api/pets/*<br/>all /api/applications/*<br/>POST /api/pets/:id/applications<br/>all /api/conversations/*<br/>POST /api/pets/:id/conversations<br/>GET /api/users/:id[/pets]" --> auth["requireAuth<br/>reads the user (role, suspension) now<br/>missing → 401 UNAUTHENTICATED<br/>suspended → session ended,<br/>403 ACCOUNT_SUSPENDED"]
   auth -- "changes" --> userrate["per-user write limits (user id from the session)<br/>applications / new pets / photo uploads / messages / other changes<br/>burst + daily window → 429 RATE_LIMITED"]
   router -- "/api/admin/* (every path,<br/>router-level)" --> admin["requireAdmin<br/>requireAuth, then role = admin<br/>→ 401 / 403 ADMIN_REQUIRED<br/>+ per-admin rate limits<br/>→ 429 RATE_LIMITED"]
@@ -146,10 +147,10 @@ flowchart TB
 - **Controllers stay thin.** They read params and session, call a service, and map "not found" to `NotFoundError`. Services hold the database access.
 - **Errors leave through one place.** Every error, including rate-limit, validation and origin errors, reaches `errorHandler`. Response bodies are always `{ code, details? }`; the web translates `code`.
 - **Not every route has every step.**
-  - Body validation runs only on routes with a JSON body (`POST /pets`, `PUT /pets/:id`, `POST /pets/:petId/applications`, `POST /pets/:petId/conversations`, `POST /conversations/:id/messages`, `POST /auth/register`, `POST /auth/login`, `PUT /admin/users/:id/role`).
+  - Body validation runs only on routes with a JSON body (`POST /pets`, `PUT /pets/:id`, `POST /pets/:petId/applications`, `POST /pets/:petId/conversations`, `POST /conversations/:id/messages`, `POST /auth/register`, `POST /auth/login`, `POST /auth/email-verification/confirm`, `PUT /admin/users/:id/role`).
   - `requireAuth` runs on pet create, update, delete and photo routes, on every application and conversation route and on the profile routes, *before* validation, so anonymous requests get 401 whatever the body.
   - `requireAdmin` is mounted on the whole `/api/admin` router (`router.use`), so it also runs for admin paths that match no route: access is denied by default. The admin rate limits run right after it (§5b).
-  - Rate limiting runs on `register`/`login` (per IP and per IP+email), on every admin request (per admin account), on every other change after `requireAuth` (per user, five kinds with a burst and a daily window), and on all changes outside `/api/auth` per IP before the body is read. Values: `USER_WRITE_LIMITS` / `WRITES_PER_IP` in `core/middleware/rate-limit.ts`.
+  - Rate limiting runs on `register`/`login` (per IP and per IP+email; new accounts also per IP and day), on confirming an email address (per IP), on every admin request (per admin account), on every other change after `requireAuth` (per user, six kinds with a burst and a daily window), and on all changes outside `/api/auth` per IP before the body is read. Values: `USER_WRITE_LIMITS` / `WRITES_PER_IP` in `core/middleware/rate-limit.ts`.
   - Photo uploads (`POST /pets/:id/images`, `PUT /pets/:id/image`) check the upload rate limit, then ownership (and free slots), before `multer` reads the multipart body. At most 2 images are processed at once per API process. The controller then runs `processPetImage` (magic bytes → `sharp` header check, ≤ 40 MP → re-encode without metadata, EXIF rotation applied, ≤ 2000 px) before anything is stored; the uploaded bytes are never saved.
 - **Ownership is enforced in the query itself:** `findOneAndUpdate` / `findOneAndDelete` with `{ _id, owner: userId }`. When nothing matches, a second `exists` check decides between 403 `NOT_PET_OWNER` and 404 `PET_NOT_FOUND`. Pets are public, so this reveals nothing private.
 - **`GET /api/pets` is paginated.** The query string is validated by `petListQuerySchema` (through `parseInput`), giving the same `VALIDATION_FAILED` errors as bodies.
@@ -180,7 +181,7 @@ apps/api/src/
   test/                        shared test setup and helpers
 ```
 
-- **Files are `<entity>.<role>.ts`** (`pet.routes.ts`, `pet.controller.ts`, `pet.schema.ts`, `pet.service.ts`, `pet.model.ts`), with specs next to them. A feature has only the roles it needs: `users` has no input schema of its own, and `auth` has no model (it uses `users`). Feature-specific helpers get a descriptive name in that feature (`pet-image.ts`, `user-role.service.ts`).
+- **Files are `<entity>.<role>.ts`** (`pet.routes.ts`, `pet.controller.ts`, `pet.schema.ts`, `pet.service.ts`, `pet.model.ts`), with specs next to them. A feature has only the roles it needs: `users` has no input schema of its own, and `auth` has no user model of its own (it uses `users`). Feature-specific helpers get a descriptive name in that feature (`pet-image.ts`, `user-role.service.ts`).
 - **Roles:**
   - *routes*: the path and the middleware order (auth, rate limit, `validateBody`) before `asyncHandler(controller)`;
   - *controller*: reads params, query (`parseInput`) and the session user, calls a service, picks the status code;
@@ -229,7 +230,14 @@ sequenceDiagram
   end
 ```
 
-Registration (`POST /api/auth/register`) follows the same path with only the per-IP limiter. It runs `registerWithPassword`, which hashes with Argon2id and calls `createUser`. A duplicate email is caught by the unique index and returns 409 `EMAIL_ALREADY_REGISTERED`. On success it calls the same `startUserSession`, so registering signs the user in.
+Registration (`POST /api/auth/register`) follows the same path with only the per-IP limiters (attempts per 15 minutes, new accounts per day). It runs `registerWithPassword`, which hashes with Argon2id and calls `createUser`. A duplicate email is caught by the unique index and returns 409 `EMAIL_ALREADY_REGISTERED`. On success it calls the same `startUserSession`, so registering signs the user in, and then sends the verification email. A failure there is logged and doesn't fail the registration.
+
+**Email verification** (`features/auth/email-verification.service.ts`). The web page the link opens and any restrictions on unconfirmed users don't exist yet.
+
+- **Token:** 32 random bytes (base64url), valid for 24 hours. Only its SHA-256 hash is stored. The email links to `<CORS_ORIGIN>/verify-email#token=…`: the fragment is never sent to a server. The email is in English and Serbian and contains nothing the user typed.
+- **Issuing** (registration and `POST /api/auth/email-verification/resend`, signed in): one transaction locks the user (`lockUnverifiedUser`), deletes the old token and stores the new one; the email goes out after the commit. Concurrent requests run one after another, and the last token is the only valid one; the unique index on `user` backs this up. Resend answers 204, 409 `EMAIL_ALREADY_VERIFIED` (nothing is sent) or 503 `EMAIL_DELIVERY_FAILED` (the user can retry; the previous link no longer works).
+- **Confirming** (`POST /api/auth/email-verification/confirm` with `{ token }`, no session needed and none started): one transaction deletes the token if it hasn't expired and sets `emailVerifiedAt` only if it is `null`. The deletion makes it single-use: of simultaneous requests one succeeds (204), the others get 400 `VERIFICATION_TOKEN_INVALID`, like unknown and malformed tokens. An expired token gets 400 `VERIFICATION_TOKEN_EXPIRED` until the TTL index removes it.
+- **Logs** contain the user id, the receipt id and the kind of failure only.
 
 ### 3b. Who am I? / logout
 
@@ -325,6 +333,13 @@ erDiagram
     date createdAt
     date updatedAt
   }
+  EMAIL_VERIFICATION_TOKEN {
+    ObjectId _id PK
+    ObjectId user UK "ref User; unique, so at most one token per user"
+    string tokenHash UK "SHA-256 hex; the token itself is never stored"
+    date expiresAt "24 hours after creation; TTL index removes it 7 days later"
+    date createdAt
+  }
   ADMIN_AUDIT {
     ObjectId _id PK
     number seq UK "1, 2, 3, ... chain position"
@@ -398,6 +413,7 @@ erDiagram
     string body "1-2000 chars, trimmed"
     date createdAt "no updatedAt: messages never change"
   }
+  USER ||--o| EMAIL_VERIFICATION_TOKEN : "confirms with (user)"
   USER ||--o{ PET : "owns (owner)"
   USER ||--o{ ADOPTION_APPLICATION : "submits (applicant)"
   USER ||--o{ ADOPTION_APPLICATION : "receives (petOwner)"

@@ -23,10 +23,12 @@ export type EmailSender = {
   send: (message: EmailMessage) => Promise<SentEmailReceipt>;
 };
 
-export type EmailDeliveryFailure = 'rejected' | 'network' | 'timeout';
+export type EmailDeliveryFailure =
+  'rejected' | 'network' | 'timeout' | 'daily-cap';
 
 /**
- * A provider didn't accept an email. The message names only the provider,
+ * A provider (or the app's own daily cap, see daily-capped-email-sender.ts)
+ * didn't accept an email. The message names only the provider,
  * the kind of failure, the HTTP status and the provider's error code: never
  * the recipient, the contents or the API key, so it is safe to log.
  */

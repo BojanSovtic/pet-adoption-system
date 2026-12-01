@@ -1,4 +1,4 @@
-import { mongo, type Types } from 'mongoose';
+import { mongo, type ClientSession, type Types } from 'mongoose';
 import type { PublicUserProfile, User, UserRole } from '@pet-adoption/models';
 
 import { ConflictError } from '../../core/errors/app-error';
@@ -87,6 +87,37 @@ export const findAuthState = async (
         emailVerified: isEmailVerified(user),
       }
     : null;
+};
+
+/**
+ * Writes to the user as the first step of a transaction and returns it, if
+ * its email address isn't confirmed (`null` otherwise). Like `lockPet`:
+ * concurrent transactions on the same user conflict and run one after
+ * another. `$type`: a plain `null` would also match accounts without the
+ * field, which count as confirmed.
+ */
+export const lockUnverifiedUser = async (
+  session: ClientSession,
+  id: string,
+): Promise<StoredUser | null> => {
+  return UserModel.findOneAndUpdate(
+    { _id: id, emailVerifiedAt: { $type: 'null' } },
+    { $currentDate: { updatedAt: true } },
+    { session, timestamps: false, returnDocument: 'after' },
+  ).lean<StoredUser>();
+};
+
+/** Does nothing if the address is already confirmed, so the date is kept. */
+export const markEmailVerified = async (
+  session: ClientSession,
+  id: Types.ObjectId,
+  verifiedAt: Date,
+): Promise<void> => {
+  await UserModel.updateOne(
+    { _id: id, emailVerifiedAt: { $type: 'null' } },
+    { emailVerifiedAt: verifiedAt },
+    { session },
+  );
 };
 
 /** The only query that loads the password hash; use it for sign-in only. */

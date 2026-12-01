@@ -53,6 +53,13 @@ export class TooManyRequestsError extends AppError {
   }
 }
 
+export class ServiceUnavailableError extends AppError {
+  constructor(code: string) {
+    super(code, 503);
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
 export class ValidationError extends AppError {
   constructor(details: ValidationIssue[]) {
     super('VALIDATION_FAILED', 400, details);

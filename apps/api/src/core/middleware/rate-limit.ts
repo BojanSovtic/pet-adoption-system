@@ -13,7 +13,21 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const WINDOW_MS = 15 * MINUTE;
 // The override (E2E only) fails at startup if malformed or set in production.
-const AUTH_ATTEMPTS_PER_IP = readAuthAttemptsPerIpOverride() ?? 20;
+const authAttemptsOverride = readAuthAttemptsPerIpOverride();
+const AUTH_ATTEMPTS_PER_IP = authAttemptsOverride ?? 20;
+/**
+ * New accounts per IP address and day. Each one sends an email to an address
+ * the caller chose, and the 15-minute limit alone would allow 1,920 a day.
+ * Only successful registrations count; generous because users behind one NAT
+ * share it.
+ */
+const REGISTRATIONS_PER_IP_AND_DAY = authAttemptsOverride ?? 20;
+/**
+ * Email confirmations per IP address. Guessing a 256-bit token is hopeless
+ * anyway; this bounds the database work. Separate from the sign-in budget, so
+ * opening links can't keep anyone from signing in.
+ */
+const EMAIL_CONFIRMATIONS_PER_IP = 20;
 const FAILED_LOGINS_PER_ACCOUNT_AND_IP = 5;
 
 /**
@@ -53,6 +67,8 @@ type Window = { limit: number; windowMs: number };
  * - Messages (starting a conversation or replying): a real exchange about
  *   a pet is a few messages at a time; 30 in 10 minutes and 300 a day keeps
  *   a back-and-forth comfortable but stops message floods and spam runs.
+ * - Verification email resends: 3 in 15 minutes and 10 a day cover a lost
+ *   or late email without letting an account mail its address endlessly.
  * - Other changes (edit or delete a pet, delete photos, accept/reject/
  *   withdraw applications): cheap and bounded by the data a user owns; 60 in
  *   10 minutes, 500 a day only stops runaway scripts.
@@ -73,6 +89,10 @@ export const USER_WRITE_LIMITS = {
   messageSend: {
     burst: { limit: 30, windowMs: 10 * MINUTE },
     sustained: { limit: 300, windowMs: DAY },
+  },
+  verificationResend: {
+    burst: { limit: 3, windowMs: 15 * MINUTE },
+    sustained: { limit: 10, windowMs: DAY },
   },
   otherWrite: {
     burst: { limit: 60, windowMs: 10 * MINUTE },
@@ -133,6 +153,24 @@ export const authIpRateLimit = rateLimit({
   ...sharedOptions,
   limit: AUTH_ATTEMPTS_PER_IP,
   store: ipStore,
+});
+
+/** See REGISTRATIONS_PER_IP_AND_DAY. After `authIpRateLimit`, which counts every attempt. */
+export const registrationDailyRateLimit = rateLimit({
+  ...sharedOptions,
+  windowMs: DAY,
+  limit: REGISTRATIONS_PER_IP_AND_DAY,
+  identifier: 'registrations-per-ip',
+  skipFailedRequests: true,
+  store: createStore(),
+});
+
+/** POST /api/auth/email-verification/confirm, which needs no session. */
+export const confirmEmailRateLimit = rateLimit({
+  ...sharedOptions,
+  limit: EMAIL_CONFIRMATIONS_PER_IP,
+  identifier: 'email-confirmations-per-ip',
+  store: createStore(),
 });
 
 /**
@@ -196,6 +234,9 @@ export const petCreateRateLimit = userWriteRateLimit('petCreate');
 export const photoUploadRateLimit = userWriteRateLimit('photoUpload');
 /** POST /api/pets/:petId/conversations and POST /api/conversations/:id/messages. */
 export const messageSendRateLimit = userWriteRateLimit('messageSend');
+/** POST /api/auth/email-verification/resend. */
+export const verificationResendRateLimit =
+  userWriteRateLimit('verificationResend');
 /** Editing/deleting pets and photos; accepting, rejecting, withdrawing applications. */
 export const otherWriteRateLimit = userWriteRateLimit('otherWrite');
 

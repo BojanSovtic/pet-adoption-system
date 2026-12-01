@@ -1,6 +1,6 @@
 import { afterEach } from 'vitest';
 
-import { emailSender } from '../core/email';
+import { emailDriver } from '../core/email';
 import {
   isMemoryEmailSender,
   type CapturedEmail,
@@ -8,11 +8,11 @@ import {
 } from '../core/email/memory-email-sender';
 
 const memorySender = (): MemoryEmailSender => {
-  if (!isMemoryEmailSender(emailSender)) {
+  if (!isMemoryEmailSender(emailDriver)) {
     throw new Error('The API tests must run with EMAIL_DRIVER=memory');
   }
 
-  return emailSender;
+  return emailDriver;
 };
 
 // Registered for every spec file that imports this helper (like Testing
