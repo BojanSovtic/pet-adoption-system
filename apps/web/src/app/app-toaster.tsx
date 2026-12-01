@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { Toaster } from 'sonner';
@@ -11,6 +11,13 @@ import { Toaster } from 'sonner';
 // not take focus until the stack expands.
 const closeButtonClassName =
   'static! order-last -my-1.5 -mr-1.5 size-8! shrink-0 transform-none! rounded-md! border-transparent! bg-transparent! hover:bg-current/10! [&_svg]:pointer-events-none [[data-front=false][data-expanded=false]_&]:invisible';
+
+// Sonner's variables for the text, icon and close button of these toasts. Only
+// the types the app uses: Sonner's info and warning text also miss 4.5:1.
+const toasterStyle = {
+  '--success-text': 'var(--toast-success)',
+  '--error-text': 'var(--toast-error)',
+} as CSSProperties;
 
 // Sonner returns focus to where it was when focus leaves the toasts, but not
 // when the focused button is removed, so the button gives focus up first.
@@ -29,6 +36,7 @@ const AppToaster = () => {
         position="top-right"
         richColors
         closeButton
+        style={toasterStyle}
         icons={{ close: <X aria-hidden="true" className="size-4" /> }}
         toastOptions={{
           closeButtonAriaLabel: t('closeNotification'),

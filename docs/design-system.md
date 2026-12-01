@@ -44,7 +44,7 @@ Defined once in `styles/tokens.css`:
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Surfaces / text      | `background`, `foreground`, `card`, `muted`, `muted-foreground`, `popover`                                               |
 | Brand                | `primary`, `primary-hover`, `primary-foreground`, `secondary(-foreground)`, `accent(-foreground)`                        |
-| Feedback             | `destructive`, `destructive-subtle`, `success`, `success-subtle`, `warning`, `warning-subtle`                            |
+| Feedback             | `destructive`, `destructive-subtle`, `success`, `success-subtle`, `warning`, `warning-subtle`; as variables only: `--toast-success`, `--toast-error` |
 | Lines                | `border` (dividers, cards), `input` (form controls), `ring` (focus)                                                      |
 | Radius               | `rounded-sm` 6px · `rounded-md` 8px (controls) · `rounded-lg` 12px (cards) · `rounded-xl` 16px · `rounded-full` (badges) |
 | Shadow               | `shadow-card` (resting surfaces), `shadow-raised` (hover, floating)                                                      |

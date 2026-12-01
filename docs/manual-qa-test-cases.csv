@@ -187,3 +187,17 @@ Cleanup: an adopted pet can't be deleted; `pnpm qa:reset --yes` and `pnpm qa:see
 2. Click ""Save changes"".
 3. Check the pet page, the card on /pets and on My pets.
 4. Edit again, click ""Add photos"", choose one file, click ""Set as main"" on the new tile and save.","The chosen tile moves to the front and is marked ""Main photo""; the others keep their order. After saving (""Pet updated successfully.""), the chosen photo is the large photo and first thumbnail on the pet page and the photo on the card. In step 4 the newly uploaded photo becomes the main photo after saving.","Release","Partially covered","uploads; pets"
+"UI-001","High","Notifications","Close a notification by hand","QA seeded. A desktop window and a 375 px window or a touch device. Signed out.","1. Sign in as Adopter and click the X on the welcome toast straight away.
+2. Sign out, and don't touch the toast.
+3. Repeat step 1 on the touch device or at 375 px. Before closing the toast, look at its layout and tap its text.
+4. Switch to ""Srpski"", sign out and sign in again.","1. The toast closes at once and nothing under it is clicked. 2. The toast closes by itself after about 4 seconds. 3. The X is fully visible, doesn't cover the message and causes no horizontal scrolling. Tapping the text doesn't close the toast; tapping the X does. 4. The message is in Serbian, is easy to read on its background, and the X works the same (a screen reader calls it ""Zatvori obaveštenje"", in English ""Close notification"").","Release","Partially covered","routing; i18n"
+"UI-002","Medium","Notifications","Close a notification with the keyboard","Desktop. Signed in as Adopter, on a conversation page (MSG-001).","1. Send a message, click into the message box, and while ""Message sent."" is showing press Alt+T, then Tab twice.
+2. Press Enter.
+3. Repeat step 1, then press Space.","The X gets a visible focus outline. Enter and Space each close the toast and put focus back in the message box.","Release","Partially covered","routing"
+"UI-003","Medium","Notifications","Close one of several notifications","Desktop. Signed in as Adopter, on a conversation page (MSG-001).","1. Send two messages quickly, then move the pointer over the toasts.
+2. Click the X on the lower toast.
+3. Move the pointer away and wait.","1. The toasts spread out and stay open under the pointer, each with its own X. 2. Only that toast closes. 3. The other one closes by itself.","Release","Partially covered","routing"
+"UI-004","Medium","Layout","The footer shows the demo notice and the source link","A desktop window and a 375 px window. Signed out.","1. Open /pets and scroll to the end, then open /login and /does-not-exist.
+2. Press Tab until the footer link has focus, then press Enter.
+3. Go back and repeat step 1 at 375 px.
+4. Switch to ""Srpski"".","1. Every page ends with ""This is a demo portfolio project, not a real adoption service. Please don't enter real personal data."" and ""Source code on GitHub"". On short pages the footer is at the bottom of the window. 2. The link shows a focus outline and opens https://github.com/BojanSovtic/pet-adoption-system in the same tab. 3. The link is below the notice, nothing is cut off and there is no horizontal scrolling. 4. ""Ovo je demo portfolio projekat i nije prava služba za udomljavanje. Ne unosi stvarne lične podatke."" and ""Izvorni kod na GitHub-u"".","Release","Partially covered","routing; i18n"
