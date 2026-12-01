@@ -19,7 +19,7 @@ flowchart LR
 
   browser(["Browser"])
   operator(["Operator with server access"])
-  cli["pnpm admin:grant / admin:revoke / audit:verify<br/>apps/api/src/scripts/"]
+  cli["pnpm admin:grant / admin:revoke / users:verify / audit:verify<br/>apps/api/src/scripts/"]
   mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>adminaudits, auditchainheads,<br/>rolechangeguards")]
 
   browser -- "loads SPA" --> web
@@ -50,7 +50,7 @@ flowchart LR
   - **Kept for existing clients:** `PUT /api/pets/:id/image` replaces all photos with one; `DELETE /api/pets/:id/image` removes all.
 - **Email goes through one small interface.** `core/email/` defines `EmailSender` (`send({ to, subject, text, html })`, which resolves with a receipt id). Application code uses `emailSender` from `core/email/index.ts`, and `EMAIL_DRIVER` (`core/config/email-config.ts`) picks the implementation at startup:
   - `brevo` (production, where it is the only driver allowed and is required): Brevo's transactional HTTPS API with the built-in `fetch` (Render's free instances block SMTP), a 10-second timeout, and `BREVO_API_KEY`/`EMAIL_FROM` checked at startup. Failures are `EmailDeliveryError`s that contain only the kind of failure, the HTTP status and Brevo's error code.
-  - `outbox` (the default in development, QA and E2E): one JSON file per email in `EMAIL_OUTBOX_DIR` (default `apps/api/outbox`, git-ignored; E2E uses a temporary directory), written under a temporary name and then renamed. File names are the time plus a UUID.
+  - `outbox` (the default in development, QA and E2E): one JSON file per email in `EMAIL_OUTBOX_DIR` (default `apps/api/outbox`, git-ignored and kept out of Docker builds; E2E uses a temporary directory, QA `/tmp/pet-adoption-outbox` in its API container: writable for the non-root user and not under the public `/app/uploads`), written under a temporary name and then renamed. File names are the time plus a UUID.
   - `memory` (the API tests only; `test/setup.ts` sets it): kept in memory, read with `sentEmails()` from `test/email-capture.ts`, cleared after each test.
   - A daily cap wraps the driver (`daily-capped-email-sender.ts`, 250 attempts per UTC day). It is a soft safeguard below the provider's quota: the count is in process memory, so a restart resets it.
   - Drivers write no logs. Callers log only the receipt id, never recipients, contents or links.
@@ -175,7 +175,7 @@ apps/api/src/
   core/                        infrastructure with no business rules
     config/ email/ errors/ logging/ middleware/ storage/
   scripts/                     command-line tools run with tsx, not part of the bundle
-    admin/                     admin:grant / admin:revoke, audit:verify
+    admin/                     admin:grant / admin:revoke, users:verify, audit:verify
     demo/                      dev:seed / qa:seed / prod:seed, demo photos
     qa/                        the Docker QA stack (qa:up, qa:reset, ...)
   test/                        shared test setup and helpers
@@ -237,6 +237,8 @@ Registration (`POST /api/auth/register`) follows the same path with only the per
 - **Token:** 32 random bytes (base64url), valid for 24 hours. Only its SHA-256 hash is stored. The email links to `<CORS_ORIGIN>/verify-email#token=…`: the fragment is never sent to a server. The email is in English and Serbian and contains nothing the user typed.
 - **Issuing** (registration and `POST /api/auth/email-verification/resend`, signed in): one transaction locks the user (`lockUnverifiedUser`), deletes the old token and stores the new one; the email goes out after the commit. Concurrent requests run one after another, and the last token is the only valid one; the unique index on `user` backs this up. Resend answers 204, 409 `EMAIL_ALREADY_VERIFIED` (nothing is sent) or 503 `EMAIL_DELIVERY_FAILED` (the user can retry; the previous link no longer works).
 - **Confirming** (`POST /api/auth/email-verification/confirm` with `{ token }`, no session needed and none started): one transaction deletes the token if it hasn't expired and sets `emailVerifiedAt` only if it is `null`. The deletion makes it single-use: of simultaneous requests one succeeds (204), the others get 400 `VERIFICATION_TOKEN_INVALID`, like unknown and malformed tokens. An expired token gets 400 `VERIFICATION_TOKEN_EXPIRED` until the TTL index removes it.
+- **Operator command:** `pnpm users:verify <email> [--yes]` (`scripts/admin/verify-user.ts`, `features/admin/user-email.service.ts`) confirms one existing account that can't receive the email. A dry run without `--yes` writes nothing. With it, the confirmation, the removal of any outstanding token and an audit entry (`user.email.verified`, source `cli`) are one transaction. No HTTP route does this.
+- **Demo data:** the seeds register through the API, then have the accounts confirmed before creating anything (`scripts/demo/seed-verification.ts`). `dev:seed` (only for the `pet-adoption` database on this computer) and `qa:seed` run the operator command themselves and check the result through `/auth/me`; `prod:seed` stops and lists the commands for the operator.
 - **Restrictions:** `requireVerifiedEmail` (`features/auth/require-auth.ts`) answers 403 `EMAIL_NOT_VERIFIED` on exactly four routes: `POST /pets`, `POST /pets/:petId/applications`, `POST /pets/:petId/conversations` and `POST /conversations/:id/messages`. It runs after `requireAuth` (whose one database read already has the state, so confirming applies to the next request) and after the rate limit, before validation. Admins are not exempt. `require-verified-email.spec.ts` lists every write route as restricted or open, so a new one has to be classified.
 - **Logs** contain the user id, the receipt id and the kind of failure only.
 
@@ -344,7 +346,7 @@ erDiagram
   ADMIN_AUDIT {
     ObjectId _id PK
     number seq UK "1, 2, 3, ... chain position"
-    string action "user.role.changed | user.suspended | user.reinstated | pet.hidden | pet.restored | users.viewed | pets.viewed | applications.viewed"
+    string action "user.role.changed | user.suspended | user.reinstated | user.email.verified | pet.hidden | pet.restored | users.viewed | pets.viewed | applications.viewed"
     string outcome "succeeded | denied"
     ObjectId actor FK "ref User, the acting admin; absent for the CLI"
     ObjectId targetUser FK "ref User, optional"

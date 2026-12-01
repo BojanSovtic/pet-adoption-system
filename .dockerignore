@@ -6,6 +6,7 @@
 
 # Local data, secrets and tooling
 apps/api/uploads
+apps/api/outbox
 # Backups are kept outside the repository (deployment.md §8). These only keep
 # a dump or archive left here by mistake out of the build context, which
 # `COPY . .` would otherwise send to the builder: mongodump's default `dump/`

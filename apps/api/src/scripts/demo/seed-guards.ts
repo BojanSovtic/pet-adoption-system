@@ -20,6 +20,7 @@ const ALLOWED_REQUESTS: ReadonlyArray<{
   method: 'GET' | 'POST';
   path: RegExp;
 }> = [
+  { method: 'GET', path: /^\/auth\/me$/ },
   { method: 'GET', path: /^\/pets\/mine$/ },
   { method: 'GET', path: /^\/applications\/(mine|received)$/ },
   { method: 'POST', path: /^\/auth\/(login|register)$/ },

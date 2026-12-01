@@ -48,6 +48,7 @@ The same user can be an owner of some pets and an applicant for others.
 - Each email address can be registered only once. Email addresses are not case-sensitive.
 - Registering signs the user in straight away.
 - Registering also sends an email with a confirmation link. The link works once, for 24 hours. If the email can't be sent, the registration still succeeds. Signed-in users can request a new link (through the API; there is no page for it yet), which replaces the previous one. Accounts created before this existed count as confirmed.
+- An operator with access to the server can confirm the address of one account with `pnpm users:verify <email> --yes`, for accounts that can't receive the email (such as demo accounts). It is recorded in the audit log.
 - Until they confirm their email address, users can't post a new pet, apply for a pet, or send messages (neither start a conversation nor reply). This includes admins. Everything else stays available: browsing, profiles, reading their applications and conversations, deciding on or withdrawing applications, and managing the pets they already posted.
 - Users sign in with email and password and stay signed in for 7 days, or until they sign out.
 - Repeated sign-in attempts are slowed down: too many attempts in a short time are temporarily refused.

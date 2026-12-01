@@ -14,7 +14,8 @@ import {
   serializeError,
   type LogFields,
 } from '../../core/logging/logger';
-import { lockUnverifiedUser, markEmailVerified } from '../users/user.service';
+import { lockUnverifiedUser } from '../users/user.service';
+import { completeEmailVerification } from './complete-email-verification';
 import { EmailVerificationTokenModel } from './email-verification-token.model';
 import { createVerificationEmail } from './verification-email';
 
@@ -164,10 +165,6 @@ export const confirmEmail = async (token: string): Promise<void> => {
       );
     }
 
-    await markEmailVerified(session, stored.user, now);
-    await EmailVerificationTokenModel.deleteMany(
-      { user: stored.user },
-      { session },
-    );
+    await completeEmailVerification(session, stored.user, now);
   });
 };

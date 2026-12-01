@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
@@ -9,6 +10,7 @@ import type {
   User,
 } from '@pet-adoption/models';
 
+import { loadEnvFile } from '../../core/config/env-file';
 import { resolveSeedRun, type SeedTarget } from './demo-config';
 import {
   APPLICATIONS,
@@ -35,6 +37,11 @@ import {
   pendingApplicationsOutsideSeed,
 } from './seed-guards';
 import { sendWithRetry, waitUntilReady } from './seed-retry';
+import {
+  needsVerification,
+  operatorInstructions,
+  verifyCommandEnv,
+} from './seed-verification';
 
 /**
  * Creates the portfolio demo data through the HTTP API, so it passes the same
@@ -44,6 +51,13 @@ import { sendWithRetry, waitUntilReady } from './seed-retry';
  * Targets: pnpm dev:seed (--dev), pnpm qa:seed (--qa) or
  * pnpm prod:seed (--prod: a dry run unless both production confirmations are
  * given; then a read-only preflight runs first), see demo-config.ts.
+ *
+ * Confirmed email addresses: the API refuses pets and applications from
+ * unconfirmed users, so right after signing in the accounts are confirmed
+ * with the operator command users:verify. dev and QA: by the seed itself.
+ * Production: by the operator (seed-verification.ts); the first confirmed run
+ * registers the accounts and stops there, and a second one, after they are
+ * confirmed, adds the rest.
  *
  * Photos: up to 5 per pet from apps/api/src/scripts/demo/demo-images/, named
  * `max.jpg`, `max-2.webp` … (see demo-images.ts and pnpm demo:images).
@@ -238,7 +252,10 @@ const signIn = async (key: UserKey): Promise<Session | null> => {
 
   if (dryRun) {
     plan(
-      `register ${email} (if the address is free; if it is taken, the real run stops here)`,
+      `register ${email} (if the address is free; if it is taken, the real run stops here)` +
+        (target.name === 'prod'
+          ? '; the real run then stops for an operator to confirm the new addresses'
+          : ' and confirm its email address'),
     );
     return null;
   }
@@ -266,6 +283,94 @@ const signIn = async (key: UserKey): Promise<Session | null> => {
   console.log(`  + user ${email}`);
 
   return { user, cookie: sessionCookie(registered.cookies) };
+};
+
+/** Confirms one account with the operator command, as an operator would. */
+const confirmEmail = async (
+  targetName: 'dev' | 'qa',
+  session: Session,
+): Promise<void> => {
+  const { email } = session.user;
+
+  if (targetName === 'dev') {
+    // MONGODB_URI, unless the terminal sets it (then it is checked too).
+    loadEnvFile();
+  }
+
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      path.resolve('apps/api/src/scripts/admin/verify-user.ts'),
+      email,
+      '--yes',
+    ],
+    {
+      env: verifyCommandEnv(targetName, process.env),
+      encoding: 'utf8',
+    },
+  );
+
+  if (result.error || result.status !== 0) {
+    throw new Error(
+      `Confirming ${email} with users:verify failed: ${(result.error?.message ?? result.stderr).trim()}`,
+    );
+  }
+
+  // Asked through the API: the command may have reached another database.
+  const me = expectStatus(
+    await call<User>('/auth/me', { session }),
+    [200],
+    `Reading the account of ${email}`,
+  );
+
+  if (needsVerification(me)) {
+    throw new Error(
+      `users:verify confirmed ${email}, but not in the database ${target.apiUrl} uses. Check MONGODB_URI.`,
+    );
+  }
+
+  console.log(`  + confirmed ${email}`);
+};
+
+/**
+ * Makes sure every demo account is confirmed before the seed creates anything
+ * with it. Only for accounts the seed's password opened (see signIn), so
+ * never for someone else's.
+ */
+const ensureConfirmed = async (
+  sessions: ReadonlyArray<Session | null>,
+): Promise<void> => {
+  const unconfirmed = sessions.filter(
+    (session): session is Session =>
+      session !== null && needsVerification(session.user),
+  );
+
+  if (unconfirmed.length === 0) {
+    return;
+  }
+
+  if (target.name === 'prod') {
+    const instructions = operatorInstructions(
+      unconfirmed.map(({ user }) => user.email),
+    );
+
+    if (!dryRun) {
+      throw new Error(`${instructions}\nNo pets or applications were created.`);
+    }
+
+    conflicts.push(instructions);
+    return;
+  }
+
+  for (const session of unconfirmed) {
+    if (dryRun) {
+      plan(`confirm the email address of ${session.user.email}`);
+    } else {
+      await confirmEmail(target.name, session);
+    }
+  }
 };
 
 /** Every page of a paginated list the session can read. */
@@ -593,6 +698,8 @@ const seedPass = async (): Promise<string[]> => {
   for (const key of Object.keys(USERS) as UserKey[]) {
     sessions[key] = await signIn(key);
   }
+
+  await ensureConfirmed(Object.values(sessions));
 
   const seedUserIds = new Set(
     Object.values(sessions).flatMap((session) =>

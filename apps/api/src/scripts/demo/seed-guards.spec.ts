@@ -37,6 +37,7 @@ const received = (
 
 describe('isAllowedSeedRequest', () => {
   it.each([
+    ['GET', '/auth/me'],
     ['GET', '/pets/mine?page=2&pageSize=50'],
     ['GET', `/applications/mine?pet=${PET_ID}&pageSize=1`],
     ['GET', '/applications/received?page=1&pageSize=50'],
@@ -63,6 +64,9 @@ describe('isAllowedSeedRequest', () => {
     ['POST', `/admin/users/${ANA}/suspend`],
     ['GET', '/admin/users'],
     ['POST', '/auth/logout'],
+    // Confirming an address is for the operator command only.
+    ['POST', '/auth/email-verification/confirm'],
+    ['POST', '/auth/email-verification/resend'],
     // Look-alike paths.
     ['POST', '/pets/mine/applications'],
     ['POST', `/applications/${APPLICATION_ID}/accept/extra`],

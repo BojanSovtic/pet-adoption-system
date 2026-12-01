@@ -5,12 +5,14 @@ import {
   checkQaDatabaseUri,
   QA_CONTAINERS,
   QA_DATABASE,
+  QA_OUTBOX_DIR,
   type ContainerInspect,
 } from './qa-config';
 
 /**
  * Empties the Docker QA stack's data: all documents in the QA database (the
- * collections and indexes stay) and all files in the QA upload volume. It
+ * collections and indexes stay), all files in the QA upload volume and the
+ * emails the QA API wrote (their links no longer work). It
  * never deletes Docker volumes and never touches another stack.
  *
  * Before doing anything it checks, via `docker inspect`, that both QA
@@ -97,9 +99,19 @@ const main = () => {
     `find ${QA_CONTAINERS.api.mount} -type f | wc -l`,
   ]).trim();
 
+  const emailCount = docker([
+    'exec',
+    QA_CONTAINERS.api.name,
+    'sh',
+    '-c',
+    // The directory appears with the first email.
+    `find ${QA_OUTBOX_DIR} -type f 2>/dev/null | wc -l`,
+  ]).trim();
+
   console.log(
     `QA database "${QA_DATABASE}" (container ${QA_CONTAINERS.mongodb.name}): ${counts}\n` +
-      `QA photos (volume ${QA_CONTAINERS.api.volume}): ${fileCount} file(s)`,
+      `QA photos (volume ${QA_CONTAINERS.api.volume}): ${fileCount} file(s)\n` +
+      `QA emails (${QA_OUTBOX_DIR} in ${QA_CONTAINERS.api.name}): ${emailCount} file(s)`,
   );
 
   if (!confirmed) {
@@ -127,6 +139,7 @@ const main = () => {
     '1',
     '-delete',
   ]);
+  docker(['exec', QA_CONTAINERS.api.name, 'rm', '-rf', QA_OUTBOX_DIR]);
 
   console.log(
     '\nQA data deleted (volumes kept). Run "pnpm qa:seed" to load the demo data again.',

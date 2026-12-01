@@ -61,7 +61,7 @@ export const parseAdminRoleArgs = (args: readonly string[]): Command => {
 };
 
 /** "host/database" without credentials, so the output is safe to share. */
-const describeDatabase = (uri: string): string => {
+export const describeDatabase = (uri: string): string => {
   const url = new URL(uri);
 
   return `${url.host}${url.pathname}`;

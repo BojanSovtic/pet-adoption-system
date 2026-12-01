@@ -6,6 +6,13 @@ export const QA_COMPOSE_FILE = 'docker-compose.qa.yml';
 export const QA_PROJECT = 'pet-adoption-qa';
 export const QA_DATABASE = 'pet-adoption-qa';
 export const QA_API_URL = 'http://127.0.0.1:3336/api';
+/** The QA database as published to this computer (tools such as users:verify). */
+export const QA_MONGODB_URI = `mongodb://127.0.0.1:27019/${QA_DATABASE}?directConnection=true`;
+/**
+ * Where the QA API writes emails, inside its container. Under /tmp, which the
+ * non-root user can write to, and never under /app/uploads, which is public.
+ */
+export const QA_OUTBOX_DIR = '/tmp/pet-adoption-outbox';
 
 export const QA_CONTAINERS = {
   mongodb: {

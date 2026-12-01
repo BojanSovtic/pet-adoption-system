@@ -1,8 +1,15 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import {
   buildQaComposeArgs,
   checkQaContainer,
   checkQaDatabaseUri,
+  QA_COMPOSE_FILE,
   QA_CONTAINERS,
+  QA_DATABASE,
+  QA_MONGODB_URI,
+  QA_OUTBOX_DIR,
   type ContainerInspect,
 } from './qa-config';
 
@@ -204,5 +211,36 @@ describe('buildQaComposeArgs', () => {
     expect(() => buildQaComposeArgs(undefined, [])).toThrow(
       'Unknown QA command',
     );
+  });
+});
+
+// Text checks on the repository's own files: no Docker needed.
+describe('the QA stack files', () => {
+  const read = (file: string) =>
+    readFileSync(path.resolve(__dirname, '../../../../..', file), 'utf8');
+  const compose = read(QA_COMPOSE_FILE);
+
+  it('make the API write emails to the outbox, never send them', () => {
+    expect(compose).toMatch(/^ +EMAIL_DRIVER: outbox\r?$/m);
+    expect(compose).not.toContain('BREVO');
+    expect(compose).toContain(`EMAIL_OUTBOX_DIR: ${QA_OUTBOX_DIR}`);
+  });
+
+  it('keep the outbox out of the public uploads and any volume', () => {
+    expect(QA_OUTBOX_DIR).toMatch(/^\/tmp\/[a-z-]+$/);
+    expect(QA_OUTBOX_DIR.startsWith(QA_CONTAINERS.api.mount)).toBe(false);
+    expect(compose).not.toContain(`:${QA_OUTBOX_DIR}`);
+  });
+
+  it('publish the QA database where the tools look for it', () => {
+    const { host, pathname } = new URL(QA_MONGODB_URI);
+
+    expect(compose).toContain(`'${host}:27017'`);
+    expect(pathname).toBe(`/${QA_DATABASE}`);
+  });
+
+  it('run the API as a non-root user, without local emails in the image', () => {
+    expect(read('apps/api/Dockerfile')).toMatch(/^USER node\r?$/m);
+    expect(read('.dockerignore').split(/\r?\n/)).toContain('apps/api/outbox');
   });
 });

@@ -47,6 +47,9 @@ const start = async () => {
   const stop = async (exitCode: number) => {
     api.kill();
     await replSet.stop();
+    // Best effort: on Windows the process is killed without getting here, and
+    // the next start empties the directory.
+    await rm(E2E_OUTBOX_DIR, { recursive: true, force: true });
     process.exit(exitCode);
   };
 

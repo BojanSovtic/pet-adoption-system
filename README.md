@@ -182,6 +182,15 @@ pnpm admin:grant you@example.com --yes    # applies it
 
 The command uses `MONGODB_URI` from `apps/api/.env` or the environment, so check the database shown in the dry run before you add `--yes`. After that, the **Admin** item appears in the account menu.
 
+### Confirming email addresses
+
+New accounts must confirm their email address before they can post, apply or send messages. In development, emails are files in `apps/api/outbox/`. To confirm an account that can't receive its email (the seeds do this for the demo accounts):
+
+```sh
+pnpm users:verify you@example.com          # dry run: shows the target database and the change
+pnpm users:verify you@example.com --yes    # applies it
+```
+
 ### Stopping and data
 
 Stop the API and the web app with Ctrl+C. `docker compose stop` stops MongoDB and keeps its data. The development data lives in the Docker volume `pet-adoption-system_mongodb_data`, with photos in `apps/api/uploads/`.
@@ -203,6 +212,12 @@ A separate Docker stack runs the production-style images: the web app served by 
 | `pnpm qa:seed`        | Loads the same demo data as `dev:seed`                                     |
 | `pnpm qa:reset --yes` | Deletes all QA data (without `--yes`, it only shows what would be deleted) |
 | `pnpm qa:down`        | Stops the stack and keeps its data                                         |
+
+The QA API never sends email. It writes each one to a file in its container (removed by `qa:reset` and when the container is recreated):
+
+```sh
+docker exec pet-adoption-qa-api sh -c "cat /tmp/pet-adoption-outbox/*.json"
+```
 
 Open the app at **http://127.0.0.1:4203**, using `127.0.0.1` rather than `localhost`. The QA API accepts only that origin, and using a different host name keeps QA cookies separate from development. The API listens on port 3336 and MongoDB on 27019.
 

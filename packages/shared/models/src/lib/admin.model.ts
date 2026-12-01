@@ -109,6 +109,7 @@ export const ADMIN_CHANGE_ACTIONS = [
   'user.role.changed',
   'user.suspended',
   'user.reinstated',
+  'user.email.verified',
   'pet.hidden',
   'pet.restored',
 ] as const;

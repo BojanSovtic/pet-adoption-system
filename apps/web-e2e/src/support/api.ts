@@ -25,11 +25,15 @@ export const makeUser = (label: string): TestUser => {
   };
 };
 
-/** The token from the confirmation email the API wrote for `email`. */
+/** The token from the newest confirmation email the API wrote for `email`. */
 const readVerificationToken = async (email: string): Promise<string> => {
-  const files = await readdir(E2E_OUTBOX_DIR);
+  // File names start with the time. Files still being written end in .tmp.
+  const files = (await readdir(E2E_OUTBOX_DIR))
+    .filter((name) => name.endsWith('.json'))
+    .sort()
+    .reverse();
 
-  for (const file of files.filter((name) => name.endsWith('.json'))) {
+  for (const file of files) {
     const message: { to: string; text: string } = JSON.parse(
       await readFile(path.join(E2E_OUTBOX_DIR, file), 'utf8'),
     );
