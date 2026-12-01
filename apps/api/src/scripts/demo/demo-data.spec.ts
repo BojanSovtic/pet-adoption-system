@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   PET_COMPATIBILITY_TARGETS,
@@ -16,6 +16,7 @@ import {
   USERS,
   type ApplicationSpec,
   type Outcome,
+  type PetSpec,
   type UserKey,
 } from './demo-data';
 import { findDemoImages, parseDemoImageName } from './demo-images';
@@ -67,6 +68,23 @@ const searchNames = (text: string) =>
   PETS.map((pet) => pet.name)
     .filter((name) => name.toLowerCase().includes(text))
     .sort();
+
+const isDogOrCat = (pet: PetSpec) =>
+  pet.species === 'dog' || pet.species === 'cat';
+
+type PhotoSource = {
+  page: string;
+  photographer: string;
+  species: string;
+  animal: string;
+  ageGroup: string;
+};
+
+const photoSources = (
+  JSON.parse(
+    readFileSync(path.join(DEMO_IMAGE_DIR, 'sources.json'), 'utf8'),
+  ) as { photos: Record<string, PhotoSource> }
+).photos;
 
 const userKeys = Object.keys(USERS) as UserKey[];
 
@@ -190,6 +208,60 @@ describe('demo dataset', () => {
           expect(names, fileName).toContain(parsed.pet);
         }
       }
+    });
+  });
+
+  describe('first impression', () => {
+    it('has a photo for every dog and cat', () => {
+      for (const pet of PETS.filter(isDogOrCat)) {
+        expect(photoCount(pet.name), pet.name).toBeGreaterThan(0);
+      }
+    });
+
+    it('has at least 30% puppies and kittens, shown and described as such', () => {
+      const young = PETS.filter((pet) => isDogOrCat(pet) && pet.age === 0);
+
+      expect(young.length).toBeGreaterThanOrEqual(Math.ceil(PETS.length * 0.3));
+
+      for (const pet of PETS.filter(isDogOrCat)) {
+        const isYoung = pet.age === 0;
+        const word = pet.species === 'dog' ? 'puppy' : 'kitten';
+
+        expect(
+          pet.description.includes(word),
+          `${pet.name}: "${word}" in the description`,
+        ).toBe(isYoung);
+
+        for (const photo of findDemoImages(DEMO_IMAGE_DIR, pet.name)) {
+          expect(photoSources[photo]?.ageGroup, photo).toBe(
+            isYoung ? 'young' : 'adult',
+          );
+        }
+      }
+    });
+
+    it('records the source of every prepared photo, and nothing else', () => {
+      const prepared = PETS.flatMap((pet) =>
+        findDemoImages(DEMO_IMAGE_DIR, pet.name),
+      );
+
+      expect(Object.keys(photoSources).sort()).toEqual(prepared.sort());
+
+      for (const pet of PETS) {
+        for (const photo of findDemoImages(DEMO_IMAGE_DIR, pet.name)) {
+          const source = photoSources[photo];
+
+          expect(source.page, photo).toMatch(
+            /^https:\/\/www\.pexels\.com\/photo\/(?:[a-z0-9-]+-)?\d+\/$/,
+          );
+          expect(source.photographer, photo).not.toBe('');
+          expect(source.animal, photo).not.toBe('');
+          expect(source.species, photo).toBe(pet.species);
+        }
+      }
+
+      const pages = Object.values(photoSources).map(({ page }) => page);
+      expect(new Set(pages).size).toBe(pages.length);
     });
   });
 

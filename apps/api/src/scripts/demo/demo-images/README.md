@@ -13,26 +13,11 @@ The seed (`pnpm dev:seed` or `pnpm qa:seed`) gives each demo pet up to 5 photos 
 - **Formats:** JPEG (`.jpg`, `.jpeg`), PNG or WebP, at most 5 MB each. The server checks the actual content, as for any upload.
 - **Same position, several formats:** if one position exists in more than one format, the first in this order is used: `.jpg`, `.jpeg`, `.png`, `.webp`.
 - **No file, no photo:** a pet without matching files gets no photo.
-- **Other names are ignored:** files that don't follow the rule (like the downloaded `cat.4001.jpg`) are ignored by the seed.
+- **Other names are ignored:** files that don't follow the rule are ignored by the seed.
 
-## Preparing downloaded images
+## Sources
 
-You don't rename files by hand. [mapping.json](mapping.json) lists which downloaded file becomes which pet's photo, in order (the first is the main photo):
-
-```json
-"max": ["dog.4045.jpg", "dog.4161.jpg"]
-```
-
-```sh
-pnpm demo:images --dry-run   # show what would be copied
-pnpm demo:images             # copy, e.g. dog.4045.jpg → max.jpg, dog.4161.jpg → max-2.jpg
-```
-
-- **Originals are kept:** the script copies; it doesn't rename.
-- **It never overwrites:** a target that already exists with the same content is skipped, so it's safe to rerun. One with different content is an error.
-- **Everything is checked first:** pet names, at most 5 photos per pet, file type and size, and that `cat.*` images go to cats and `dog.*` images to dogs. If anything is wrong, nothing is copied.
-
-**To change a photo:** edit `mapping.json`, delete the old prepared file (e.g. `max-2.jpg`), and run `pnpm demo:images` again.
+The photos come from Pexels. [sources.json](sources.json) lists each one's page, photographer and animal; `demo-data.spec.ts` fails if a photo has no entry or an entry has no photo. To change a photo, replace its file here and update its entry.
 
 ## Seeding and reruns
 

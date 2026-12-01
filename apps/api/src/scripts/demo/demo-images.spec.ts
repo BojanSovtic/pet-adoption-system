@@ -1,14 +1,12 @@
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { PetImage } from '@pet-adoption/models';
 
-import { PETS } from './demo-data';
 import {
   demoImagesToUpload,
   findDemoImages,
   parseDemoImageName,
-  planDemoImagePreparation,
 } from './demo-images';
 
 // Only the leading bytes matter for type detection.
@@ -16,7 +14,6 @@ const JPEG = Buffer.concat([
   Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
   Buffer.alloc(32),
 ]);
-const OTHER_JPEG = Buffer.concat([JPEG, Buffer.from('different')]);
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   Buffer.alloc(32),
@@ -108,91 +105,5 @@ describe('demoImagesToUpload (seed reruns)', () => {
     expect(
       demoImagesToUpload({ images: [photo] }, ['max.jpg', 'max-2.jpg']),
     ).toEqual([]);
-  });
-});
-
-describe('planDemoImagePreparation', () => {
-  const plan = (pets: Record<string, string[]>) =>
-    planDemoImagePreparation({ pets }, PETS, dir);
-
-  it('plans copies to the naming rule, keeping the extension', () => {
-    write({ 'dog.1.jpg': JPEG, 'dog.2.jpeg': JPEG, 'cat.1.png': PNG });
-
-    const result = plan({
-      max: ['dog.1.jpg', 'dog.2.jpeg'],
-      luna: ['cat.1.png'],
-    });
-
-    expect(result.errors).toEqual([]);
-    expect(result.steps).toEqual([
-      { pet: 'max', source: 'dog.1.jpg', target: 'max.jpg', action: 'copy' },
-      {
-        pet: 'max',
-        source: 'dog.2.jpeg',
-        target: 'max-2.jpeg',
-        action: 'copy',
-      },
-      { pet: 'luna', source: 'cat.1.png', target: 'luna.png', action: 'copy' },
-    ]);
-  });
-
-  it('is safe to rerun: identical targets are left as they are', () => {
-    write({ 'dog.1.jpg': JPEG });
-    copyFileSync(path.join(dir, 'dog.1.jpg'), path.join(dir, 'max.jpg'));
-
-    const result = plan({ max: ['dog.1.jpg'] });
-
-    expect(result.errors).toEqual([]);
-    expect(result.steps).toEqual([
-      {
-        pet: 'max',
-        source: 'dog.1.jpg',
-        target: 'max.jpg',
-        action: 'unchanged',
-      },
-    ]);
-  });
-
-  it('never plans to overwrite a different file', () => {
-    write({ 'dog.1.jpg': JPEG, 'max.jpg': OTHER_JPEG });
-
-    const result = plan({ max: ['dog.1.jpg'] });
-
-    expect(result.steps).toEqual([]);
-    expect(result.errors).toEqual([
-      expect.stringContaining('max.jpg already exists with different content'),
-    ]);
-  });
-
-  it.each([
-    [{ maximus: ['dog.1.jpg'] }, 'is not a demo pet'],
-    [{ max: Array.from({ length: 6 }, (_, i) => `dog.${i}.jpg`) }, 'at most 5'],
-    [{ max: ['cat.1.jpg'] }, 'a cat photo for a dog'],
-    [{ luna: ['dog.1.jpg'] }, 'a dog photo for a cat'],
-    [{ max: ['missing.jpg'] }, 'file not found'],
-    [{ max: ['notes.jpg'] }, 'not a JPG image'],
-    [{ max: ['dog.1.jpg'], rex: ['dog.1.jpg'] }, 'already used for max'],
-    [{ max: ['max-2.jpg'] }, 'already a prepared name'],
-    [{ max: ['../dog.1.jpg'] }, 'not a path'],
-  ])('reports %j: "%s"', (pets, message) => {
-    write({
-      'dog.1.jpg': JPEG,
-      'cat.1.jpg': JPEG,
-      'notes.jpg': 'just text',
-      'max-2.jpg': JPEG,
-    });
-
-    expect(plan(pets).errors).toEqual(
-      expect.arrayContaining([expect.stringContaining(message)]),
-    );
-  });
-
-  it('warns about prepared files the mapping does not produce', () => {
-    write({ 'dog.1.jpg': JPEG, 'max-4.jpg': JPEG });
-
-    const result = plan({ max: ['dog.1.jpg'] });
-
-    expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([expect.stringContaining('max-4.jpg')]);
   });
 });

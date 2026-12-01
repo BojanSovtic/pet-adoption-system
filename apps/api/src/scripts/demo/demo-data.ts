@@ -5,9 +5,9 @@ import type {
 } from '@pet-adoption/models';
 
 /**
- * The demo dataset (users, pets, applications), shared by seed-demo and
- * prepare-demo-images. The manual QA cases refer to these records by name;
- * demo-data.spec.ts checks the facts they rely on.
+ * The demo dataset (users, pets, applications) that seed-demo loads. The
+ * manual QA cases refer to these records by name; demo-data.spec.ts checks
+ * the facts they rely on.
  */
 
 // `example.com` is reserved for examples, so these can't be real addresses.
@@ -32,7 +32,8 @@ export type PetSpec = CreatePetInput & {
 // The order is the display order, reversed: the seed creates the pets one by
 // one in this order and the default list is newest first, so the LAST 10 are
 // what a visitor sees first. Those must be dogs or cats with a photo
-// (demo-listing.spec.ts), so add other pets at the start.
+// (demo-listing.spec.ts), so add other pets at the start. Bello, Daisy, Mila
+// and Oscar lead the list: the README screenshots use them.
 export const PETS: PetSpec[] = [
   {
     owner: 'marko',
@@ -71,29 +72,21 @@ export const PETS: PetSpec[] = [
     owner: 'ana',
     name: 'Maxi',
     species: 'dog',
-    age: 1,
-    description: 'Playful terrier puppy, learning to walk on a leash.',
+    age: 0,
+    description:
+      'Maxi is a bright Jack Russell puppy who is learning to walk on a leash in his red harness. He is quick, curious and ready for a family that enjoys training and outdoor games.',
     sex: 'male',
     breed: 'Jack Russell terrier',
     compatibility: { children: 'yes', dogs: 'yes', cats: 'no' },
     aloneTime: 'short',
   },
   {
-    owner: 'marko',
-    name: 'Oscar',
-    species: 'cat',
-    age: 12,
-    description: 'Relaxed senior cat who loves naps.',
-    sex: 'male',
-    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
-    aloneTime: 'full-day',
-  },
-  {
     owner: 'ana',
     name: 'Toby',
     species: 'dog',
     age: 10,
-    description: 'Senior beagle looking for a quiet home.',
+    description:
+      'Toby is a senior beagle with soft ears and a kind look. He still follows every interesting scent on his walks, then wants a comfortable bed in a quiet home.',
     sex: 'male',
     breed: 'Beagle',
     compatibility: { children: 'yes', dogs: 'yes', cats: 'yes' },
@@ -103,18 +96,21 @@ export const PETS: PetSpec[] = [
     owner: 'ana',
     name: 'Nala',
     species: 'cat',
-    age: 4,
-    description: 'Independent cat, happy as the only pet.',
+    age: 0,
+    description:
+      'Nala is a sleepy tabby kitten with white paws. She plays hard, naps harder and likes to curl up against something warm, so a patient home with company during the day suits her best.',
     sex: 'female',
-    compatibility: { children: 'no', dogs: 'no', cats: 'no' },
-    aloneTime: 'full-day',
+    breed: 'Tabby',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
+    aloneTime: 'short',
   },
   {
     owner: 'ana',
     name: 'Max',
     species: 'dog',
     age: 3,
-    description: 'Energetic Labrador mix who loves fetch and long walks.',
+    description:
+      'Max is an energetic Labrador mix who lives for fetch and long walks. He knows how to sit and wait, at least until the ball leaves your hand, and would thrive with an active family.',
     sex: 'male',
     breed: 'Labrador mix',
     compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
@@ -122,55 +118,25 @@ export const PETS: PetSpec[] = [
   },
   {
     owner: 'ana',
-    name: 'Mila',
+    name: 'Luna',
     species: 'cat',
-    age: 0,
-    description: 'Curious kitten, litter-trained.',
+    age: 1,
+    description:
+      'Luna is a sleek black young cat with amber eyes. She is shy at first and needs a quiet home without dogs or small children, but she is very affectionate once she knows you.',
     sex: 'female',
-    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
-    aloneTime: 'short',
+    compatibility: { children: 'no', dogs: 'no', cats: 'yes' },
+    aloneTime: 'full-day',
   },
   {
     owner: 'ana',
     name: 'Rex',
     species: 'dog',
     age: 7,
-    description: 'Gentle German Shepherd, good with children.',
+    description:
+      'Rex is a gentle German Shepherd mix with big ears and an easy smile. He is patient with children, walks well on a leash and likes to know where his people are.',
     sex: 'male',
-    breed: 'German Shepherd',
+    breed: 'German Shepherd mix',
     compatibility: { children: 'yes', dogs: 'yes', cats: 'no' },
-    aloneTime: 'part-day',
-  },
-  {
-    owner: 'marko',
-    name: 'Daisy',
-    species: 'dog',
-    age: 2,
-    description: 'Small poodle mix with lots of energy.',
-    sex: 'female',
-    breed: 'Poodle mix',
-    compatibility: { children: 'unknown', dogs: 'yes', cats: 'unknown' },
-    aloneTime: 'short',
-  },
-  {
-    owner: 'ana',
-    name: 'Luna',
-    species: 'cat',
-    age: 5,
-    description: 'Shy at first, very affectionate once she knows you.',
-    sex: 'female',
-    compatibility: { children: 'no', dogs: 'no', cats: 'yes' },
-    aloneTime: 'full-day',
-  },
-  {
-    owner: 'marko',
-    name: 'Bello',
-    species: 'dog',
-    age: 6,
-    description: 'Friendly mixed breed, house-trained.',
-    sex: 'male',
-    breed: 'Mixed breed',
-    compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
     aloneTime: 'part-day',
   },
   {
@@ -178,11 +144,59 @@ export const PETS: PetSpec[] = [
     name: 'Bella',
     species: 'cat',
     age: 2,
-    description: 'Calm tabby who enjoys sunny windowsills.',
+    description:
+      'Bella is a calm tabby who follows the sun from one windowsill to the next. She is happy to keep you company while you work and asks only for a warm spot with a good view.',
     sex: 'female',
     breed: 'Tabby',
     compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
     aloneTime: 'full-day',
+  },
+  {
+    owner: 'marko',
+    name: 'Oscar',
+    species: 'cat',
+    age: 12,
+    description:
+      'Oscar is a dignified senior Persian who takes his naps seriously. He likes a soft blanket, a quiet room and a daily brush to keep his long silver coat in shape.',
+    sex: 'male',
+    breed: 'Persian',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
+    aloneTime: 'full-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Mila',
+    species: 'cat',
+    age: 0,
+    description:
+      'Mila is a blue-eyed tabby kitten who has to investigate everything. She already uses her litter tray, and after a busy round of play she falls asleep on the nearest lap.',
+    sex: 'female',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
+    aloneTime: 'short',
+  },
+  {
+    owner: 'marko',
+    name: 'Daisy',
+    species: 'dog',
+    age: 0,
+    description:
+      'Daisy is a fluffy apricot puppy with a permanent bed-head and a lot of energy for her size. She enjoys short walks, squeaky toys and company, so she suits someone who is home for most of the day.',
+    sex: 'female',
+    breed: 'Poodle mix',
+    compatibility: { children: 'unknown', dogs: 'yes', cats: 'unknown' },
+    aloneTime: 'short',
+  },
+  {
+    owner: 'marko',
+    name: 'Bello',
+    species: 'dog',
+    age: 0,
+    description:
+      'Bello is a floppy-eared, brown and white puppy who greets everyone like an old friend. He is learning the basics of house-training and would love a family with time for play and gentle training.',
+    sex: 'male',
+    breed: 'Mixed breed',
+    compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
+    aloneTime: 'short',
   },
 ];
 

@@ -60,7 +60,7 @@ import {
  * confirmed, adds the rest.
  *
  * Photos: up to 5 per pet from apps/api/src/scripts/demo/demo-images/, named
- * `max.jpg`, `max-2.webp` … (see demo-images.ts and pnpm demo:images).
+ * `max.jpg`, `max-2.webp` … (see demo-images.ts).
  * They are uploaded only to pets that have no photos yet.
  *
  * Seed-managed data is what the demo accounts own or sent (seed-guards.ts).

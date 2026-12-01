@@ -22,16 +22,17 @@ const DEMO_IMAGE_DIR = path.join(__dirname, 'demo-images');
 const FIRST_IMPRESSION_COUNT = 10;
 
 const FIRST_PETS = [
-  'Bella',
+  // Used in the README screenshots.
   'Bello',
-  'Luna',
   'Daisy',
-  'Rex',
   'Mila',
+  'Oscar',
+  'Bella',
+  'Rex',
+  'Luna',
   'Max',
   'Nala',
   'Toby',
-  'Oscar',
 ];
 
 /** Creates the demo pets and their photos as the seed does: one by one, through the API. */

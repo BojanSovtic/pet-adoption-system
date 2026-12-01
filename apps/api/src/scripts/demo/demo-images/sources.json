@@ -1,0 +1,133 @@
+{
+  "description": "Where the prepared demo photos come from. All are from Pexels (https://www.pexels.com/license/), downloaded by hand, resized to at most 1600 px and stripped of metadata; some main photos are cropped to 4:3. ageGroup describes the animal shown. Where photographerFrom is \"handle\", only the Pexels account name in the download file name is known.",
+  "photos": {
+    "bella.jpg": {
+      "page": "https://www.pexels.com/photo/close-up-of-a-tabby-cat-sitting-by-the-window-19129325/",
+      "photographer": "Orhan Pergel",
+      "species": "cat",
+      "animal": "Brown tabby by a sunlit window",
+      "ageGroup": "adult"
+    },
+    "bello.jpg": {
+      "page": "https://www.pexels.com/photo/brown-and-white-border-collie-mix-puppy-1174166/",
+      "photographer": "Atlantic Ambience",
+      "species": "dog",
+      "animal": "Brown and white mixed-breed puppy",
+      "ageGroup": "young"
+    },
+    "daisy.jpg": {
+      "page": "https://www.pexels.com/photo/adorable-maltipoo-puppy-sitting-indoors-28990269/",
+      "photographer": "David Vives",
+      "species": "dog",
+      "animal": "Apricot Maltipoo puppy indoors",
+      "ageGroup": "young"
+    },
+    "luna.jpg": {
+      "page": "https://www.pexels.com/photo/cute-black-kitten-18240377/",
+      "photographer": "Olga Petrova",
+      "species": "cat",
+      "animal": "Black young cat with amber eyes",
+      "ageGroup": "adult"
+    },
+    "max.jpg": {
+      "page": "https://www.pexels.com/photo/a-black-dog-sitting-in-the-grass-with-a-black-collar-16219477/",
+      "photographer": "Julissa Pires",
+      "species": "dog",
+      "animal": "Black Labrador on grass",
+      "ageGroup": "adult"
+    },
+    "max-2.jpg": {
+      "page": "https://www.pexels.com/photo/a-black-dog-sitting-in-the-grass-with-his-tongue-out-16219479/",
+      "photographer": "Julissa Pires",
+      "species": "dog",
+      "animal": "Black Labrador on grass",
+      "ageGroup": "adult"
+    },
+    "max-3.jpg": {
+      "page": "https://www.pexels.com/photo/a-black-dog-sitting-in-the-grass-with-a-collar-16219478/",
+      "photographer": "Julissa Pires",
+      "species": "dog",
+      "animal": "Black Labrador on grass",
+      "ageGroup": "adult"
+    },
+    "max-4.jpg": {
+      "page": "https://www.pexels.com/photo/a-black-dog-sitting-in-the-grass-with-a-collar-on-16219474/",
+      "photographer": "Julissa Pires",
+      "species": "dog",
+      "animal": "Black Labrador on grass",
+      "ageGroup": "adult"
+    },
+    "max-5.jpg": {
+      "page": "https://www.pexels.com/photo/a-black-dog-sitting-in-the-grass-with-a-black-collar-16219476/",
+      "photographer": "Julissa Pires",
+      "species": "dog",
+      "animal": "Black Labrador on grass",
+      "ageGroup": "adult"
+    },
+    "maxi.jpg": {
+      "page": "https://www.pexels.com/photo/short-coated-brown-white-and-black-dog-wearing-red-harness-1750543/",
+      "photographer": "James Frid",
+      "species": "dog",
+      "animal": "Jack Russell terrier puppy in a red harness",
+      "ageGroup": "young"
+    },
+    "maxi-2.jpg": {
+      "page": "https://www.pexels.com/photo/close-up-photo-of-jack-rusell-terrier-1750542/",
+      "photographer": "James Frid",
+      "species": "dog",
+      "animal": "Jack Russell terrier puppy in a red harness",
+      "ageGroup": "young"
+    },
+    "mila.jpg": {
+      "page": "https://www.pexels.com/photo/head-of-tabby-kitten-21235203/",
+      "photographer": "Gundula Vogel",
+      "species": "cat",
+      "animal": "Blue-eyed tabby kitten",
+      "ageGroup": "young"
+    },
+    "nala.jpg": {
+      "page": "https://www.pexels.com/photo/37881724/",
+      "photographer": "ramses",
+      "photographerFrom": "handle",
+      "species": "cat",
+      "animal": "Sleeping tabby kitten with white paws",
+      "ageGroup": "young"
+    },
+    "oscar.jpg": {
+      "page": "https://www.pexels.com/photo/gray-and-white-persian-cat-1436008/",
+      "photographer": "Engin Akyurt",
+      "species": "cat",
+      "animal": "Grey and white Persian cat",
+      "ageGroup": "adult"
+    },
+    "rex.jpg": {
+      "page": "https://www.pexels.com/photo/black-and-brown-german-shepherd-dog-face-8520729/",
+      "photographer": "Ave Calvar Martinez",
+      "species": "dog",
+      "animal": "Black and tan shepherd-type dog, studio portrait",
+      "ageGroup": "adult"
+    },
+    "rex-2.jpg": {
+      "page": "https://www.pexels.com/photo/close-up-photo-of-a-dog-s-head-8520728/",
+      "photographer": "Ave Calvar Martinez",
+      "species": "dog",
+      "animal": "Black and tan shepherd-type dog, studio portrait",
+      "ageGroup": "adult"
+    },
+    "rex-3.jpg": {
+      "page": "https://www.pexels.com/photo/37540992/",
+      "photographer": "couleur",
+      "photographerFrom": "handle",
+      "species": "dog",
+      "animal": "Black, tan and grey shepherd-type dog outdoors",
+      "ageGroup": "adult"
+    },
+    "toby.jpg": {
+      "page": "https://www.pexels.com/photo/close-up-portrait-of-a-beagle-dog-indoors-40075730/",
+      "photographer": "Diego Martinez",
+      "species": "dog",
+      "animal": "Beagle, close-up indoors",
+      "ageGroup": "adult"
+    }
+  }
+}
