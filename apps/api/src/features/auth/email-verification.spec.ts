@@ -7,7 +7,7 @@ import { env } from '../../core/config/env';
 import { EmailDeliveryError, emailDriver, emailSender } from '../../core/email';
 import { DAILY_EMAIL_LIMIT } from '../../core/email/daily-capped-email-sender';
 import { USER_WRITE_LIMITS } from '../../core/middleware/rate-limit';
-import { createSignedInAgent } from '../../test/auth-test-helpers';
+import { createUnverifiedAgent } from '../../test/auth-test-helpers';
 import { sentEmails } from '../../test/email-capture';
 import { captureLogs } from '../../test/log-capture';
 import { UserModel } from '../users/user.model';
@@ -104,7 +104,7 @@ describe('verification tokens', () => {
 describe('POST /api/auth/register', () => {
   it('stores a hashed token for 24 hours and never the token itself', async () => {
     const before = Date.now();
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
     const after = Date.now();
 
     const token = lastToken();
@@ -134,7 +134,7 @@ describe('POST /api/auth/register', () => {
 
   it('emails a link with the token in the fragment and no user content', async () => {
     const name = 'Visit http://scam.example';
-    await createSignedInAgent(EMAIL, name);
+    await createUnverifiedAgent(EMAIL, name);
 
     expect(sentEmails()).toHaveLength(1);
 
@@ -176,7 +176,7 @@ describe('POST /api/auth/register', () => {
 
     try {
       // Throws unless the registration answers 201.
-      signedIn = await createSignedInAgent(EMAIL);
+      signedIn = await createUnverifiedAgent(EMAIL);
     } finally {
       logs.restore();
     }
@@ -209,7 +209,7 @@ describe('POST /api/auth/register', () => {
     let signedIn;
 
     try {
-      signedIn = await createSignedInAgent(EMAIL);
+      signedIn = await createUnverifiedAgent(EMAIL);
     } finally {
       logs.restore();
     }
@@ -222,7 +222,7 @@ describe('POST /api/auth/register', () => {
   });
 
   it('sends nothing when the registration is refused', async () => {
-    await createSignedInAgent(EMAIL);
+    await createUnverifiedAgent(EMAIL);
 
     const response = await request(app)
       .post('/api/auth/register')
@@ -235,7 +235,7 @@ describe('POST /api/auth/register', () => {
 
 describe('POST /api/auth/email-verification/confirm', () => {
   it('confirms the address without a session, and starts none', async () => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
 
     const response = await confirm(lastToken());
 
@@ -248,8 +248,8 @@ describe('POST /api/auth/email-verification/confirm', () => {
   });
 
   it("changes only the token owner's account", async () => {
-    const other = await createSignedInAgent('luna@example.com');
-    const milo = await createSignedInAgent(EMAIL);
+    const other = await createUnverifiedAgent('luna@example.com');
+    const milo = await createUnverifiedAgent(EMAIL);
 
     await confirm(lastToken());
 
@@ -261,7 +261,7 @@ describe('POST /api/auth/email-verification/confirm', () => {
   });
 
   it('refuses a token that was already used', async () => {
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
     const token = lastToken();
     await confirm(token);
     const verifiedAt = await storedVerifiedAt(userId);
@@ -282,7 +282,7 @@ describe('POST /api/auth/email-verification/confirm', () => {
     ['followed by a line break', `${'A'.repeat(43)}\n`],
     ['a stored hash', hashVerificationToken('abc')],
   ])('refuses a token that is %s', async (_label, token) => {
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
 
     const response = await confirm(token);
 
@@ -302,7 +302,7 @@ describe('POST /api/auth/email-verification/confirm', () => {
   );
 
   it('refuses an expired token that cleanup has not removed yet', async () => {
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
     await EmailVerificationTokenModel.updateOne(
       { user: userId },
       { expiresAt: new Date(Date.now() - 1) },
@@ -318,9 +318,9 @@ describe('POST /api/auth/email-verification/confirm', () => {
   it('accepts a token until 24 hours have passed', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date() });
     const start = Date.now();
-    await createSignedInAgent(EMAIL);
+    await createUnverifiedAgent(EMAIL);
     const first = lastToken();
-    await createSignedInAgent('luna@example.com');
+    await createUnverifiedAgent('luna@example.com');
     const second = lastToken();
 
     vi.setSystemTime(start + 24 * HOUR_MS - 1000);
@@ -333,7 +333,7 @@ describe('POST /api/auth/email-verification/confirm', () => {
   });
 
   it('lets exactly one of several simultaneous requests succeed', async () => {
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
     const token = lastToken();
 
     const responses = await Promise.all(
@@ -353,7 +353,7 @@ describe('POST /api/auth/email-verification/confirm', () => {
   });
 
   it('keeps the token usable when the confirmation fails halfway', async () => {
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
     const token = lastToken();
     vi.spyOn(UserModel, 'updateOne').mockImplementationOnce(() => {
       throw new Error('database trouble');
@@ -367,7 +367,7 @@ describe('POST /api/auth/email-verification/confirm', () => {
   });
 
   it('keeps the date of an address that is already confirmed', async () => {
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
     const verifiedAt = new Date('2026-01-01T00:00:00.000Z');
     await UserModel.updateOne({ _id: userId }, { emailVerifiedAt: verifiedAt });
 
@@ -376,7 +376,7 @@ describe('POST /api/auth/email-verification/confirm', () => {
   });
 
   it('never adds the field to an account from before verification', async () => {
-    const { userId } = await createSignedInAgent(EMAIL);
+    const { userId } = await createUnverifiedAgent(EMAIL);
     await UserModel.collection.updateOne(
       { _id: new Types.ObjectId(userId) },
       { $unset: { emailVerifiedAt: '' } },
@@ -411,7 +411,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   });
 
   it('refuses a suspended user', async () => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
     await UserModel.updateOne({ _id: userId }, { suspendedAt: new Date() });
 
     expect((await agent.post(RESEND)).status).toBe(403);
@@ -419,7 +419,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   });
 
   it('sends a new link and invalidates the previous one', async () => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
     const oldToken = lastToken();
 
     const response = await agent.post(RESEND);
@@ -436,7 +436,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   });
 
   it("sends only to the signed-in user's own address", async () => {
-    const { agent } = await createSignedInAgent(EMAIL);
+    const { agent } = await createUnverifiedAgent(EMAIL);
 
     await agent
       .post(RESEND)
@@ -449,7 +449,7 @@ describe('POST /api/auth/email-verification/resend', () => {
     ['confirmed', { $set: { emailVerifiedAt: new Date() } }],
     ['from before verification', { $unset: { emailVerifiedAt: '' } }],
   ])('sends nothing to an account that is %s', async (_label, update) => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
     await UserModel.collection.updateOne(
       { _id: new Types.ObjectId(userId) },
       update as object,
@@ -464,7 +464,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   });
 
   it('reports a delivery failure safely and allows a retry', async () => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
     failDelivery();
     const logs = captureLogs();
     let response;
@@ -494,7 +494,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   });
 
   it('emails only after the token is committed', async () => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
     let hashWhenSent: string | undefined;
     let tokenWhenSent = '';
     vi.spyOn(emailSender, 'send').mockImplementation(async ({ text }) => {
@@ -513,7 +513,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   });
 
   it('leaves one valid token after simultaneous requests', async () => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
 
     const responses = await Promise.all([
       agent.post(RESEND),
@@ -542,7 +542,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   ])(
     'leaves one token when many are issued at once, %s',
     async (_label, clear) => {
-      const { userId } = await createSignedInAgent(EMAIL);
+      const { userId } = await createUnverifiedAgent(EMAIL);
 
       if (clear) {
         await EmailVerificationTokenModel.deleteMany({});
@@ -565,7 +565,7 @@ describe('POST /api/auth/email-verification/resend', () => {
   );
 
   it('never leaves a token for a user who confirms at the same time', async () => {
-    const { agent, userId } = await createSignedInAgent(EMAIL);
+    const { agent, userId } = await createUnverifiedAgent(EMAIL);
 
     const [confirmed, resent] = await Promise.all([
       confirm(lastToken()),
@@ -596,8 +596,8 @@ describe('rate limits', { timeout: 30_000 }, () => {
     ]);
 
     vi.useFakeTimers({ toFake: ['Date'], now: new Date() });
-    const { agent } = await createSignedInAgent(EMAIL);
-    const other = await createSignedInAgent('luna@example.com');
+    const { agent } = await createUnverifiedAgent(EMAIL);
+    const other = await createUnverifiedAgent('luna@example.com');
 
     for (let sent = 0; sent < sustained.limit; sent += 1) {
       if (sent > 0 && sent % burst.limit === 0) {
@@ -620,7 +620,7 @@ describe('rate limits', { timeout: 30_000 }, () => {
   });
 
   it('allows 20 confirmations in 15 minutes, apart from sign-in', async () => {
-    await createSignedInAgent(EMAIL);
+    await createUnverifiedAgent(EMAIL);
     const token = lastToken();
 
     for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -691,7 +691,7 @@ describe('rate limits', { timeout: 30_000 }, () => {
 
     expect(DAILY_EMAIL_LIMIT).toBe(250);
 
-    const { agent } = await createSignedInAgent(EMAIL);
+    const { agent } = await createUnverifiedAgent(EMAIL);
     const response = await agent.post(RESEND);
 
     expect(response.status).toBe(503);
@@ -709,7 +709,7 @@ describe('logs', () => {
     const tokens: string[] = [];
 
     try {
-      const { agent } = await createSignedInAgent(EMAIL, 'Milo Secretname');
+      const { agent } = await createUnverifiedAgent(EMAIL, 'Milo Secretname');
       tokens.push(lastToken());
       await agent.post(RESEND);
       tokens.push(lastToken());

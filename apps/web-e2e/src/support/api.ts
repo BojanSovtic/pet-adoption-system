@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { expect, type APIRequestContext } from '@playwright/test';
 
-import { E2E_API_URL } from './config';
+import { E2E_API_URL, E2E_OUTBOX_DIR } from './config';
 
 // There is no seed data: each test creates its own users and pets through
 // the real API, with unique names, so tests are independent of each other
@@ -23,9 +25,29 @@ export const makeUser = (label: string): TestUser => {
   };
 };
 
+/** The token from the confirmation email the API wrote for `email`. */
+const readVerificationToken = async (email: string): Promise<string> => {
+  const files = await readdir(E2E_OUTBOX_DIR);
+
+  for (const file of files.filter((name) => name.endsWith('.json'))) {
+    const message: { to: string; text: string } = JSON.parse(
+      await readFile(path.join(E2E_OUTBOX_DIR, file), 'utf8'),
+    );
+    const token = /#token=([\w-]+)/.exec(message.text)?.[1];
+
+    if (message.to === email && token) {
+      return token;
+    }
+  }
+
+  throw new Error(`No confirmation email for ${email}`);
+};
+
 /**
- * Registers a user, which also signs them in. With `page.request` the
- * session cookie lands in the browser context, so the page is signed in too.
+ * Registers a user, which also signs them in, and confirms their email
+ * address with the emailed link, so they may post pets, apply and message.
+ * With `page.request` the session cookie lands in the browser context, so the
+ * page is signed in too.
  */
 export const registerUser = async (
   request: APIRequestContext,
@@ -36,6 +58,14 @@ export const registerUser = async (
   });
 
   expect(response.status(), 'register').toBe(201);
+
+  // The API writes the email before it answers the registration.
+  const confirmation = await request.post(
+    `${E2E_API_URL}/auth/email-verification/confirm`,
+    { data: { token: await readVerificationToken(user.email) } },
+  );
+
+  expect(confirmation.status(), 'confirm email').toBe(204);
 };
 
 /** Creates a pet as the signed-in user of `request`. */

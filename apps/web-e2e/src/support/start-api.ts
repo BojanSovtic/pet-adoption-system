@@ -1,10 +1,15 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 
-import { E2E_API_ENV, E2E_API_PORT, E2E_MONGODB_PORT } from './config';
+import {
+  E2E_API_ENV,
+  E2E_API_PORT,
+  E2E_MONGODB_PORT,
+  E2E_OUTBOX_DIR,
+} from './config';
 
 /**
  * Starts the real API for E2E tests against a throwaway in-memory MongoDB
@@ -21,6 +26,8 @@ const start = async () => {
     instanceOpts: [{ port: E2E_MONGODB_PORT }],
   });
 
+  await rm(E2E_OUTBOX_DIR, { recursive: true, force: true });
+
   // Explicit values win over apps/api/.env (dotenv never overrides).
   const api = spawn(
     process.execPath,
@@ -33,11 +40,6 @@ const start = async () => {
         PORT: String(E2E_API_PORT),
         HOST: 'localhost',
         UPLOADS_DIR: await mkdtemp(path.join(tmpdir(), 'pet-adoption-e2e-')),
-        // Emails are written there, never sent, whatever apps/api/.env says.
-        EMAIL_DRIVER: 'outbox',
-        EMAIL_OUTBOX_DIR: await mkdtemp(
-          path.join(tmpdir(), 'pet-adoption-e2e-outbox-'),
-        ),
       },
     },
   );

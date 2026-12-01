@@ -27,7 +27,7 @@ const REGISTRATIONS_PER_IP_AND_DAY = authAttemptsOverride ?? 20;
  * anyway; this bounds the database work. Separate from the sign-in budget, so
  * opening links can't keep anyone from signing in.
  */
-const EMAIL_CONFIRMATIONS_PER_IP = 20;
+const EMAIL_CONFIRMATIONS_PER_IP = authAttemptsOverride ?? 20;
 const FAILED_LOGINS_PER_ACCOUNT_AND_IP = 5;
 
 /**

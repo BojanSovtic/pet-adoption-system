@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { requireAuth } from '../auth/require-auth';
+import { requireAuth, requireVerifiedEmail } from '../auth/require-auth';
 import { asyncHandler } from '../../core/middleware/async-handler';
 import { messageSendRateLimit } from '../../core/middleware/rate-limit';
 import { validateBody } from '../../core/middleware/validate';
@@ -16,13 +16,15 @@ import {
 // Mounted at /api. Every route requires a signed-in user; only the two
 // participants can see or post in a conversation (checked in the service,
 // anyone else gets 404). Sending passes the per-user message rate limit
-// (429 RATE_LIMITED, see middleware/rate-limit.ts).
+// (429 RATE_LIMITED, see middleware/rate-limit.ts). Both ways to send need a
+// confirmed email address; reading does not.
 export const conversationRouter: Router = Router();
 
 conversationRouter.post(
   '/pets/:petId/conversations',
   requireAuth,
   messageSendRateLimit,
+  requireVerifiedEmail,
   validateBody(sendMessageSchema),
   asyncHandler(sendMessageAboutPetController),
 );
@@ -49,6 +51,7 @@ conversationRouter.post(
   '/conversations/:id/messages',
   requireAuth,
   messageSendRateLimit,
+  requireVerifiedEmail,
   validateBody(sendMessageSchema),
   asyncHandler(sendReplyController),
 );

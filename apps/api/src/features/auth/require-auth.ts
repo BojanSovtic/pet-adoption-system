@@ -6,7 +6,7 @@ import { findAuthState } from '../users/user.service';
 import { endUserSession } from './session';
 
 /** What `requireAuth` loaded for this request (see `res.locals.auth`). */
-type AuthState = { userId: string; role: UserRole };
+type AuthState = { userId: string; role: UserRole; emailVerified: boolean };
 
 /**
  * Rejects requests without a usable signed-in user. The user is read from the
@@ -41,11 +41,39 @@ export const requireAuth = async (
       throw new ForbiddenError('ACCOUNT_SUSPENDED');
     }
 
-    res.locals.auth = { userId, role: state.role } satisfies AuthState;
+    res.locals.auth = {
+      userId,
+      role: state.role,
+      emailVerified: state.emailVerified,
+    } satisfies AuthState;
     next();
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * Only for users who confirmed their email address (403 EMAIL_NOT_VERIFIED
+ * otherwise): on the routes where a user publishes a listing or contacts
+ * another user. After `requireAuth`, whose database read it reuses, and after
+ * the rate limits, so refused attempts count like any other. An addition to
+ * ownership and role checks, never a replacement; admins get no exemption.
+ */
+export const requireVerifiedEmail = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  const auth = res.locals.auth as AuthState | undefined;
+
+  if (!auth) {
+    next(new Error('requireVerifiedEmail must run after requireAuth'));
+    return;
+  }
+
+  next(
+    auth.emailVerified ? undefined : new ForbiddenError('EMAIL_NOT_VERIFIED'),
+  );
 };
 
 /** The signed-in user's id. Use in handlers behind `requireAuth`. */

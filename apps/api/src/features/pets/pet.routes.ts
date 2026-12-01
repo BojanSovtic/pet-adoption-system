@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { requireAuth } from '../auth/require-auth';
+import { requireAuth, requireVerifiedEmail } from '../auth/require-auth';
 import { validateBody } from '../../core/middleware/validate';
 import { asyncHandler } from '../../core/middleware/async-handler';
 import {
@@ -37,11 +37,13 @@ petRouter.get('/:id', asyncHandler(getPetByIdController));
 // Changes require a signed-in user (checked before validation, so anonymous
 // requests get 401 regardless of the body), then pass the per-user rate
 // limits (429 RATE_LIMITED, see middleware/rate-limit.ts); ownership is
-// checked in the service queries.
+// checked in the service queries. Only a new listing needs a confirmed email
+// address: owners can always manage the listings they have.
 petRouter.post(
   '/',
   requireAuth,
   petCreateRateLimit,
+  requireVerifiedEmail,
   validateBody(createPetSchema),
   asyncHandler(createPetController),
 );

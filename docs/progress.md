@@ -60,15 +60,17 @@ Recorded so they aren't rediscovered; none blocks deployment.
 
 ## Next steps
 
-**In progress (2026-11-27): email confirmation, phases 1–3 of 7 done (API only).**
+**In progress (2026-11-27): email confirmation, phases 1–4 of 7 done (API only).**
 
-- Phase 1: users have `emailVerifiedAt` (new: `null`; older users without the field count as confirmed, so no migration), and the auth responses (`register`, `login`, `/auth/me`) and the admin user list include `emailVerified`. No restriction reads it yet, so sign-in and every action work as before.
+- Phase 1: users have `emailVerifiedAt` (new: `null`; older users without the field count as confirmed, so no migration), and the auth responses (`register`, `login`, `/auth/me`) and the admin user list include `emailVerified`. Sign-in works as before.
 - Phase 2: `core/email/` (`EmailSender`, chosen by `EMAIL_DRIVER`): memory (API tests), outbox files (development, QA, E2E) and Brevo's HTTPS API (provisional provider: Render Free blocks SMTP, and `pages.dev` has no DNS for a sending domain). The Brevo driver has only been tested against a mocked `fetch`; real delivery is unverified.
 - **Before the next API deploy:** production now refuses to start without `EMAIL_DRIVER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` ([`.env.render.example`](../.env.render.example)), so these must be set on Render first. The self-hosted reference (`docker-compose.prod.yml`, `.env.production.example`) doesn't pass them yet.
 - Phase 3 (2026-12-01): verification tokens, the email at registration, the confirm and resend endpoints, their rate limits and a daily email cap (architecture.md §3a).
-- **Don't deploy phase 3 without the web page:** every new registration sends a real email whose link opens `/verify-email`, which doesn't exist yet. The web also has no translations yet for `VERIFICATION_TOKEN_INVALID`, `VERIFICATION_TOKEN_EXPIRED`, `EMAIL_ALREADY_VERIFIED` and `EMAIL_DELIVERY_FAILED`, and the manual QA cases are still to be written.
+- Phase 4 (2026-12-01): `requireVerifiedEmail` refuses new listings, applications and messages from unconfirmed users (403 `EMAIL_NOT_VERIFIED`; architecture.md §3a). E2E users confirm through the outbox email.
+- **The seeds don't work for new demo accounts:** `dev:seed`, `qa:seed` and `prod:seed` register accounts and then create pets, which is now refused until the accounts are confirmed. Accounts created before phase 1 still work. To be solved in the QA/seed phase; don't run `prod:seed` against an API with phase 4 before that.
+- **Don't deploy phases 3 and 4 without the web page:** every new registration sends a real email whose link opens `/verify-email`, which doesn't exist yet. The web also has no translations yet for `VERIFICATION_TOKEN_INVALID`, `VERIFICATION_TOKEN_EXPIRED`, `EMAIL_ALREADY_VERIFIED`, `EMAIL_DELIVERY_FAILED` and `EMAIL_NOT_VERIFIED`, and the manual QA cases are still to be written.
 - **For the QA/seed phase:** QA runs the API image with `NODE_ENV=development`, so with the `outbox` driver, whose default directory there is `/app/apps/api/outbox`. `/app` belongs to root and the process runs as `node`, which can write only to `/app/uploads`. From the Dockerfile (not run): registrations will succeed but log `verification email not sent`, and resend will answer 503. Needed: `EMAIL_OUTBOX_DIR` set to a directory that exists in the image and is owned by `node`, **outside** `/app/uploads` (files there are served publicly), and a way for the seed and testers to read it. Seeded accounts (`@demo.example.com`) also start unconfirmed, and each seed registration counts as an email.
-- Next phase: to be agreed (restrictions for unconfirmed users).
+- Next phase: to be agreed (the web page, or QA/seed first).
 
 **Current (2026-11-25): demo data for the live site.** The seed (`apps/api/src/scripts/demo/seed-demo.ts`) can now target the live demo: `pnpm prod:seed` is a dry run; changing it needs `--confirm-prod --confirm-host=<host>`, a private `DEMO_PASSWORD`, and runs a read-only preflight first (`seed-demo.ts`; the public README deliberately doesn't document it). Verified on QA with a copy pointed at QA (confirmed run, rerun, duplicate pet, visitor application, taken address) and by a production dry run (35 planned changes, no problems, nothing changed). **Production has not been seeded.** Before the real run:
 

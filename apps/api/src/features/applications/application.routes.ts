@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { requireAuth } from '../auth/require-auth';
+import { requireAuth, requireVerifiedEmail } from '../auth/require-auth';
 import { asyncHandler } from '../../core/middleware/async-handler';
 import {
   applicationSubmitRateLimit,
@@ -21,12 +21,14 @@ import {
 // Mounted at /api. Every route requires a signed-in user; who may do what is
 // checked in the service (applicant vs. pet owner). Changes pass the per-user
 // rate limits after sign-in (429 RATE_LIMITED, see middleware/rate-limit.ts).
+// Applying needs a confirmed email address; deciding or withdrawing does not.
 export const applicationRouter: Router = Router();
 
 applicationRouter.post(
   '/pets/:petId/applications',
   requireAuth,
   applicationSubmitRateLimit,
+  requireVerifiedEmail,
   validateBody(createApplicationSchema),
   asyncHandler(submitApplicationController),
 );

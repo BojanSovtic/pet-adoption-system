@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../app';
 import { PetModel } from '../../features/pets/pet.model';
+import { UserModel } from '../../features/users/user.model';
 import { captureLogs } from '../../test/log-capture';
 import {
   configureLogger,
@@ -21,6 +22,10 @@ const capture = (...args: Parameters<typeof captureLogs>) => {
   logs = captureLogs(...args);
   return logs;
 };
+
+/** Posting, applying and messaging need a confirmed email address. */
+const confirmAllEmails = () =>
+  UserModel.updateMany({}, { emailVerifiedAt: new Date() });
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -243,6 +248,7 @@ describe('request ids and request logs', () => {
       name: 'Log Tester',
       password: 'correct horse battery',
     });
+    await confirmAllEmails();
 
     const response = await agent.post('/api/pets').send({
       name: 'Milo',
@@ -318,6 +324,7 @@ describe('sensitive data', () => {
       name: secrets.ownerName,
       password: secrets.password,
     });
+    await confirmAllEmails();
     const pet = await owner
       .post('/api/pets')
       .set('Authorization', `Bearer ${secrets.token}`)
@@ -334,6 +341,7 @@ describe('sensitive data', () => {
       name: 'Adopter',
       password: secrets.password,
     });
+    await confirmAllEmails();
     const signIn = await request(app)
       .post('/api/auth/login')
       .send({ email: secrets.adopterEmail, password: secrets.password });
