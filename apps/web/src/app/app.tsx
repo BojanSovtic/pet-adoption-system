@@ -1,13 +1,13 @@
 import { RouterProvider } from 'react-router-dom';
-import { Toaster } from 'sonner';
 
+import { AppToaster } from './app-toaster';
 import { router } from './router';
 
 const App = () => {
   return (
     <>
       <RouterProvider router={router} />
-      <Toaster position="top-right" richColors />
+      <AppToaster />
     </>
   );
 };

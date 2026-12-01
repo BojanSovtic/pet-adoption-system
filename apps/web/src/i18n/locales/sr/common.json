@@ -87,6 +87,11 @@
   },
   "appTitle": "Udomljavanje ljubimaca",
   "skipToContent": "Pređi na glavni sadržaj",
+  "closeNotification": "Zatvori obaveštenje",
+  "footer": {
+    "demoNotice": "Ovo je demo portfolio projekat i nije prava služba za udomljavanje. Ne unosi stvarne lične podatke.",
+    "sourceCode": "Izvorni kod na GitHub-u"
+  },
   "language": {
     "label": "Jezik"
   },

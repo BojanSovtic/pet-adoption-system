@@ -5,6 +5,7 @@ import { PawPrint } from 'lucide-react';
 
 import { EmailVerificationNotice } from '../features/auth/components/email-verification-notice';
 import { UserMenu } from '../features/auth/components/user-menu';
+import { AppFooter } from './app-footer';
 import { LanguageSelect } from './language-select';
 
 type AppShellProps = {
@@ -51,6 +52,8 @@ const AppShell = ({ children }: AppShellProps) => {
       >
         {children}
       </main>
+
+      <AppFooter />
     </div>
   );
 };

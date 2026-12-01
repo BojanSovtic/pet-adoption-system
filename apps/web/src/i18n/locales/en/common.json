@@ -87,6 +87,11 @@
   },
   "appTitle": "Pet Adoption",
   "skipToContent": "Skip to main content",
+  "closeNotification": "Close notification",
+  "footer": {
+    "demoNotice": "This is a demo portfolio project, not a real adoption service. Please don't enter real personal data.",
+    "sourceCode": "Source code on GitHub"
+  },
   "language": {
     "label": "Language"
   },
