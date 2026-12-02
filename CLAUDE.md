@@ -85,6 +85,7 @@ pnpm nx dev @pet-adoption/web             # http://localhost:4200
 pnpm dev:seed                             # demo data into the dev database (dev API must run)
 pnpm qa:up / qa:seed / qa:reset --yes     # Docker QA at http://127.0.0.1:4203 (see README)
 pnpm prod:seed                            # live demo: dry run only (needs the owner's private DEMO_PASSWORD; see seed-demo.ts)
+pnpm demo:purge                           # dry run: deletes the demo accounts' pets, applications, conversations and photos so a seed can recreate them (MONGODB_URI from the terminal only; see purge-demo.ts)
 pnpm admin:grant <email> --yes            # make a registered user an admin (without --yes: dry run)
 pnpm users:verify <email> --yes           # confirm an account's email address (without --yes: dry run)
 pnpm audit:verify                         # check the admin audit log's hash chain

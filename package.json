@@ -8,6 +8,7 @@
     "users:verify": "tsx apps/api/src/scripts/admin/verify-user.ts",
     "audit:verify": "tsx apps/api/src/scripts/admin/audit-verify.ts",
     "dev:seed": "tsx apps/api/src/scripts/demo/seed-demo.ts --dev",
+    "demo:purge": "tsx apps/api/src/scripts/demo/purge-demo.ts",
     "qa:up": "tsx apps/api/src/scripts/qa/qa-compose.ts up",
     "qa:ps": "tsx apps/api/src/scripts/qa/qa-compose.ts ps",
     "qa:logs": "tsx apps/api/src/scripts/qa/qa-compose.ts logs",
