@@ -46,7 +46,7 @@ Deployment and launch blockers, recommendations and decisions D1–D6 are in [pr
 - **Rate limits** are in memory: they reset on restart, aren't shared between instances, and users behind one IP share the per-IP budgets.
 - **Accounts:** registration reveals whether an email exists (409); no email verification, "sign out other sessions" or idle timeout (fixed 7-day sessions); no `argon2.needsRehash` upgrade path.
 - **Privacy by design:** applicants' emails are visible to the owners of pets they applied for; member names are visible to signed-in users.
-- **Code health** (see the audit notes in "Architecture notes" below): mixed `@/…` and relative imports in the web app; React Router v6 future-flag warnings.
+- **Code health** (see the audit notes in "Architecture notes" below): mixed `@/…` and relative imports in the web app.
 - **Not verified by hand:** the account menu with a screen reader and on a touch device; forms on a phone.
 - **Accessibility coverage is automated only** (2026-11-26): the axe scans found no WCAG A/AA violations on the covered states, which is not conformance. Not scanned: the pet form with photos, conversations with messages, owner application decisions, profiles, the other admin pages and the Serbian UI. axe left two items for manual review (colour contrast behind the open account menu; Radix focus guards in dialogs), and keyboard, screen-reader, zoom/reflow and focus-order checks are still manual.
 

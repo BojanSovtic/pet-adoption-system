@@ -77,7 +77,7 @@ All rules, including rate limits and edge cases, are in [docs/requirements.md](d
 
 | Area                 | Technologies                                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Frontend             | React 19, TypeScript, Vite, React Router 6, TanStack Query, Axios, Tailwind CSS 4 with shadcn/ui, react-i18next, zod  |
+| Frontend             | React 19, TypeScript, Vite, React Router 7, TanStack Query, Axios, Tailwind CSS 4 with shadcn/ui, react-i18next, zod  |
 | Backend              | Node.js 22, Express 4, express-session with connect-mongo, Argon2, multer with sharp, express-rate-limit, helmet, zod |
 | Database and storage | MongoDB 8 (replica set, for transactions) with Mongoose 9; pet photos on local disk or in Cloudinary                  |
 | Shared code          | `@pet-adoption/models`: API types, constants and state machines, with no runtime dependencies                         |
