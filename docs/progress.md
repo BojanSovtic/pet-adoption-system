@@ -1,12 +1,14 @@
 # Progress
 
-_Last updated: 2026-11-25, after the API reorganisation into `features/` and `core/` (architecture.md §2c) and the removal of the startup backfills. `master` = `e158a4f`, tagged `v1.1.0`. Earlier dated entries are in the Git history of this file._
+_Last updated: 2026-12-02, after the release with email confirmation and React Router 7 and the replacement of the live demo data. `master` = `d865c9d` (PR #5), not yet tagged (`v1.1.0` is `e158a4f`). Earlier dated entries are in the Git history of this file._
 
 ## Status
 
 **Deployed as a demo on managed free tiers (2026-11-18):** `https://pet-adoption-26o.pages.dev`. Hosting: Cloudflare Pages (web app + a Pages Function that proxies `/api`), Render Free (the API's Docker image, Frankfurt), MongoDB Atlas Free (Frankfurt), Cloudinary Free (photos). It replaces the Oracle VM plan, which needed a card. The self-hosting setup (`docker-compose.prod.yml`, `Caddyfile`, `scripts/backup.sh`, [deployment.md](deployment.md)) stays in the repository; the managed settings are in [`.env.render.example`](../.env.render.example).
 
 - **Verified on the live site:** smoke test through the site (health, readiness, lists, error codes, forged proxy headers stripped, foreign `Origin` refused, security headers); direct calls to the API host refused (`PROXY_REQUIRED`); registration with a `Secure`/`HttpOnly`/`SameSite=Lax` session cookie that survives a reload; pet creation and a photo upload served from Cloudinary without CSP errors.
+- **Release (2026-12-02):** `develop` merged into `master` (PR #5, merge commit `d865c9d`); CI green on both, and deployed (Render API, Pages web). Contents: email confirmation (Brevo), required rejection reasons, toast and form fixes. The production dependency audit passes (`pnpm audit --prod`: no known vulnerabilities) after `cross-spawn` 7.1.2 (lockfile only) and React Router 6.30.6 → 7.18.7 (`react-router-dom`, imports unchanged; full checks, E2E and focused browser checks passed locally). Checked on the live site (read-only): the web bundle has `/verify-email`, and the API serves the confirmation route.
+- **Curated demo data live (2026-12-02):** the dataset seeded on 2026-11-25 was replaced with `pnpm demo:purge` and `pnpm prod:seed`, after a full rehearsal on Docker QA (production-like data, purge, seed, checks of order, fields, photos, applications, preserved records and the audit chain). No backup was taken first (the owner's decision). Read-only check of the public listing afterwards: the 14 demo pets in the intended order (Bello, Daisy, Mila, Oscar, Bella, Rex, Luna, Max, Nala, Toby, Maxi, Kiki, Coco, Pip), with species, age, description, breed, sex and status matching `demo-data.ts`, and all 18 photos loading from Cloudinary; the smoke-test "Rex" (2026-11-18, adopted) follows them. The purge keeps all accounts, so the four demo accounts (confirmed as pre-verification accounts, so no emails were sent), the admin and the smoke-test account are unchanged. The owner reported the seed's result (4 users, 14 pets, 13 applications); accounts and applications aren't public, so only the pets were checked independently, and their statuses (7 pending; Maxi and Oscar adopted) match the application outcomes.
 - **First maintenance session (2026-11-19; details in the owner's local notes, `docs/learning/`, which aren't in the repository):**
   - 2FA (authenticator app) on Atlas, Cloudflare, Render, Cloudinary, GitHub and UptimeRobot.
   - A read-only Atlas database user for backups.
@@ -16,12 +18,13 @@ _Last updated: 2026-11-25, after the API reorganisation into `features/` and `co
   - Two UptimeRobot monitors, every 5 minutes: Render `/api/health` and the site's `/api/ready`.
   - The temporary Atlas IP entry was removed.
 - **Not yet done:**
+  - a backup of the current data: the newest is from 2026-11-19, before both demo seeds;
   - an off-machine copy of the backups (they exist only on the owner's PC);
   - scheduled backups;
   - a backup of the Cloudinary photos;
   - on the live site: the 403 check for a signed-in non-admin (covered by tests), the photo-deletion check and the rate-limit check.
 
-**Phase:** the first demo is deployed, and the project is now in maintenance, learning and incremental development. Features can be added, but understanding, maintainability, tests and consistent architecture come first; large feature expansions need a clear reason. Open operational work is listed under "Next steps"; the items before real users are B5 and B6 in production-readiness.md.
+**Phase (from 2026-12-02): announcement preparation, scope frozen.** Until the owner lifts the freeze: no new features, refactoring, dependency upgrades, technology migrations, infrastructure changes, UI polish or broad documentation rewrites. Only small fixes for clearly identified problems that would materially affect the demo, security or basic usability; anything larger is recorded here and waits until after the announcement. Open operational work is listed under "Next steps"; the items before real users are B5 and B6 in production-readiness.md.
 
 ## What exists
 
@@ -44,7 +47,8 @@ Deployment and launch blockers, recommendations and decisions D1–D6 are in [pr
 
 - **Photos:** uploads are buffered in memory (5 MB each); a crash between writing a file and the database update can leave an orphaned file (no cleanup job).
 - **Rate limits** are in memory: they reset on restart, aren't shared between instances, and users behind one IP share the per-IP budgets.
-- **Accounts:** registration reveals whether an email exists (409); no email verification, "sign out other sessions" or idle timeout (fixed 7-day sessions); no `argon2.needsRehash` upgrade path.
+- **Accounts:** registration reveals whether an email exists (409); no "sign out other sessions" or idle timeout (fixed 7-day sessions); no `argon2.needsRehash` upgrade path. `argon2` 0.45.1 is deprecated for writing the hash parameters in the wrong order (`m,p,t`); 0.45.2 fixes it and still verifies existing hashes. Upgrade after the announcement.
+- **CI:** the E2E job failed once on `82fc470` (2026-12-02) for a reason never identified (the log needs a GitHub sign-in); it passed locally and on every later run. If it recurs, read the failing test in the run log before changing anything.
 - **Privacy by design:** applicants' emails are visible to the owners of pets they applied for; member names are visible to signed-in users.
 - **Code health** (see the audit notes in "Architecture notes" below): mixed `@/…` and relative imports in the web app.
 - **Not verified by hand:** the account menu with a screen reader and on a touch device; forms on a phone.
@@ -60,23 +64,27 @@ Recorded so they aren't rediscovered; none blocks deployment.
 
 ## Next steps
 
-**In progress (2026-11-27): email confirmation, implemented (API and web), not deployed.**
+**Before the announcement (the owner's final check):**
+
+1. Tag the release on `origin/master` (`v1.2.0`; deployment.md "Releasing", step 3).
+2. A fresh Atlas backup of the current data (see "Not yet done" above).
+3. One real confirmation email through Brevo with a plus address, if not done yet (from the owner's own address, so it may land in spam); then the link opens `/verify-email`.
+4. In the browser: sign in as a demo account; the listing shows two "Rex" (Ana's and the adopted smoke-test listing), by design.
+5. The old demo photos are gone from Cloudinary: the purge prints "Photos deleted: N of N" (23 expected), or check the media library.
+6. Manual QA cases for email confirmation are still to be written (none in `manual-qa-test-cases.csv`).
+
+**Done (2026-12-02): email confirmation, released.** Built in six phases (2026-11-27 to 2026-12-01):
 
 - Phase 1: users have `emailVerifiedAt` (new: `null`; older users without the field count as confirmed, so no migration), and the auth responses (`register`, `login`, `/auth/me`) and the admin user list include `emailVerified`. Sign-in works as before.
 - Phase 2: `core/email/` (`EmailSender`, chosen by `EMAIL_DRIVER`): memory (API tests), outbox files (development, QA, E2E) and Brevo's HTTPS API (provisional provider: Render Free blocks SMTP, and `pages.dev` has no DNS for a sending domain). The Brevo driver has only been tested against a mocked `fetch`; real delivery is unverified.
-- **Before the next API deploy:** production now refuses to start without `EMAIL_DRIVER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` ([`.env.render.example`](../.env.render.example)), so these must be set on Render first. The self-hosted reference (`docker-compose.prod.yml`, `.env.production.example`) doesn't pass them yet.
+- Production refuses to start without `EMAIL_DRIVER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` ([`.env.render.example`](../.env.render.example)); they are set on Render. The self-hosted reference (`docker-compose.prod.yml`, `.env.production.example`) doesn't pass them yet.
 - Phase 3 (2026-12-01): verification tokens, the email at registration, the confirm and resend endpoints, their rate limits and a daily email cap (architecture.md §3a).
 - Phase 4 (2026-12-01): `requireVerifiedEmail` refuses new listings, applications and messages from unconfirmed users (403 `EMAIL_NOT_VERIFIED`; architecture.md §3a). E2E users confirm through the outbox email.
-- Phase 5 (2026-12-01): `pnpm users:verify <email>` (operator command, audited); `dev:seed` and `qa:seed` confirm their accounts with it; QA writes emails to `/tmp/pet-adoption-outbox` in its API container. Checked with the real commands against throwaway local servers, the production flow included (pointed at a local API). **Not run:** the Docker containers (Docker was not running) and anything against production.
-- **`prod:seed` takes two confirmed runs:** the first registers the accounts and stops; the operator confirms each with `users:verify`; the second adds the rest. Each confirmed run uses up to 12 of the 20 sign-ins and registrations allowed per 15 minutes, so wait between runs. **Before it:** registering sends real emails to `@demo.example.com`, which can't receive them; the bounces count against the Brevo account. Decide first (e.g. seed before email sending is live, or use addresses that receive mail).
-- Phase 6 (2026-12-01): the `/verify-email` page, resending, the notice for unconfirmed users, `EMAIL_NOT_VERIFIED` in the forms, and `en`/`sr` texts. Deploy the API and the web together. The manual QA cases are still to be written.
-- Remaining before deployment: the Render settings above, a first real email through Brevo, and the decision about the demo accounts. The toast text contrast (success 4.25:1, error 4.35:1) was fixed on 2026-12-01 (now 4.8:1 and 4.7:1).
+- Phase 5 (2026-12-01): `pnpm users:verify <email>` (operator command, audited); `dev:seed` and `qa:seed` confirm their accounts with it; QA writes emails to `/tmp/pet-adoption-outbox` in its API container. Checked with the real commands against throwaway local servers, the production flow included (pointed at a local API). The Docker QA stack ran it on 2026-12-02 (the demo-data rehearsal: `qa:seed` confirmed the accounts with `users:verify`).
+- Phase 6 (2026-12-01): the `/verify-email` page, resending, the notice for unconfirmed users, `EMAIL_NOT_VERIFIED` in the forms, and `en`/`sr` texts. The toast text contrast was fixed the same day (success 4.25:1 → 4.8:1, error 4.35:1 → 4.7:1).
+- A new production seed takes two confirmed runs (register, then `users:verify` by the operator, then the rest), and registering `@demo.example.com` sends emails that bounce. Not needed now: the live demo accounts predate verification and count as confirmed.
 
-**Current (2026-11-25): demo data for the live site.** The seed (`apps/api/src/scripts/demo/seed-demo.ts`) can now target the live demo: `pnpm prod:seed` is a dry run; changing it needs `--confirm-prod --confirm-host=<host>`, a private `DEMO_PASSWORD`, and runs a read-only preflight first (`seed-demo.ts`; the public README deliberately doesn't document it). Verified on QA with a copy pointed at QA (confirmed run, rerun, duplicate pet, visitor application, taken address) and by a production dry run (35 planned changes, no problems, nothing changed). **Correction (2026-12-02):** production *was* seeded on 2026-11-25 (10:41 UTC) with the dataset of that day; the seed never edits, so the curated data needs `pnpm demo:purge` (rehearsed on QA 2026-12-02) and then a seed. Original plan:
-
-1. ~~Replace the demo photos~~: done 2026-12-01 with Pexels photos (`demo-images/sources.json`). The old originals of unknown licence and the `demo:images` copy tool were removed.
-2. The owner reviews the implementation, takes a fresh Atlas backup and inspects the production data, including why the smoke-test listing "Rex" changed from available (2026-11-23) to adopted (2026-11-25).
-3. The owner chooses the production `DEMO_PASSWORD` (16 to 128 characters, kept only in a password manager; it becomes the demo accounts' login and must stay the same for reruns) and enters it at the seed's hidden prompt (see `seed-demo.ts`). Then a dry run, the confirmed run only on the owner's explicit instruction, and a check of the result on the site.
+**Done (2026-12-02): curated demo data on the live site.** Production had been seeded on 2026-11-25 with that day's dataset (not recorded at the time). The seed only adds, so the replacement was: `pnpm prod:seed` (dry run), `pnpm demo:purge` (dry run: 14 pets, 13 applications, no conversations, 23 photos, no problems), `pnpm demo:purge --yes --confirm-database=<host/db>` with the Cloudinary settings, then `pnpm prod:seed --confirm-prod --confirm-host=<host>`. How each command decides what to touch: the headers of `purge-demo.ts` and `seed-demo.ts`. `DEMO_PASSWORD` stays the same for any rerun. The demo photos are licensed Pexels images (`demo-images/sources.json`).
 
 **Earlier (2026-11-19):** done in the first maintenance session: admin, first backup and restore drill, 2FA, monitoring.
 
