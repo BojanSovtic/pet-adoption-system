@@ -3,17 +3,19 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "admin:grant": "tsx apps/api/src/scripts/admin-role.ts grant",
-    "admin:revoke": "tsx apps/api/src/scripts/admin-role.ts revoke",
-    "audit:verify": "tsx apps/api/src/scripts/audit-verify.ts",
-    "dev:seed": "tsx apps/api/src/scripts/seed-demo.ts --dev",
-    "demo:images": "tsx apps/api/src/scripts/prepare-demo-images.ts",
-    "qa:up": "tsx apps/api/src/scripts/qa-compose.ts up",
-    "qa:ps": "tsx apps/api/src/scripts/qa-compose.ts ps",
-    "qa:logs": "tsx apps/api/src/scripts/qa-compose.ts logs",
-    "qa:down": "tsx apps/api/src/scripts/qa-compose.ts down",
-    "qa:seed": "tsx apps/api/src/scripts/seed-demo.ts --qa",
-    "qa:reset": "tsx apps/api/src/scripts/reset-qa.ts"
+    "admin:grant": "tsx apps/api/src/scripts/admin/admin-role.ts grant",
+    "admin:revoke": "tsx apps/api/src/scripts/admin/admin-role.ts revoke",
+    "users:verify": "tsx apps/api/src/scripts/admin/verify-user.ts",
+    "audit:verify": "tsx apps/api/src/scripts/admin/audit-verify.ts",
+    "dev:seed": "tsx apps/api/src/scripts/demo/seed-demo.ts --dev",
+    "qa:up": "tsx apps/api/src/scripts/qa/qa-compose.ts up",
+    "qa:ps": "tsx apps/api/src/scripts/qa/qa-compose.ts ps",
+    "qa:logs": "tsx apps/api/src/scripts/qa/qa-compose.ts logs",
+    "qa:down": "tsx apps/api/src/scripts/qa/qa-compose.ts down",
+    "qa:seed": "tsx apps/api/src/scripts/demo/seed-demo.ts --qa",
+    "qa:reset": "tsx apps/api/src/scripts/qa/reset-qa.ts",
+    "prod:seed:dry-run": "tsx apps/api/src/scripts/demo/seed-demo.ts --prod --dry-run",
+    "prod:seed": "tsx apps/api/src/scripts/demo/seed-demo.ts --prod"
   },
   "private": true,
   "dependencies": {
@@ -40,7 +42,7 @@
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "react-i18next": "^17.0.14",
-    "react-router-dom": "6.30.6",
+    "react-router-dom": "7.18.7",
     "sharp": "~0.35.5",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
@@ -48,6 +50,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@babel/core": "^7.14.5",
     "@babel/preset-react": "^7.14.5",
     "@eslint/js": "^9.8.0",

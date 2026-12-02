@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@pet-adoption/models';
 
@@ -21,6 +22,7 @@ const user: User = {
   email: 'milo@example.com',
   name: 'Milo Owner',
   role: 'user',
+  emailVerified: true,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -94,6 +96,31 @@ describe('RegisterPage', () => {
       screen.getByLabelText('Password').getAttribute('aria-describedby'),
     ).toBe(hint.id);
   });
+
+  it.each([
+    [false, "We're sending a confirmation link to milo@example.com."],
+    // E.g. an API that doesn't ask for confirmation.
+    [true, undefined],
+  ])(
+    'mentions the confirmation link only if it is needed (confirmed: %s)',
+    async (emailVerified, description) => {
+      const success = vi.spyOn(toast, 'success');
+      vi.mocked(register).mockResolvedValue({ ...user, emailVerified });
+      const router = renderRegisterPage();
+      await screen.findByLabelText('Confirm password');
+
+      fillForm('correct horse', 'correct horse');
+      submit();
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/pets');
+      });
+      expect(success).toHaveBeenCalledWith('Welcome, Milo Owner!', {
+        description,
+      });
+      success.mockRestore();
+    },
+  );
 
   it('asks for the confirmation on an empty form', async () => {
     renderRegisterPage();

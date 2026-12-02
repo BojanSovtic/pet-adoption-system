@@ -44,7 +44,7 @@ Defined once in `styles/tokens.css`:
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Surfaces / text      | `background`, `foreground`, `card`, `muted`, `muted-foreground`, `popover`                                               |
 | Brand                | `primary`, `primary-hover`, `primary-foreground`, `secondary(-foreground)`, `accent(-foreground)`                        |
-| Feedback             | `destructive`, `destructive-subtle`, `success`, `success-subtle`, `warning`, `warning-subtle`                            |
+| Feedback             | `destructive`, `destructive-subtle`, `success`, `success-subtle`, `warning`, `warning-subtle`; as variables only: `--toast-success`, `--toast-error` |
 | Lines                | `border` (dividers, cards), `input` (form controls), `ring` (focus)                                                      |
 | Radius               | `rounded-sm` 6px · `rounded-md` 8px (controls) · `rounded-lg` 12px (cards) · `rounded-xl` 16px · `rounded-full` (badges) |
 | Shadow               | `shadow-card` (resting surfaces), `shadow-raised` (hover, floating)                                                      |
@@ -90,6 +90,7 @@ Every form uses `useFormValidation` (`lib/use-form-validation.ts`) with its zod 
 - **A failed submit** shows every field error, then focuses the first invalid control in page order (`focusFirstInvalidField`). It scrolls only when that control isn't fully visible, centres it so the label and message show, and never scrolls smoothly. Focus goes to the control, not the message: screen readers read its label, "invalid" and the message (through `aria-describedby`).
 - **After the first attempt:** an error clears on change as soon as the field is valid; a new or different error shows only on blur or the next submit, never while typing. Linked fields are re-checked together (`dependentFields`, e.g. password → confirm password).
 - **Server `VALIDATION_FAILED` with field details:** shown on those fields and focused the same way. Each stays until its own field is edited or the form is submitted again; editing another field doesn't clear it. Other API errors stay as a `role="alert"` message above the submit button and don't move focus.
+- **Actions that need a confirmed email address** show their API error with `FormApiError` (`features/auth/components/`), which adds "Send a new link" when that is the reason.
 - **No live regions on field errors** (they would announce while typing). Only the form-level API error uses `role="alert"`.
 - **Exceptions:** photo-file problems (type, size, count) show as soon as files are picked, and character counters update live.
 - There's no error summary: the forms are short enough that focusing the first invalid field is enough. Consider one (GOV.UK pattern) if a form grows much longer or is split into steps.

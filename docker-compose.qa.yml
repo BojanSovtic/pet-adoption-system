@@ -2,7 +2,7 @@
 # and volumes, so manual QA never touches development or demo data.
 # Use the pnpm qa:* scripts (see README, "Docker QA environment"); they always
 # pass `-f docker-compose.qa.yml`. The names below are checked by
-# apps/api/src/scripts/qa-config.ts; change both together.
+# apps/api/src/scripts/qa/qa-config.ts; change both together.
 #
 # Browser: http://127.0.0.1:4203 (not localhost: the session cookie and the
 # API's allowed origin are bound to 127.0.0.1).
@@ -66,6 +66,11 @@ services:
       CORS_ORIGIN: http://127.0.0.1:4203
       UPLOADS_BASE_URL: http://127.0.0.1:3336/uploads
       UPLOADS_DIR: /app/uploads
+      # Emails are written there, never sent. Writable for the image's non-root
+      # user, and outside /app/uploads, which the API serves publicly. Not a
+      # volume: gone when the container is recreated.
+      EMAIL_DRIVER: outbox
+      EMAIL_OUTBOX_DIR: /tmp/pet-adoption-outbox
       # From the untracked root .env (see .env.example); Compose refuses to
       # start without it.
       SESSION_SECRET: ${QA_SESSION_SECRET:?Set QA_SESSION_SECRET (32+ random characters) in the root .env file}

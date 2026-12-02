@@ -37,6 +37,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '../../../lib/api-client';
 import { getErrorMessage } from '../../../lib/get-error-message';
 import { useFormValidation } from '../../../lib/use-form-validation';
+import { FormApiError } from '../../auth/components/form-api-error';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { createPet } from '../api/create-pet';
 import { getPet } from '../api/get-pet';
@@ -303,13 +304,6 @@ const PetFormPage = () => {
     };
   };
 
-  const errorMessage = mutation.error
-    ? getErrorMessage(
-        mutation.error,
-        isEditing ? t('form.updateError') : t('form.submitError'),
-      )
-    : null;
-
   if (isUserPending || (isEditing && isPetPending)) {
     return <p>{t('loading')}</p>;
   }
@@ -558,11 +552,10 @@ const PetFormPage = () => {
           }}
         />
 
-        {errorMessage && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage}
-          </p>
-        )}
+        <FormApiError
+          error={mutation.error}
+          fallback={isEditing ? t('form.updateError') : t('form.submitError')}
+        />
 
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={mutation.isPending}>

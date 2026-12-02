@@ -47,6 +47,10 @@ The same user can be an owner of some pets and an applicant for others.
 - Users register with a name, an email address and a password (8–128 characters).
 - Each email address can be registered only once. Email addresses are not case-sensitive.
 - Registering signs the user in straight away.
+- Registering also sends an email with a confirmation link. The link works once, for 24 hours. If the email can't be sent, the registration still succeeds. The link opens a page where the user confirms with a button. Signed-in users can request a new link, which replaces the previous one. Accounts created before this existed count as confirmed.
+- Unconfirmed users see a notice on every page that says what they can't do yet and lets them request a new link. A form whose action is refused for this reason says so, keeps what was typed and offers the same.
+- An operator with access to the server can confirm the address of one account with `pnpm users:verify <email> --yes`, for accounts that can't receive the email (such as demo accounts). It is recorded in the audit log.
+- Until they confirm their email address, users can't post a new pet, apply for a pet, or send messages (neither start a conversation nor reply). This includes admins. Everything else stays available: browsing, profiles, reading their applications and conversations, deciding on or withdrawing applications, and managing the pets they already posted.
 - Users sign in with email and password and stay signed in for 7 days, or until they sign out.
 - Repeated sign-in attempts are slowed down: too many attempts in a short time are temporarily refused.
 - Pages that need an account (posting a pet, editing a pet, My pets, the applications page, messages, member profiles) send visitors to the sign-in page and return them afterwards.
@@ -73,7 +77,7 @@ The same user can be an owner of some pets and an applicant for others.
 - Only the owner can edit a pet's details or delete it. Other users do not see the Edit and Delete buttons, and the server refuses such changes anyway.
 - The owner can add up to 5 photos per pet (JPEG, PNG or WebP, up to 5 MB each) and remove them one by one. The first photo is the main photo shown on the pet cards, and the owner can choose another photo as the main one; the pet page shows all photos as a gallery.
 - **My pets** (`/my-pets`) lists every pet the signed-in user owns, newest first, 12 per page, including adopted pets and pets hidden by admins (with a notice). The server picks the pets by the signed-in account; nothing in the address or request can show someone else's pets. Each pet shows its status, an Edit button and Delete (with the usual confirmation; the user stays on the page). Delete is disabled, with the reason shown, for pending pets (applications waiting) and adopted pets (an application was accepted); the server refuses those deletions anyway. With no pets, the page invites the user to add their first one.
-- **Add a pet** is in the account menu, on My pets and on the pet list. It opens the one pet form; after saving, the user lands on the new pet's page.
+- **Add a pet** is in the account menu, on My pets and on the pet list, and only signed-in users see it (visitors don't; the form still sends them to sign in). It opens the one pet form; after saving, the user lands on the new pet's page.
 - Users cannot set a pet's adoption status by hand; it changes automatically with its applications (see below).
 - A pet cannot be deleted while it has a pending or accepted application. Deleting a pet also deletes its rejected and withdrawn applications and its conversations (with all their messages).
 
@@ -88,8 +92,10 @@ The same user can be an owner of some pets and an applicant for others.
 ### Reviewing and deciding
 
 - The **Applications** page shows two lists:
-  - **Applications for my pets:** the owner sees each applicant's name, email and message, and can accept or reject pending applications.
-  - **My applications:** the applicant sees the status of each application and can withdraw pending ones.
+  - **Applications for my pets:** the owner sees each applicant's name, email and message, and can accept or reject pending applications. A notice shows how many applications await a decision, with a filter to show only those (part of the page address).
+  - **My applications:** the applicant sees the status of each application and can withdraw pending ones. A rejected application shows the owner's explanation, here and on the pet's page.
+- **Pending applications indicator:** while applications for the user's pets are pending, the account menu button and its "Applications" link show their number. It is counted from the applications themselves and refreshes after every decision and when the window regains focus (no push or real-time updates).
+- **Rejection reason:** rejecting requires a reason for the applicant: 1 to 1,000 characters after trimming, so only spaces don't count. It is saved with the application, can't be changed afterwards, and only the applicant and the pet owner can see it. Applications rejected automatically (another application was accepted) or before reasons were required have none; the applicant is told that no explanation was recorded.
 - Both lists show the newest applications first, 10 per page, and each list pages on its own. The page numbers are part of the page address.
 - Only the pet owner can accept or reject. Only the applicant can withdraw.
 - Applications are private: only the applicant and the pet owner can see an application.
@@ -145,14 +151,14 @@ Text-only conversations between a pet's owner and someone interested in that pet
 - **Account menu:** signed-in users open a menu from their name in the header with My pets, Add a pet, Applications, Messages, My profile, Admin (admins only) and Sign out. It works with mouse, touch and keyboard, closes on Escape (focus returns to the button), on a click outside, when focus leaves it, and after choosing an item. Visitors see Sign in and Register instead.
 - The interface is available in English and Serbian. A language selector in the header switches it, and the browser remembers the choice. English is the default.
 - The server sends error codes, not text; the app turns them into translated messages.
-- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day; other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
+- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day; other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
 
 ## Known limitations
 
 Not supported today:
 
 - Users can't report listings or accounts to admins; admins act on what they find themselves (see [Administration](#administration)).
-- No email verification, password reset, account editing or account deletion.
+- No password reset, account editing or account deletion.
 - No sign-in with Google, GitHub or other providers.
 - Messaging is basic: no notifications (email or in-app), unread counts, live updates or attachments, and users can't block each other or report messages.
 - Public profiles show only the name, join date and listed pets; there is no bio or other profile information.

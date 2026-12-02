@@ -21,6 +21,7 @@ vi.mock(
     >()),
     getMyApplications: vi.fn().mockResolvedValue(pageOf([])),
     getReceivedApplications: vi.fn().mockResolvedValue(pageOf([])),
+    getPendingApplicationCount: vi.fn().mockResolvedValue(0),
   }),
 );
 
@@ -29,6 +30,7 @@ const user: User = {
   email: 'milo@example.com',
   name: 'Milo Owner',
   role: 'user',
+  emailVerified: true,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };

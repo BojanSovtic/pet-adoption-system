@@ -22,13 +22,26 @@ export default defineConfig({
   // Login and register share a per-IP rate limit (20 per 15 minutes); retries
   // would add attempts against the same API process.
   retries: 0,
+  // One API process serves every worker, and registrations hash with the
+  // production Argon2 parameters, so a loaded machine slows API responses:
+  // single requests took up to 8 s and chained page loads went just past
+  // Playwright's default 5 s. The waits themselves are correct; this only
+  // allows for slow responses. Long journeys also use `test.slow()`.
+  expect: { timeout: 10_000 },
   // On failure: a trace and a screenshot per failed test in test-results/,
   // and in CI an HTML report in playwright-report/ (both uploaded by CI).
-  // Passing tests leave nothing behind.
+  // Passing tests leave nothing behind, except the accessibility report
+  // (test-results/accessibility-report/report.md) whenever @a11y tests ran.
   outputDir: './test-results',
-  reporter: process.env.CI
-    ? [['line'], ['html', { outputFolder: 'playwright-report', open: 'never' }]]
-    : 'list',
+  reporter: [
+    ...(process.env.CI
+      ? ([
+          ['line'],
+          ['html', { outputFolder: 'playwright-report', open: 'never' }],
+        ] as const)
+      : ([['list']] as const)),
+    ['./src/support/accessibility-reporter.ts'],
+  ],
   use: {
     baseURL: E2E_WEB_URL,
     trace: 'retain-on-failure',

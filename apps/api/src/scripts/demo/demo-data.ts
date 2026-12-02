@@ -1,0 +1,238 @@
+import type {
+  ApplicationStatus,
+  CreatePetInput,
+  PetSpecies,
+} from '@pet-adoption/models';
+
+/**
+ * The demo dataset (users, pets, applications) that seed-demo loads. The
+ * manual QA cases refer to these records by name; demo-data.spec.ts checks
+ * the facts they rely on.
+ */
+
+// `example.com` is reserved for examples, so these can't be real addresses.
+export const USERS = {
+  ana: { name: 'Ana Petrović', email: 'ana@demo.example.com' },
+  marko: { name: 'Marko Jovanović', email: 'marko@demo.example.com' },
+  jelena: { name: 'Jelena Nikolić', email: 'jelena@demo.example.com' },
+  luka: { name: 'Luka Ilić', email: 'luka@demo.example.com' },
+} as const;
+
+export type UserKey = keyof typeof USERS;
+
+/** A demo pet: the create input (profile facts included) plus its owner. */
+export type PetSpec = CreatePetInput & {
+  owner: UserKey;
+  species: PetSpecies;
+};
+
+// 14 pets: more than one page of the pet list (12 per page). Similar names
+// (Max/Maxi, Bella/Bello) make search easy to show.
+//
+// The order is the display order, reversed: the seed creates the pets one by
+// one in this order and the default list is newest first, so the LAST 10 are
+// what a visitor sees first. Those must be dogs or cats with a photo
+// (demo-listing.spec.ts), so add other pets at the start. Bello, Daisy, Mila
+// and Oscar lead the list: the README screenshots use them.
+export const PETS: PetSpec[] = [
+  {
+    owner: 'marko',
+    name: 'Pip',
+    species: 'rodent',
+    age: 0,
+    description: 'Young hamster, active in the evenings.',
+    sex: 'unknown',
+    breed: 'Syrian hamster',
+    compatibility: { children: 'no', dogs: 'no', cats: 'no' },
+    aloneTime: 'full-day',
+  },
+  {
+    owner: 'marko',
+    name: 'Coco',
+    species: 'rabbit',
+    age: 1,
+    description: 'Gentle rabbit who likes fresh greens.',
+    sex: 'female',
+    breed: 'Netherland Dwarf',
+    compatibility: { children: 'yes', dogs: 'no', cats: 'unknown' },
+    aloneTime: 'part-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Kiki',
+    species: 'bird',
+    age: 2,
+    description: 'Talkative budgie who whistles in the morning.',
+    sex: 'male',
+    breed: 'Budgie',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'no' },
+    aloneTime: 'full-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Maxi',
+    species: 'dog',
+    age: 0,
+    description:
+      'Maxi is a bright Jack Russell puppy who is learning to walk on a leash in his red harness. He is quick, curious and ready for a family that enjoys training and outdoor games.',
+    sex: 'male',
+    breed: 'Jack Russell terrier',
+    compatibility: { children: 'yes', dogs: 'yes', cats: 'no' },
+    aloneTime: 'short',
+  },
+  {
+    owner: 'ana',
+    name: 'Toby',
+    species: 'dog',
+    age: 10,
+    description:
+      'Toby is a senior beagle with soft ears and a kind look. He still follows every interesting scent on his walks, then wants a comfortable bed in a quiet home.',
+    sex: 'male',
+    breed: 'Beagle',
+    compatibility: { children: 'yes', dogs: 'yes', cats: 'yes' },
+    aloneTime: 'part-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Nala',
+    species: 'cat',
+    age: 0,
+    description:
+      'Nala is a sleepy tabby kitten with white paws. She plays hard, naps harder and likes to curl up against something warm, so a patient home with company during the day suits her best.',
+    sex: 'female',
+    breed: 'Tabby',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
+    aloneTime: 'short',
+  },
+  {
+    owner: 'ana',
+    name: 'Max',
+    species: 'dog',
+    age: 3,
+    description:
+      'Max is an energetic Labrador mix who lives for fetch and long walks. He knows how to sit and wait, at least until the ball leaves your hand, and would thrive with an active family.',
+    sex: 'male',
+    breed: 'Labrador mix',
+    compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
+    aloneTime: 'part-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Luna',
+    species: 'cat',
+    age: 1,
+    description:
+      'Luna is a sleek black young cat with amber eyes. She is shy at first and needs a quiet home without dogs or small children, but she is very affectionate once she knows you.',
+    sex: 'female',
+    compatibility: { children: 'no', dogs: 'no', cats: 'yes' },
+    aloneTime: 'full-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Rex',
+    species: 'dog',
+    age: 7,
+    description:
+      'Rex is a gentle German Shepherd mix with big ears and an easy smile. He is patient with children, walks well on a leash and likes to know where his people are.',
+    sex: 'male',
+    breed: 'German Shepherd mix',
+    compatibility: { children: 'yes', dogs: 'yes', cats: 'no' },
+    aloneTime: 'part-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Bella',
+    species: 'cat',
+    age: 2,
+    description:
+      'Bella is a calm tabby who follows the sun from one windowsill to the next. She is happy to keep you company while you work and asks only for a warm spot with a good view.',
+    sex: 'female',
+    breed: 'Tabby',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
+    aloneTime: 'full-day',
+  },
+  {
+    owner: 'marko',
+    name: 'Oscar',
+    species: 'cat',
+    age: 12,
+    description:
+      'Oscar is a dignified senior Persian who takes his naps seriously. He likes a soft blanket, a quiet room and a daily brush to keep his long silver coat in shape.',
+    sex: 'male',
+    breed: 'Persian',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
+    aloneTime: 'full-day',
+  },
+  {
+    owner: 'ana',
+    name: 'Mila',
+    species: 'cat',
+    age: 0,
+    description:
+      'Mila is a blue-eyed tabby kitten who has to investigate everything. She already uses her litter tray, and after a busy round of play she falls asleep on the nearest lap.',
+    sex: 'female',
+    compatibility: { children: 'yes', dogs: 'unknown', cats: 'yes' },
+    aloneTime: 'short',
+  },
+  {
+    owner: 'marko',
+    name: 'Daisy',
+    species: 'dog',
+    age: 0,
+    description:
+      'Daisy is a fluffy apricot puppy with a permanent bed-head and a lot of energy for her size. She enjoys short walks, squeaky toys and company, so she suits someone who is home for most of the day.',
+    sex: 'female',
+    breed: 'Poodle mix',
+    compatibility: { children: 'unknown', dogs: 'yes', cats: 'unknown' },
+    aloneTime: 'short',
+  },
+  {
+    owner: 'marko',
+    name: 'Bello',
+    species: 'dog',
+    age: 0,
+    description:
+      'Bello is a floppy-eared, brown and white puppy who greets everyone like an old friend. He is learning the basics of house-training and would love a family with time for play and gentle training.',
+    sex: 'male',
+    breed: 'Mixed breed',
+    compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
+    aloneTime: 'short',
+  },
+];
+
+/** `autoRejected`: ends rejected because another application was accepted. */
+export type Outcome = ApplicationStatus | 'autoRejected';
+
+/** A demo application: who applies for which pet, and how it ends. */
+export type ApplicationSpec = {
+  pet: string;
+  applicant: UserKey;
+  outcome: Outcome;
+};
+
+// All applications are submitted before any decision, so the order here
+// doesn't matter; an accept auto-rejects the other applications for its pet.
+// Ana receives 11 applications: more than one page (10 per page).
+export const APPLICATIONS: ApplicationSpec[] = [
+  { pet: 'Max', applicant: 'jelena', outcome: 'pending' },
+  { pet: 'Maxi', applicant: 'jelena', outcome: 'accepted' },
+  { pet: 'Maxi', applicant: 'luka', outcome: 'autoRejected' },
+  { pet: 'Bella', applicant: 'luka', outcome: 'rejected' },
+  { pet: 'Luna', applicant: 'jelena', outcome: 'withdrawn' },
+  { pet: 'Rex', applicant: 'luka', outcome: 'pending' },
+  { pet: 'Rex', applicant: 'marko', outcome: 'pending' },
+  { pet: 'Mila', applicant: 'marko', outcome: 'pending' },
+  { pet: 'Kiki', applicant: 'jelena', outcome: 'pending' },
+  { pet: 'Toby', applicant: 'luka', outcome: 'pending' },
+  { pet: 'Nala', applicant: 'jelena', outcome: 'pending' },
+  { pet: 'Oscar', applicant: 'luka', outcome: 'accepted' },
+  { pet: 'Pip', applicant: 'jelena', outcome: 'pending' },
+];
+
+/** The message every demo application is sent with. */
+export const applicationMessage = (petName: string): string =>
+  `Hello! I would love to give ${petName} a loving home. I have experience with pets and time to care for them.`;
+
+/** The owner's reason for every demo rejection (a reason is required). */
+export const rejectionReason = (petName: string): string =>
+  `Thank you for your interest in ${petName}. We are looking for a home with more experience with this kind of pet.`;

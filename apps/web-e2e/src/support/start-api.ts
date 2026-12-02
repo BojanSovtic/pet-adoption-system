@@ -1,10 +1,15 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 
-import { E2E_API_ENV, E2E_API_PORT, E2E_MONGODB_PORT } from './config';
+import {
+  E2E_API_ENV,
+  E2E_API_PORT,
+  E2E_MONGODB_PORT,
+  E2E_OUTBOX_DIR,
+} from './config';
 
 /**
  * Starts the real API for E2E tests against a throwaway in-memory MongoDB
@@ -20,6 +25,8 @@ const start = async () => {
     // A fixed port so tests can run admin:grant against this database.
     instanceOpts: [{ port: E2E_MONGODB_PORT }],
   });
+
+  await rm(E2E_OUTBOX_DIR, { recursive: true, force: true });
 
   // Explicit values win over apps/api/.env (dotenv never overrides).
   const api = spawn(
@@ -40,6 +47,9 @@ const start = async () => {
   const stop = async (exitCode: number) => {
     api.kill();
     await replSet.stop();
+    // Best effort: on Windows the process is killed without getting here, and
+    // the next start empties the directory.
+    await rm(E2E_OUTBOX_DIR, { recursive: true, force: true });
     process.exit(exitCode);
   };
 

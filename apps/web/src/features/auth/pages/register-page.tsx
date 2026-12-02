@@ -41,7 +41,13 @@ const RegisterPage = () => {
     onSuccess: (user) => {
       // The API signs the user in as part of registration.
       setCurrentUser(queryClient, user);
-      toast.success(t('register.success', { name: user.name }));
+      // "Sending", not "sent": registration succeeds even if the email fails.
+      toast.success(t('register.success', { name: user.name }), {
+        description:
+          user.emailVerified === false
+            ? t('register.checkEmail', { email: user.email })
+            : undefined,
+      });
       navigate('/pets', { replace: true });
     },
   });
