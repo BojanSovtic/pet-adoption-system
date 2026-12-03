@@ -142,19 +142,46 @@ export type CreatePetInput = {
  */
 export type UpdatePetInput = CreatePetInput;
 
-/** Sort options for the pet list. Named options form the whitelist. */
-export const PET_SORT_OPTIONS = ['newest', 'oldest', 'name', 'age'] as const;
+/**
+ * Sort options for the pet list; the named options form the whitelist.
+ * `newest`/`oldest` are by listing date, `age`/`age-desc` by the pet's age
+ * (youngest/oldest first). The original four names stay for existing links.
+ */
+export const PET_SORT_OPTIONS = [
+  'newest',
+  'oldest',
+  'name',
+  'name-desc',
+  'age',
+  'age-desc',
+] as const;
 export type PetSort = (typeof PET_SORT_OPTIONS)[number];
+
+/** Sex filter values: "unknown" is not something adopters filter for. */
+export const PET_SEX_FILTERS = ['male', 'female'] as const;
+export type PetSexFilter = (typeof PET_SEX_FILTERS)[number];
 
 export const PET_LIST_DEFAULT_PAGE_SIZE = 12;
 export const PET_LIST_MAX_PAGE_SIZE = 50;
 export const PET_SEARCH_MAX_LENGTH = 100;
 
-/** Query parameters of `GET /api/pets`. Omitted values use the defaults. */
+/**
+ * Query parameters of `GET /api/pets`. Omitted values use the defaults.
+ * Different filters combine with AND. `goodWith` (sent as one comma-separated
+ * parameter, e.g. `children,cats`) also uses AND: the pet must get along with
+ * every selected target, and only a confirmed "yes" matches. `aloneTime`
+ * means "at least this long" (PET_ALONE_TIMES order). The age bounds are
+ * inclusive.
+ */
 export type PetListQuery = {
   search?: string;
   species?: PetSpecies;
   status?: PetStatus;
+  sex?: PetSexFilter;
+  goodWith?: PetCompatibilityTarget[];
+  ageMin?: number;
+  ageMax?: number;
+  aloneTime?: PetAloneTimeKnown;
   sort?: PetSort;
   page?: number;
   pageSize?: number;

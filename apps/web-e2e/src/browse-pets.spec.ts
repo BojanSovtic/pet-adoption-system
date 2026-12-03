@@ -41,3 +41,58 @@ test('visitors can browse, search and filter pets', async ({
     0,
   );
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('visitors can filter by profile facts, sort by age and remove filters', async ({
+    page,
+    request,
+  }) => {
+    const tag = `Zed${uniqueId()}`;
+    const kids = { children: 'yes' };
+    await registerUser(request, makeUser('Owner'));
+    await createPet(request, {
+      name: `${tag} Ada`,
+      age: 2,
+      compatibility: kids,
+    });
+    await createPet(request, {
+      name: `${tag} Bo`,
+      age: 6,
+      compatibility: kids,
+    });
+    await createPet(request, { name: `${tag} Cy`, age: 4 });
+    const petNames = page.getByRole('heading', { name: tag });
+
+    await page.goto(`/pets?search=${tag}`);
+    await expect(page.getByText('3 pets found')).toBeVisible();
+    await expect(page.getByText(/^Listed /).first()).toBeVisible();
+
+    // The extra filters are collapsed until asked for; keyboard works.
+    const more = page.getByRole('button', { name: 'More filters' });
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await more.click();
+    await page.getByRole('checkbox', { name: 'Children' }).focus();
+    await page.keyboard.press('Space');
+
+    await expect(page.getByText('2 pets found')).toBeVisible();
+    await expect(page).toHaveURL(/goodWith=children/);
+
+    await page
+      .getByLabel('Sort by')
+      .selectOption({ label: 'Age: oldest first' });
+
+    await expect(petNames).toHaveText([`${tag} Bo`, `${tag} Ada`]);
+    await expect(page).toHaveURL(/sort=age-desc/);
+
+    await page
+      .getByRole('button', { name: 'Remove filter: Good with children' })
+      .click();
+
+    await expect(page.getByText('3 pets found')).toBeVisible();
+    await expect(petNames).toHaveText([`${tag} Bo`, `${tag} Cy`, `${tag} Ada`]);
+    // The sort survives removing a filter.
+    await expect(page).toHaveURL(/sort=age-desc/);
+  });
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -11,7 +11,15 @@ import {
   type PetStatus,
 } from '@pet-adoption/models';
 
-import { PawPrint, Plus, Search, SearchX, TriangleAlert } from 'lucide-react';
+import {
+  ChevronDown,
+  PawPrint,
+  Plus,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+  TriangleAlert,
+} from 'lucide-react';
 
 import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
@@ -27,12 +35,19 @@ import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { getPets } from '../api/get-pets';
 import { petQueryKeys } from '../api/pet-query-keys';
 import { PetCard, PetCardSkeleton } from '../components/pet-card';
+import {
+  ActiveFilterList,
+  PetMoreFilters,
+} from '../components/pet-list-filters';
 import { isPetOwner } from '../utils/is-pet-owner';
 import {
-  hasActiveFilters,
+  countMoreFilters,
+  DEFAULT_PET_LIST_FILTERS,
+  getActiveFilters,
   parsePetListParams,
   toPetListQuery,
   toPetListSearchParams,
+  type ActiveFilter,
   type PetListParams,
 } from '../utils/pet-list-params';
 
@@ -92,15 +107,47 @@ const PetsPage = () => {
     placeholderData: keepPreviousData,
   });
 
+  // Clearing keeps the sort order: it isn't a filter.
   const clearFilters = () => {
     setSearchInput('');
     setSearchParams(
-      toPetListSearchParams({ search: '', sort: params.sort, page: 1 }),
+      toPetListSearchParams({
+        ...DEFAULT_PET_LIST_FILTERS,
+        sort: params.sort,
+        page: 1,
+      }),
       { replace: true },
     );
   };
 
-  const filtersActive = hasActiveFilters(params);
+  const removeFilter = ({ id, remove }: ActiveFilter) => {
+    if (id === 'search') {
+      setSearchInput('');
+    }
+    updateParams(remove);
+  };
+
+  const activeFilters = getActiveFilters(params);
+  const filtersActive = activeFilters.length > 0;
+  const moreFilterCount = countMoreFilters(params);
+  // Open when a shared link already uses these filters; closed otherwise.
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(
+    () => moreFilterCount > 0,
+  );
+  const moreFiltersId = useId();
+
+  // A new page starts at the top of the results, not where "Next" was
+  // (on a phone that is the bottom of a long list). Focus goes there too,
+  // so keyboard and screen-reader users continue from the first result.
+  const resultsTopRef = useRef<HTMLParagraphElement>(null);
+  const changePage = (page: number) => {
+    updateParams({ page });
+    resultsTopRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: 'instant',
+    });
+    resultsTopRef.current?.focus({ preventScroll: true });
+  };
 
   return (
     <section className="space-y-8">
@@ -190,7 +237,45 @@ const PetsPage = () => {
             </option>
           ))}
         </NativeSelect>
+
+        <div className="col-span-2 md:col-span-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-1"
+            aria-expanded={moreFiltersOpen}
+            aria-controls={moreFiltersId}
+            onClick={() => setMoreFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            {moreFilterCount > 0
+              ? t('filters.moreWithCount', { number: moreFilterCount })
+              : t('filters.more')}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'transition-transform',
+                moreFiltersOpen && 'rotate-180',
+              )}
+            />
+          </Button>
+        </div>
+
+        {moreFiltersOpen && (
+          <div
+            id={moreFiltersId}
+            className="col-span-2 border-t pt-4 md:col-span-4"
+          >
+            <PetMoreFilters params={params} onChange={updateParams} />
+          </div>
+        )}
       </div>
+
+      <ActiveFilterList
+        filters={activeFilters}
+        onRemove={removeFilter}
+        onClearAll={clearFilters}
+      />
 
       {isPending ? (
         <div>
@@ -238,6 +323,8 @@ const PetsPage = () => {
           aria-busy={isFetching}
         >
           <p
+            ref={resultsTopRef}
+            tabIndex={-1}
             className="text-sm font-medium text-muted-foreground"
             aria-live="polite"
           >
@@ -270,7 +357,7 @@ const PetsPage = () => {
           <Pagination
             page={params.page}
             totalPages={data.totalPages}
-            onPageChange={(page) => updateParams({ page })}
+            onPageChange={changePage}
           />
         </div>
       )}

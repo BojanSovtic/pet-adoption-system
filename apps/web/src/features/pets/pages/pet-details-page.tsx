@@ -43,6 +43,7 @@ const BackToPets = () => {
 /** Short facts as label/value pairs, scannable before the long description. */
 const PetFacts = ({ pet }: { pet: Pet }) => {
   const { t, i18n } = useTranslation('pets');
+  const listed = formatDate(pet.createdAt, i18n.language);
 
   // Sex and breed only when known: "Unknown" tiles would add noise.
   const facts = [
@@ -52,10 +53,7 @@ const PetFacts = ({ pet }: { pet: Pet }) => {
       : [{ label: t('facts.sex'), value: t(`sex.${pet.sex}`) }]),
     { label: t('facts.age'), value: t('age', { count: pet.age }) },
     ...(pet.breed ? [{ label: t('facts.breed'), value: pet.breed }] : []),
-    {
-      label: t('facts.listed'),
-      value: formatDate(pet.createdAt, i18n.language),
-    },
+    ...(listed ? [{ label: t('facts.listed'), value: listed }] : []),
   ];
 
   return (

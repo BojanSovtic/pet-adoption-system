@@ -29,8 +29,8 @@
   "speciesFilter": {
     "all": "Sve vrste"
   },
-  "noMatchingPets": "Nema ljubimaca koji odgovaraju pretrazi.",
-  "noMatchingPetsHint": "Pokušaj sa drugim imenom ili ukloni neke filtere.",
+  "noMatchingPets": "Nema ljubimaca koji odgovaraju pretrazi i filterima.",
+  "noMatchingPetsHint": "Pokušaj sa drugim imenom, ukloni neki filter ili obriši sve.",
   "filterByStatus": "Filtriraj po statusu",
   "statusFilter": {
     "all": "Svi statusi"
@@ -114,10 +114,60 @@
   },
   "sortBy": "Sortiraj",
   "sort": {
-    "newest": "Najnovije prvo",
-    "oldest": "Najstarije prvo",
-    "name": "Ime (A–Ž)",
-    "age": "Najmlađi prvo"
+    "newest": "Objavljeno: najnovije prvo",
+    "oldest": "Objavljeno: najstarije prvo",
+    "name": "Ime: A–Ž",
+    "name-desc": "Ime: Ž–A",
+    "age": "Starost: najmlađi prvo",
+    "age-desc": "Starost: najstariji prvo"
+  },
+  "listedOn": "Objavljen {{date}}",
+  "filters": {
+    "more": "Još filtera",
+    "moreWithCount": "Još filtera ({{number}})",
+    "any": "Svejedno",
+    "goodWith": "Slaže se sa",
+    "goodWithHint": "Prikazuje samo ljubimce za koje je potvrđeno da se slažu sa svim što označiš.",
+    "sex": "Pol",
+    "age": "Starost",
+    "ageMin": "Najmanja starost",
+    "ageMax": "Najveća starost",
+    "ageMinAny": "Od bilo koje starosti",
+    "ageMaxAny": "Do bilo koje starosti",
+    "ageFrom_one": "Od {{count}} godine",
+    "ageFrom_few": "Od {{count}} godine",
+    "ageFrom_other": "Od {{count}} godina",
+    "ageTo_one": "Do {{count}} godine",
+    "ageTo_few": "Do {{count}} godine",
+    "ageTo_other": "Do {{count}} godina",
+    "underOneYear": "Mlađi od godinu dana",
+    "aloneTime": "Može sam kod kuće",
+    "aloneTimeOption": {
+      "short": "Oko 2 sata ili duže",
+      "part-day": "Oko 5 sati ili duže",
+      "full-day": "Ceo radni dan"
+    },
+    "aloneTimeChip": {
+      "short": "Sam 2+ sata",
+      "part-day": "Sam 5+ sati",
+      "full-day": "Sam ceo dan"
+    },
+    "ageChip": {
+      "range": "Starost {{min}}–{{max}} god.",
+      "exactly_one": "Starost {{count}} godina",
+      "exactly_few": "Starost {{count}} godine",
+      "exactly_other": "Starost {{count}} godina",
+      "atLeast_one": "Starost {{count}}+ god.",
+      "atLeast_few": "Starost {{count}}+ god.",
+      "atLeast_other": "Starost {{count}}+ god.",
+      "upTo_one": "Starost do {{count}} god.",
+      "upTo_few": "Starost do {{count}} god.",
+      "upTo_other": "Starost do {{count}} god."
+    },
+    "searchChip": "Ime: „{{search}}“",
+    "active": "Aktivni filteri:",
+    "remove": "Ukloni filter: {{filter}}",
+    "clearAll": "Obriši sve"
   },
   "resultCount_one": "Pronađen {{count}} ljubimac",
   "resultCount_few": "Pronađena {{count}} ljubimca",

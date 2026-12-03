@@ -33,6 +33,9 @@ type SeedPet = {
   species?: string;
   status?: string;
   age?: number;
+  sex?: string;
+  compatibility?: Record<string, string>;
+  aloneTime?: string;
   createdAt?: Date;
 };
 
@@ -165,7 +168,7 @@ describe('GET /api/pets', () => {
       await seedPets([{}]);
 
       const response = await request(app).get(
-        '/api/pets?page=&pageSize=&species=&status=&sort=&search=',
+        '/api/pets?page=&pageSize=&species=&status=&sort=&search=&sex=&goodWith=&ageMin=&ageMax=&aloneTime=',
       );
 
       expect(response.status).toBe(200);
@@ -186,6 +189,14 @@ describe('GET /api/pets', () => {
       ['status=lost', 'status', 'invalid_value'],
       ['sort=price', 'sort', 'invalid_value'],
       [`search=${'a'.repeat(101)}`, 'search', 'too_big'],
+      ['sex=unknown', 'sex', 'invalid_value'],
+      ['goodWith=children,lizards', 'goodWith.1', 'invalid_value'],
+      ['goodWith=children&goodWith=dogs', 'goodWith', 'invalid_type'],
+      ['ageMin=-1', 'ageMin', 'too_small'],
+      ['ageMin=abc', 'ageMin', 'invalid_type'],
+      ['ageMax=101', 'ageMax', 'too_big'],
+      ['ageMax=2.5', 'ageMax', 'invalid_type'],
+      ['aloneTime=unknown', 'aloneTime', 'invalid_value'],
     ])('rejects %s', async (query, field, code) => {
       const response = await request(app).get(`/api/pets?${query}`);
 
@@ -261,24 +272,177 @@ describe('GET /api/pets', () => {
     });
   });
 
+  describe('advanced filters', () => {
+    const yes = { children: 'yes', dogs: 'yes', cats: 'yes' };
+
+    it('filters by sex', async () => {
+      await seedPets([
+        { name: 'Rex', sex: 'male' },
+        { name: 'Luna', sex: 'female' },
+        { name: 'Pip', sex: 'unknown' },
+      ]);
+
+      const response = await request(app).get('/api/pets?sex=female');
+
+      expect(names(response)).toEqual(['Luna']);
+    });
+
+    it('requires a confirmed "yes" for every selected "good with" target', async () => {
+      await seedPets([
+        { name: 'All', compatibility: yes },
+        { name: 'Kids only', compatibility: { ...yes, cats: 'no' } },
+        {
+          name: 'Kids, cats unknown',
+          compatibility: { ...yes, cats: 'unknown' },
+        },
+        { name: 'No kids', compatibility: { ...yes, children: 'no' } },
+        // Stored before the profile facts existed: reads as unknown.
+        { name: 'Legacy' },
+      ]);
+
+      const children = await request(app).get('/api/pets?goodWith=children');
+      const both = await request(app).get(
+        '/api/pets?goodWith=children,cats,children',
+      );
+
+      expect(names(children)).toEqual([
+        'Kids, cats unknown',
+        'Kids only',
+        'All',
+      ]);
+      expect(names(both)).toEqual(['All']);
+    });
+
+    it('filters by an inclusive age range or a single bound', async () => {
+      await seedPets(
+        [0, 1, 3, 5, 8].map((age) => ({ name: `Age ${age}`, age })),
+      );
+
+      const range = await request(app).get('/api/pets?ageMin=1&ageMax=5');
+      const atLeast = await request(app).get('/api/pets?ageMin=5');
+      const upTo = await request(app).get('/api/pets?ageMax=0');
+      const inverted = await request(app).get('/api/pets?ageMin=5&ageMax=1');
+
+      expect(names(range)).toEqual(['Age 5', 'Age 3', 'Age 1']);
+      expect(names(atLeast)).toEqual(['Age 8', 'Age 5']);
+      expect(names(upTo)).toEqual(['Age 0']);
+      // An inverted range is not an error; it just matches nothing.
+      expect(inverted.status).toBe(200);
+      expect(inverted.body.totalItems).toBe(0);
+    });
+
+    it('treats the alone-time filter as "at least this long"', async () => {
+      await seedPets([
+        { name: 'Short', aloneTime: 'short' },
+        { name: 'Part', aloneTime: 'part-day' },
+        { name: 'Full', aloneTime: 'full-day' },
+        { name: 'Unknown', aloneTime: 'unknown' },
+        { name: 'Legacy' },
+      ]);
+
+      const partDay = await request(app).get('/api/pets?aloneTime=part-day');
+      const short = await request(app).get('/api/pets?aloneTime=short');
+
+      expect(names(partDay)).toEqual(['Full', 'Part']);
+      expect(names(short)).toEqual(['Full', 'Part', 'Short']);
+    });
+
+    it('combines every filter with sorting and paging, counting only matches', async () => {
+      const match = {
+        species: 'dog',
+        sex: 'female',
+        compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
+        aloneTime: 'full-day',
+      };
+      await seedPets([
+        { ...match, name: 'Ada', age: 4 },
+        { ...match, name: 'Bea', age: 2 },
+        { ...match, name: 'Cleo', age: 3 },
+        { ...match, name: 'Too old', age: 9 },
+        { ...match, name: 'Male', sex: 'male', age: 3 },
+        { ...match, name: 'Cat', species: 'cat', age: 3 },
+        { ...match, name: 'Alone less', aloneTime: 'short', age: 3 },
+        {
+          ...match,
+          name: 'Not with dogs',
+          compatibility: { ...match.compatibility, dogs: 'no' },
+          age: 3,
+        },
+      ]);
+
+      const response = await request(app).get(
+        '/api/pets?species=dog&sex=female&goodWith=children,dogs&ageMin=2&ageMax=4&aloneTime=part-day&sort=age-desc&pageSize=2&page=2',
+      );
+
+      expect(response.body).toMatchObject({
+        page: 2,
+        pageSize: 2,
+        totalItems: 3,
+        totalPages: 2,
+      });
+      expect(names(response)).toEqual(['Bea']);
+    });
+
+    it('returns an empty page when nothing matches', async () => {
+      await seedPets([{ name: 'Rex', sex: 'male' }]);
+
+      const response = await request(app).get(
+        '/api/pets?sex=female&goodWith=cats',
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        items: [],
+        totalItems: 0,
+        totalPages: 0,
+      });
+    });
+  });
+
   describe('sorting', () => {
     beforeEach(async () => {
+      // Listed in this order, so Daisy is the newest listing. Bella and Daisy
+      // share an age; charlie and Charlie share a name (ignoring case).
       await seedPets([
         { name: 'charlie', age: 2 },
         { name: 'Bella', age: 7 },
         { name: 'alfie', age: 1 },
+        { name: 'Charlie', age: 4 },
+        { name: 'Daisy', age: 7 },
       ]);
     });
 
     it.each([
-      ['newest', ['alfie', 'Bella', 'charlie']],
-      ['oldest', ['charlie', 'Bella', 'alfie']],
-      ['name', ['alfie', 'Bella', 'charlie']],
-      ['age', ['alfie', 'charlie', 'Bella']],
-    ])('sorts by %s', async (sort, expected) => {
-      const response = await request(app).get(`/api/pets?sort=${sort}`);
+      ['newest', ['Daisy', 'Charlie', 'alfie', 'Bella', 'charlie']],
+      ['oldest', ['charlie', 'Bella', 'alfie', 'Charlie', 'Daisy']],
+      ['name', ['alfie', 'Bella', 'Charlie', 'charlie', 'Daisy']],
+      ['name-desc', ['Daisy', 'Charlie', 'charlie', 'Bella', 'alfie']],
+      ['age', ['alfie', 'charlie', 'Charlie', 'Daisy', 'Bella']],
+      ['age-desc', ['Daisy', 'Bella', 'Charlie', 'charlie', 'alfie']],
+    ])(
+      'sorts by %s, newest listing first among equal values',
+      async (sort, expected) => {
+        const response = await request(app).get(`/api/pets?sort=${sort}`);
 
-      expect(names(response)).toEqual(expected);
+        expect(names(response)).toEqual(expected);
+      },
+    );
+
+    it('keeps the order across pages with a filter applied', async () => {
+      const pages = await Promise.all(
+        [1, 2].map((page) =>
+          request(app).get(
+            `/api/pets?sort=age-desc&ageMin=2&pageSize=2&page=${page}`,
+          ),
+        ),
+      );
+
+      expect(pages.flatMap(names)).toEqual([
+        'Daisy',
+        'Bella',
+        'Charlie',
+        'charlie',
+      ]);
     });
   });
 });

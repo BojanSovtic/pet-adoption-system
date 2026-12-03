@@ -26,7 +26,7 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 
 ### Browsing (no account needed)
 
-- Paginated pet list with name search, species and status filters, and sorting by newest, oldest, name or age. The search state lives in the URL, so the Back button and shared links keep it.
+- Paginated pet list with name search, species and status filters, collapsible profile filters (sex, good with children/dogs/cats, age range, time alone) shown as removable chips, and sorting by listing date, name or age in either direction. The search state lives in the URL, so the Back button and shared links keep it.
 - Pet pages with a photo gallery and profile facts: species, age, sex, breed, how the pet gets along with children, dogs and cats, and how long it can be left alone.
 - English and Serbian interface, switchable from the header.
 

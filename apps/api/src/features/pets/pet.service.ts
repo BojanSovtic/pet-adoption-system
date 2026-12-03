@@ -7,6 +7,7 @@ import {
 } from 'mongoose';
 import {
   canTransitionPetStatus,
+  PET_ALONE_TIMES,
   PET_IMAGE_MAX_COUNT,
   type CreatePetInput,
   type Paginated,
@@ -30,17 +31,76 @@ import type { ParsedPetListQuery } from './pet.schema';
 
 type StoredPet = PetRecord & { _id: Types.ObjectId };
 
-// The sort whitelist. `_id` breaks ties so the order is stable across pages;
-// without it, pets with equal values could appear on two pages or none.
+// Equal names or ages (common: many pets are 2) show the newest listing first.
+const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
+
+// The sort whitelist. `_id` is the final tie-breaker so the order is stable
+// across pages; without it, pets with equal values could appear on two pages
+// or none. `age` is required, so no pet lacks a value to sort by.
 const SORTS: Record<PetSort, Record<string, SortOrder>> = {
-  newest: { createdAt: -1, _id: -1 },
+  newest: NEWEST_FIRST,
   oldest: { createdAt: 1, _id: 1 },
-  name: { name: 1, _id: 1 },
-  age: { age: 1, _id: 1 },
+  name: { name: 1, ...NEWEST_FIRST },
+  'name-desc': { name: -1, ...NEWEST_FIRST },
+  age: { age: 1, ...NEWEST_FIRST },
+  'age-desc': { age: -1, ...NEWEST_FIRST },
 };
 
 // Case-insensitive ordering for names ("luna" next to "Luna", not after "Z").
 const NAME_COLLATION = { locale: 'en', strength: 2 };
+
+/**
+ * The public list's filters as a MongoDB filter. Missing profile facts (older
+ * pets) read as "unknown", and a missing field never equals "yes" or a known
+ * value, so those pets are correctly left out.
+ */
+const toPetListFilter = ({
+  search,
+  species,
+  status,
+  sex,
+  goodWith,
+  ageMin,
+  ageMax,
+  aloneTime,
+}: ParsedPetListQuery): QueryFilter<PetRecord> => {
+  const filter: Record<string, unknown> = {};
+
+  if (search) {
+    filter.name = { $regex: escapeRegex(search), $options: 'i' };
+  }
+
+  if (species) {
+    filter.species = species;
+  }
+
+  if (status) {
+    filter.status = status;
+  }
+
+  if (sex) {
+    filter.sex = sex;
+  }
+
+  for (const target of goodWith ?? []) {
+    filter[`compatibility.${target}`] = 'yes';
+  }
+
+  if (ageMin !== undefined || ageMax !== undefined) {
+    filter.age = {
+      ...(ageMin !== undefined && { $gte: ageMin }),
+      ...(ageMax !== undefined && { $lte: ageMax }),
+    };
+  }
+
+  if (aloneTime) {
+    filter.aloneTime = {
+      $in: PET_ALONE_TIMES.slice(PET_ALONE_TIMES.indexOf(aloneTime)),
+    };
+  }
+
+  return filter;
+};
 
 /** User input is matched literally: "a.b" must not match "axb". */
 export const escapeRegex = (value: string): string =>
@@ -57,10 +117,11 @@ export type PetVisibility = 'visible' | 'hidden' | 'all';
  * the same filter, so the metadata matches the results.
  */
 export const listPets = async (
-  { search, species, status, sort, page, pageSize }: ParsedPetListQuery,
+  query: ParsedPetListQuery,
   visibility: PetVisibility = 'visible',
 ): Promise<Paginated<PetRecord>> => {
-  const filter: QueryFilter<PetRecord> = {};
+  const { sort, page, pageSize } = query;
+  const filter = toPetListFilter(query);
 
   if (visibility === 'visible') {
     filter.hiddenAt = null;
@@ -68,24 +129,12 @@ export const listPets = async (
     filter.hiddenAt = { $ne: null };
   }
 
-  if (search) {
-    filter.name = { $regex: escapeRegex(search), $options: 'i' };
-  }
-
-  if (species) {
-    filter.species = species;
-  }
-
-  if (status) {
-    filter.status = status;
-  }
-
   const findPage = PetModel.find(filter)
     .sort(SORTS[sort])
     .skip((page - 1) * pageSize)
     .limit(pageSize);
 
-  if (sort === 'name') {
+  if (sort === 'name' || sort === 'name-desc') {
     findPage.collation(NAME_COLLATION);
   }
 

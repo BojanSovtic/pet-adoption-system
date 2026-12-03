@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { formatDate } from '../../../lib/format-date';
 import { toPetListReturnState } from '../utils/pet-list-params';
 import { PetStatusBadge } from './pet-status-badge';
 
@@ -22,7 +23,8 @@ type PetCardProps = {
  * "View details". The card shows the focus outline when that link is focused.
  */
 const PetCard = ({ pet, isOwn = false }: PetCardProps) => {
-  const { t } = useTranslation('pets');
+  const { t, i18n } = useTranslation('pets');
+  const listedOn = formatDate(pet.createdAt, i18n.language);
   // The list's page, search and filters, so "Back to pets" can return to them.
   const location = useLocation();
   // Only confirmed matches become chips; "no" and "not known" are on the details page.
@@ -84,6 +86,14 @@ const PetCard = ({ pet, isOwn = false }: PetCardProps) => {
         <p className="text-sm font-medium text-muted-foreground">
           {meta.join(' · ')}
         </p>
+
+        {listedOn && (
+          <p className="text-xs text-muted-foreground">
+            <time dateTime={pet.createdAt}>
+              {t('listedOn', { date: listedOn })}
+            </time>
+          </p>
+        )}
 
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
           {pet.description}

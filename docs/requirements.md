@@ -63,13 +63,16 @@ The same user can be an owner of some pets and an applicant for others.
   - sex (male, female or unknown) and an optional breed or type (free text, up to 60 characters);
   - whether the pet gets along with children, dogs and cats (yes, no or unknown, for each);
   - how long it is comfortable being left alone (up to about 2 hours, up to about 5 hours, a full working day, or unknown).
-- Pet cards show the sex and the confirmed "good with" answers. The pet page shows all profile facts.
+- Pet cards show the sex, the confirmed "good with" answers and the date the pet was listed. The pet page shows all profile facts and the listing date.
 - The list can be:
   - searched by pet name,
   - filtered by species and by status,
-  - sorted by newest, oldest, name or age,
-  - paged, 12 pets per page.
-- The current search, filters and page are part of the page address, so the Back button and shared links keep them.
+  - under **More filters** (collapsed unless the address already uses them): filtered by sex, by "gets along with" children, dogs and/or cats, by an age range (minimum and/or maximum, in whole years) and by how long the pet can stay home alone (at least about 2 hours, about 5 hours, or a full working day),
+  - sorted by listing date (newest or oldest first, newest is the default), by name (A–Z or Z–A) or by age (youngest or oldest first); pets with the same name or age show the newest listing first,
+  - paged, 12 pets per page. Moving to another page starts at the top of the results.
+- All filters combine: a pet must match every one. Ticking several "gets along with" options shows only pets that get along with **all** of them, and only a confirmed "yes" counts ("no" and "not sure" don't match). The alone-time filter means "at least this long". Pets without an answer (unknown) never match a profile-fact filter.
+- The active search and filters are shown as removable chips above the results, with **Clear all** when there are two or more; clearing keeps the sort order. Any change to the search, filters or sort returns to the first page.
+- The current search, filters, sort and page are part of the page address, so the Back button and shared links keep them.
 
 ## Posting and managing pets
 

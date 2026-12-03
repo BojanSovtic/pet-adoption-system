@@ -1,25 +1,75 @@
 import {
+  PET_AGE_MAX,
+  PET_ALONE_TIMES,
+  PET_COMPATIBILITY_TARGETS,
   PET_LIST_DEFAULT_PAGE_SIZE,
+  PET_SEX_FILTERS,
   PET_SORT_OPTIONS,
   PET_SPECIES,
   PET_STATUSES,
+  type PetAloneTimeKnown,
+  type PetCompatibilityTarget,
+  type PetListQuery,
+  type PetSexFilter,
   type PetSort,
   type PetSpecies,
   type PetStatus,
 } from '@pet-adoption/models';
 
+/**
+ * The list state kept in the URL. The parameter names and values match
+ * `GET /api/pets` (see PetListQuery). To add a filter: add it here, in
+ * `parsePetListParams`, `toPetListSearchParams`, `toPetListQuery` and
+ * `getActiveFilters`, and give it a control on the page.
+ */
 export type PetListParams = {
   search: string;
   species?: PetSpecies;
   status?: PetStatus;
+  sex?: PetSexFilter;
+  /** In PET_COMPATIBILITY_TARGETS order, without duplicates. */
+  goodWith: PetCompatibilityTarget[];
+  ageMin?: number;
+  ageMax?: number;
+  aloneTime?: PetAloneTimeKnown;
   sort: PetSort;
   page: number;
+};
+
+/** The state with nothing chosen: what "Clear all" goes back to. */
+export const DEFAULT_PET_LIST_FILTERS: Omit<PetListParams, 'sort' | 'page'> = {
+  search: '',
+  species: undefined,
+  status: undefined,
+  sex: undefined,
+  goodWith: [],
+  ageMin: undefined,
+  ageMax: undefined,
+  aloneTime: undefined,
 };
 
 const pick = <T extends string>(
   value: string | null,
   allowed: readonly T[],
 ): T | undefined => (allowed.includes(value as T) ? (value as T) : undefined);
+
+const parseAge = (value: string | null): number | undefined => {
+  if (value === null || value === '') {
+    return undefined;
+  }
+
+  const age = Number(value);
+
+  return Number.isInteger(age) && age >= 0 && age <= PET_AGE_MAX
+    ? age
+    : undefined;
+};
+
+/** Known targets only, in a fixed order, so equal choices give equal URLs. */
+export const normalizeGoodWith = (
+  targets: readonly string[],
+): PetCompatibilityTarget[] =>
+  PET_COMPATIBILITY_TARGETS.filter((target) => targets.includes(target));
 
 /**
  * Reads the list state from the URL. Anything invalid (e.g. a hand-edited
@@ -29,11 +79,22 @@ export const parsePetListParams = (
   searchParams: URLSearchParams,
 ): PetListParams => {
   const page = Number(searchParams.get('page'));
+  const ageMin = parseAge(searchParams.get('ageMin'));
+  const ageMax = parseAge(searchParams.get('ageMax'));
 
   return {
     search: searchParams.get('search')?.trim() ?? '',
     species: pick(searchParams.get('species'), PET_SPECIES),
     status: pick(searchParams.get('status'), PET_STATUSES),
+    sex: pick(searchParams.get('sex'), PET_SEX_FILTERS),
+    goodWith: normalizeGoodWith(searchParams.get('goodWith')?.split(',') ?? []),
+    ageMin,
+    // An inverted range would match nothing; keep the lower bound.
+    ageMax:
+      ageMin !== undefined && ageMax !== undefined && ageMax < ageMin
+        ? undefined
+        : ageMax,
+    aloneTime: pick(searchParams.get('aloneTime'), PET_ALONE_TIMES),
     sort: pick(searchParams.get('sort'), PET_SORT_OPTIONS) ?? 'newest',
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
@@ -44,6 +105,11 @@ export const toPetListSearchParams = ({
   search,
   species,
   status,
+  sex,
+  goodWith,
+  ageMin,
+  ageMax,
+  aloneTime,
   sort,
   page,
 }: PetListParams): URLSearchParams => {
@@ -51,6 +117,11 @@ export const toPetListSearchParams = ({
     ['search', search || undefined],
     ['species', species],
     ['status', status],
+    ['sex', sex],
+    ['goodWith', goodWith.length > 0 ? goodWith.join(',') : undefined],
+    ['ageMin', ageMin?.toString()],
+    ['ageMax', ageMax?.toString()],
+    ['aloneTime', aloneTime],
     ['sort', sort === 'newest' ? undefined : sort],
     ['page', page > 1 ? String(page) : undefined],
   ];
@@ -61,20 +132,133 @@ export const toPetListSearchParams = ({
 };
 
 /** The API query for this state; also used as the TanStack Query key. */
-export const toPetListQuery = (params: PetListParams) => ({
+export const toPetListQuery = (params: PetListParams): PetListQuery => ({
   search: params.search || undefined,
   species: params.species,
   status: params.status,
+  sex: params.sex,
+  goodWith: params.goodWith.length > 0 ? params.goodWith : undefined,
+  ageMin: params.ageMin,
+  ageMax: params.ageMax,
+  aloneTime: params.aloneTime,
   sort: params.sort,
   page: params.page,
   pageSize: PET_LIST_DEFAULT_PAGE_SIZE,
 });
 
-export const hasActiveFilters = ({
-  search,
-  species,
-  status,
-}: PetListParams): boolean => Boolean(search || species || status);
+/** A translation key and its options; translated on render. */
+type Label = { key: string; options?: Record<string, unknown> };
+
+/** One active filter as a removable chip. */
+export type ActiveFilter = {
+  id: string;
+  label: Label;
+  /** The change that removes this filter. */
+  remove: Partial<PetListParams>;
+};
+
+const ageLabel = (ageMin?: number, ageMax?: number): Label => {
+  // Age 0 means "not a year old yet".
+  if (ageMax === 0) {
+    return { key: 'filters.underOneYear' };
+  }
+
+  if (ageMin !== undefined && ageMax !== undefined) {
+    return ageMin === ageMax
+      ? { key: 'filters.ageChip.exactly', options: { count: ageMin } }
+      : { key: 'filters.ageChip.range', options: { min: ageMin, max: ageMax } };
+  }
+
+  return ageMin !== undefined
+    ? { key: 'filters.ageChip.atLeast', options: { count: ageMin } }
+    : { key: 'filters.ageChip.upTo', options: { count: ageMax } };
+};
+
+/**
+ * Every filter that narrows the list, in the order of the controls. Sort and
+ * page are not filters, so "Clear all" keeps the sort.
+ */
+export const getActiveFilters = (params: PetListParams): ActiveFilter[] => {
+  const { search, species, status, sex, goodWith, ageMin, ageMax, aloneTime } =
+    params;
+  const filters: ActiveFilter[] = [];
+
+  if (search) {
+    filters.push({
+      id: 'search',
+      label: { key: 'filters.searchChip', options: { search } },
+      remove: { search: '' },
+    });
+  }
+
+  if (species) {
+    filters.push({
+      id: 'species',
+      label: { key: `species.${species}` },
+      remove: { species: undefined },
+    });
+  }
+
+  if (status) {
+    filters.push({
+      id: 'status',
+      label: { key: `status.${status}` },
+      remove: { status: undefined },
+    });
+  }
+
+  if (sex) {
+    filters.push({
+      id: 'sex',
+      label: { key: `sex.${sex}` },
+      remove: { sex: undefined },
+    });
+  }
+
+  for (const target of goodWith) {
+    filters.push({
+      id: `goodWith.${target}`,
+      label: { key: `goodWith.${target}` },
+      remove: { goodWith: goodWith.filter((other) => other !== target) },
+    });
+  }
+
+  if (ageMin !== undefined || ageMax !== undefined) {
+    filters.push({
+      id: 'age',
+      label: ageLabel(ageMin, ageMax),
+      remove: { ageMin: undefined, ageMax: undefined },
+    });
+  }
+
+  if (aloneTime) {
+    filters.push({
+      id: 'aloneTime',
+      label: { key: `filters.aloneTimeChip.${aloneTime}` },
+      remove: { aloneTime: undefined },
+    });
+  }
+
+  return filters;
+};
+
+export const hasActiveFilters = (params: PetListParams): boolean =>
+  getActiveFilters(params).length > 0;
+
+/** How many of the filter groups behind "More filters" are set. */
+export const countMoreFilters = ({
+  sex,
+  goodWith,
+  ageMin,
+  ageMax,
+  aloneTime,
+}: PetListParams): number =>
+  [
+    sex !== undefined,
+    goodWith.length > 0,
+    ageMin !== undefined || ageMax !== undefined,
+    aloneTime !== undefined,
+  ].filter(Boolean).length;
 
 /**
  * Router state a pet link carries so "Back to pets" returns to the same list

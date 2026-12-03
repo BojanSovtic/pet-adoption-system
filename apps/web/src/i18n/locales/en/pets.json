@@ -28,8 +28,8 @@
   "speciesFilter": {
     "all": "All species"
   },
-  "noMatchingPets": "No pets match your search.",
-  "noMatchingPetsHint": "Try a different name or remove some filters.",
+  "noMatchingPets": "No pets match your search and filters.",
+  "noMatchingPetsHint": "Try a different name, remove a filter or clear them all.",
   "filterByStatus": "Filter by status",
   "statusFilter": {
     "all": "All statuses"
@@ -113,10 +113,55 @@
   },
   "sortBy": "Sort by",
   "sort": {
-    "newest": "Newest first",
-    "oldest": "Oldest first",
-    "name": "Name (A–Z)",
-    "age": "Youngest first"
+    "newest": "Listed: newest first",
+    "oldest": "Listed: oldest first",
+    "name": "Name: A–Z",
+    "name-desc": "Name: Z–A",
+    "age": "Age: youngest first",
+    "age-desc": "Age: oldest first"
+  },
+  "listedOn": "Listed {{date}}",
+  "filters": {
+    "more": "More filters",
+    "moreWithCount": "More filters ({{number}})",
+    "any": "Any",
+    "goodWith": "Gets along with",
+    "goodWithHint": "Shows only pets confirmed to get along with everything you tick.",
+    "sex": "Sex",
+    "age": "Age",
+    "ageMin": "Minimum age",
+    "ageMax": "Maximum age",
+    "ageMinAny": "From any age",
+    "ageMaxAny": "To any age",
+    "ageFrom_one": "From {{count}} year",
+    "ageFrom_other": "From {{count}} years",
+    "ageTo_one": "Up to {{count}} year",
+    "ageTo_other": "Up to {{count}} years",
+    "underOneYear": "Under 1 year",
+    "aloneTime": "Can stay home alone",
+    "aloneTimeOption": {
+      "short": "About 2 hours or more",
+      "part-day": "About 5 hours or more",
+      "full-day": "A full working day"
+    },
+    "aloneTimeChip": {
+      "short": "Alone 2+ hours",
+      "part-day": "Alone 5+ hours",
+      "full-day": "Alone a full day"
+    },
+    "ageChip": {
+      "range": "Age {{min}}–{{max}} years",
+      "exactly_one": "Age {{count}} year",
+      "exactly_other": "Age {{count}} years",
+      "atLeast_one": "Age {{count}}+ years",
+      "atLeast_other": "Age {{count}}+ years",
+      "upTo_one": "Age up to {{count}} year",
+      "upTo_other": "Age up to {{count}} years"
+    },
+    "searchChip": "Name: “{{search}}”",
+    "active": "Active filters:",
+    "remove": "Remove filter: {{filter}}",
+    "clearAll": "Clear all"
   },
   "resultCount_one": "{{count}} pet found",
   "resultCount_other": "{{count}} pets found",
