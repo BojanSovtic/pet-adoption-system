@@ -10,6 +10,7 @@ import {
   ConversationModel,
   MessageModel,
 } from '../../features/conversations/conversation.model';
+import { NotificationModel } from '../../features/notifications/notification.model';
 import { PetModel } from '../../features/pets/pet.model';
 import { UserModel } from '../../features/users/user.model';
 import {
@@ -92,12 +93,31 @@ const insertConversation = async (
   return _id;
 };
 
+const insertNotification = async (
+  recipient: Types.ObjectId,
+  pet: Types.ObjectId,
+  actor: Types.ObjectId,
+) => {
+  const _id = new Types.ObjectId();
+  await NotificationModel.collection.insertOne({
+    _id,
+    recipient,
+    pet,
+    actor,
+    type: 'applicationReceived',
+    read: false,
+    createdAt: new Date(),
+  });
+  return _id;
+};
+
 const counts = async () => ({
   users: await UserModel.countDocuments(),
   pets: await PetModel.countDocuments(),
   applications: await ApplicationModel.countDocuments(),
   conversations: await ConversationModel.countDocuments(),
   messages: await MessageModel.countDocuments(),
+  notifications: await NotificationModel.countDocuments(),
 });
 
 /**
@@ -136,12 +156,17 @@ const seedLikeProduction = async () => {
   const keptConversation = await insertConversation(smokeRex, smoke, luka, [
     luka,
   ]);
+  await insertNotification(ana, max, jelena);
+  await insertNotification(jelena, max, ana);
+  // A demo account applied for the smoke-test pet: its owner's notification stays.
+  const keptNotification = await insertNotification(smoke, smokeRex, jelena);
 
   return {
     ids: { ana, marko, jelena, luka, admin, smoke },
     pets: { smokeRex, max, rex, bello },
     keptApplication,
     keptConversation,
+    keptNotification,
   };
 };
 
@@ -194,13 +219,14 @@ describe('planDemoPurge and applyDemoPurge', () => {
     expect(plan.applicationIds).toHaveLength(4);
     expect(plan.conversationIds).toHaveLength(1);
     expect(plan.messageIds).toHaveLength(2);
+    expect(plan.notificationIds).toHaveLength(2);
     expect(plan.keptElsewhere).toEqual({ applications: 1, conversations: 1 });
     // A dry run changes nothing.
     expect(await counts()).toEqual(before);
   });
 
   it('deletes exactly that and keeps everything else', async () => {
-    const { ids, pets, keptApplication, keptConversation } =
+    const { ids, pets, keptApplication, keptConversation, keptNotification } =
       await seedLikeProduction();
     await AdminAuditModel.collection.insertOne({
       seq: 1,
@@ -215,6 +241,7 @@ describe('planDemoPurge and applyDemoPurge', () => {
       applications: 4,
       conversations: 1,
       messages: 2,
+      notifications: 2,
     });
     expect(result.imageKeys.sort()).toEqual(
       ['pets/max-1.jpg', 'pets/max-2.jpg', 'pets/rex-1.jpg'].sort(),
@@ -235,6 +262,9 @@ describe('planDemoPurge and applyDemoPurge', () => {
       (await ConversationModel.find().lean()).map((c) => c._id.toString()),
     ).toEqual([keptConversation.toString()]);
     expect(await MessageModel.countDocuments()).toBe(1);
+    expect(
+      (await NotificationModel.find().lean()).map((n) => n._id.toString()),
+    ).toEqual([keptNotification.toString()]);
     // The audit log is history: it keeps its entries.
     expect(await AdminAuditModel.countDocuments()).toBe(1);
   });

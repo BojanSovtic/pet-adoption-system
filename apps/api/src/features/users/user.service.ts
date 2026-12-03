@@ -107,6 +107,23 @@ export const lockUnverifiedUser = async (
   ).lean<StoredUser>();
 };
 
+/**
+ * Writes to the user inside a transaction so that concurrent transactions
+ * that check something across all of the user's data (e.g. their unanswered
+ * messages) conflict and run one after another, each seeing the other's
+ * result.
+ */
+export const lockUser = async (
+  session: ClientSession,
+  id: string | Types.ObjectId,
+): Promise<void> => {
+  await UserModel.updateOne(
+    { _id: id },
+    { $currentDate: { updatedAt: true } },
+    { session, timestamps: false },
+  );
+};
+
 /** Does nothing if the address is already confirmed, so the date is kept. */
 export const markEmailVerified = async (
   session: ClientSession,

@@ -2,16 +2,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   PET_COMPATIBILITY_TARGETS,
+  UNANSWERED_MESSAGES_LIMIT,
   type ApplicationStatus,
   type PetStatus,
 } from '@pet-adoption/models';
 
 import { createApplicationSchema } from '../../features/applications/application.schema';
 import { registerSchema } from '../../features/auth/auth.schema';
+import { sendMessageSchema } from '../../features/conversations/conversation.schema';
 import { createPetSchema } from '../../features/pets/pet.schema';
 import {
   APPLICATIONS,
   applicationMessage,
+  CONVERSATIONS,
   PETS,
   USERS,
   type ApplicationSpec,
@@ -208,6 +211,87 @@ describe('demo dataset', () => {
             ).toBe(accepted.length === 1);
           }
         }
+      }
+    });
+  });
+
+  describe('conversations', () => {
+    const participants = (spec: (typeof CONVERSATIONS)[number]) => ({
+      adopter: spec.adopter,
+      owner: petNamed(spec.pet).owner,
+    });
+    /** Who wrote the last message, and how many in a row. */
+    const lastRun = (spec: (typeof CONVERSATIONS)[number]) => {
+      const last = spec.messages[spec.messages.length - 1].from;
+      let count = 0;
+
+      for (const message of [...spec.messages].reverse()) {
+        if (message.from !== last) break;
+        count += 1;
+      }
+
+      return { user: participants(spec)[last], count };
+    };
+
+    it('sends messages the API accepts', () => {
+      for (const spec of CONVERSATIONS) {
+        for (const { body } of spec.messages) {
+          expect(sendMessageSchema.safeParse({ body }).success, body).toBe(
+            true,
+          );
+        }
+      }
+    });
+
+    it('is about existing pets of other users, started by the adopter', () => {
+      for (const spec of CONVERSATIONS) {
+        expect(userKeys).toContain(spec.adopter);
+        expect(petNamed(spec.pet).owner).not.toBe(spec.adopter);
+        expect(spec.messages[0]?.from).toBe('adopter');
+      }
+
+      const pairs = CONVERSATIONS.map((spec) => `${spec.adopter}|${spec.pet}`);
+      expect(new Set(pairs).size).toBe(pairs.length);
+    });
+
+    // The seed writes them after the decisions; nobody can start a
+    // conversation about an adopted pet.
+    it("is only about pets that don't end adopted", () => {
+      for (const spec of CONVERSATIONS) {
+        expect(
+          applicationsFor(spec.pet).some((a) => a.outcome === 'accepted'),
+          spec.pet,
+        ).toBe(false);
+      }
+    });
+
+    it('shows Ana every state: an exchange, one to answer and one waiting', () => {
+      const ana = CONVERSATIONS.filter(
+        (spec) => spec.adopter === 'ana' || petNamed(spec.pet).owner === 'ana',
+      );
+      const sides = (spec: (typeof CONVERSATIONS)[number]) =>
+        new Set(spec.messages.map((message) => message.from));
+
+      expect(
+        ana.some((spec) => sides(spec).size === 2 && spec.messages.length >= 4),
+      ).toBe(true);
+      expect(ana.some((spec) => lastRun(spec).user !== 'ana')).toBe(true);
+      expect(
+        ana.some(
+          (spec) => lastRun(spec).user === 'ana' && sides(spec).size === 1,
+        ),
+      ).toBe(true);
+    });
+
+    it('stays small, and leaves every account room under the unanswered limit', () => {
+      expect(CONVERSATIONS.length).toBeLessThanOrEqual(4);
+
+      for (const user of userKeys) {
+        const unanswered = CONVERSATIONS.map(lastRun)
+          .filter((run) => run.user === user)
+          .reduce((sum, run) => sum + run.count, 0);
+
+        expect(unanswered, user).toBeLessThan(UNANSWERED_MESSAGES_LIMIT);
       }
     });
   });

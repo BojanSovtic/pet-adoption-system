@@ -148,16 +148,28 @@ Text-only conversations between a pet's owner and someone interested in that pet
 - **Messages** are plain text, 1–2,000 characters after trimming spaces, and can't be edited or deleted. Each shows the sender ("You" or the other person's name) and the date and time.
 - **The Messages page** (`/messages`, in the account menu) lists the user's conversations as owner and as interested person, with the most recent activity first, 10 per page; each shows the pet, the other person, the latest message and its time. A conversation page shows the newest 30 messages, older ones on request, and a reply form.
 - Feedback: "Message sent." after sending; on failure the text stays in the form with the reason.
+- **Unanswered-message limit:** at most 5 of a user's messages may wait for a reply at once, counted across all their conversations: in each conversation, the messages they sent after the other person's latest message. A reply from the other person frees that conversation's messages. Answering someone who wrote last is always allowed; past the limit, starting a conversation or writing again before a reply is refused (`UNANSWERED_MESSAGES_LIMIT`) with an explanation, and the text stays in the form. Messages of deleted conversations (deleted with their pet) no longer count.
 - **Privacy:** conversations show names only, never email addresses or other account data.
-- **Not included:** attachments, live updates (new messages appear on the next page load or when the window regains focus), read receipts, unread counts, typing indicators and notifications.
+- **Not included:** attachments, live updates (new messages appear on the next page load or when the window regains focus), read receipts, unread counts per conversation and typing indicators.
 - Deleting a pet deletes its conversations; accounts can't be deleted.
+
+## Notifications
+
+In-app notifications about another member's action, shown from a bell in the header (signed-in users only). No email, push or live delivery.
+
+- **Events:** a new message (to the other participant, never the sender); a new application (to the pet's owner); an application accepted (to the applicant); an application rejected, by the owner or automatically because another application was accepted (to the applicant). Withdrawing an application notifies nobody. A notification is only created when the action succeeds.
+- **One per conversation:** while a message notification is unread, further messages in that conversation move it to the top instead of adding more. Replying in the conversation marks the replier's own notification for it read.
+- **The bell** shows the number of unread notifications (99+ above 99). It opens a panel with the newest 20, unread ones marked with a dot and bold text, the time of each, and **Mark all as read** while any are unread; an empty state otherwise. On small screens the panel spans the header's width and scrolls inside. It works with mouse, touch and keyboard like the account menu (Escape returns focus to the bell).
+- **Read state:** opening the panel marks nothing read. Following a notification marks only that one read and opens: the conversation (message), the applications page (new application), or the pet's page, which shows the applicant their application's status and the owner's reason (accepted or rejected). Those pages check access themselves, so a notification never shows more than the user may see.
+- **Updates:** the list is fetched again when it is older than 30 seconds and the user navigates, opens the panel or returns to the window.
+- **Privacy:** only the recipient can see or mark their notifications (others get "not found"); they show names only. Deleting a pet deletes its notifications.
 
 ## Other behavior
 
 - **Account menu:** signed-in users open a menu from their name in the header with My pets, Add a pet, Applications, Messages, My profile, Admin (admins only) and Sign out. It works with mouse, touch and keyboard, closes on Escape (focus returns to the button), on a click outside, when focus leaves it, and after choosing an item. Visitors see Sign in and Register instead.
 - The interface is available in English and Serbian. A language selector in the header switches it, and the browser remembers the choice. English is the default.
 - The server sends error codes, not text; the app turns them into translated messages.
-- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day; other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
+- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day (see also the unanswered-message limit); other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications, marking notifications read) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
 
 ## Known limitations
 
@@ -166,7 +178,7 @@ Not supported today:
 - Users can't report listings or accounts to admins; admins act on what they find themselves (see [Administration](#administration)).
 - No password reset, account editing or account deletion.
 - No sign-in with Google, GitHub or other providers.
-- Messaging is basic: no notifications (email or in-app), unread counts, live updates or attachments, and users can't block each other or report messages.
+- Messaging is basic: in-app notifications only (no email or push), no unread counts per conversation, live updates or attachments, and users can't block each other or report messages. Reading a conversation without replying doesn't mark its notification read.
 - Public profiles show only the name, join date and listed pets; there is no bio or other profile information.
 - An accepted adoption cannot be undone, and a rejected applicant cannot reapply for the same pet.
 - The application lists cannot be searched or filtered.

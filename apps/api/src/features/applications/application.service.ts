@@ -19,6 +19,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../../core/errors/app-error';
+import { notifyApplicationEvents } from '../notifications/notification.service';
 import { PetModel, type PetRecord } from '../pets/pet.model';
 import { UserModel } from '../users/user.model';
 import { lockPet, transitionPetStatus } from '../pets/pet.service';
@@ -287,6 +288,16 @@ export const submitApplication = async (
         await transitionPetStatus(session, pet, 'pending');
       }
 
+      await notifyApplicationEvents(session, [
+        {
+          type: 'applicationReceived',
+          recipient: pet.owner,
+          actor: applicantId,
+          pet: pet._id,
+          application: application._id,
+        },
+      ]);
+
       return application._id.toString();
     });
   } catch (error) {
@@ -404,19 +415,61 @@ export const transitionApplication = async (
         throw new ConflictError('INVALID_STATUS_TRANSITION');
       }
 
+      // The applicant learns the owner's decision; withdrawing is their own.
+      const decided = (
+        type: 'applicationAccepted' | 'applicationRejected',
+        applicant: Types.ObjectId,
+        applicationId: Types.ObjectId,
+      ) => ({
+        type,
+        recipient: applicant,
+        actor: userId,
+        pet: pet._id,
+        application: applicationId,
+      });
+
       if (action === 'accept') {
         // The pet is adopted; every other pending application is rejected.
+        // The pet is locked, so this finds exactly the ones updateMany changes.
+        const autoRejectFilter = {
+          pet: pet._id,
+          status: APPLICATION_TRANSITIONS.autoReject.from,
+          _id: { $ne: application._id },
+        };
+        const autoRejected = await ApplicationModel.find(
+          autoRejectFilter,
+          'applicant',
+        )
+          .session(session)
+          .lean();
+
         await ApplicationModel.updateMany(
-          {
-            pet: pet._id,
-            status: APPLICATION_TRANSITIONS.autoReject.from,
-            _id: { $ne: application._id },
-          },
+          autoRejectFilter,
           { status: APPLICATION_TRANSITIONS.autoReject.to },
           { session },
         );
         await transitionPetStatus(session, pet, 'adopted');
+        await notifyApplicationEvents(session, [
+          decided(
+            'applicationAccepted',
+            application.applicant,
+            application._id,
+          ),
+          ...autoRejected.map((other) =>
+            decided('applicationRejected', other.applicant, other._id),
+          ),
+        ]);
         return;
+      }
+
+      if (action === 'reject') {
+        await notifyApplicationEvents(session, [
+          decided(
+            'applicationRejected',
+            application.applicant,
+            application._id,
+          ),
+        ]);
       }
 
       // Reject/withdraw: the pet becomes available once nothing is pending.

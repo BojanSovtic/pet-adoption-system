@@ -457,8 +457,10 @@ describe('conversations', { timeout: 30_000 }, () => {
       const conversationId = await startConversation(scenario);
       const { limit } = USER_WRITE_LIMITS.messageSend.burst;
 
-      // The message that started the conversation counts too.
+      // The message that started the conversation counts too. The owner
+      // answers every time, so the unanswered-message limit never applies.
       for (let index = 1; index < limit; index += 1) {
+        expect((await reply(scenario.owner, conversationId)).status).toBe(201);
         const response = await reply(scenario.adopter, conversationId);
         expect(response.status).toBe(201);
       }

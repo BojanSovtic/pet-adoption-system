@@ -1,4 +1,9 @@
-import type { Pet, ReceivedApplication } from '@pet-adoption/models';
+import type {
+  AppNotification,
+  ConversationMessage,
+  Pet,
+  ReceivedApplication,
+} from '@pet-adoption/models';
 
 /**
  * Safety rules of seed-demo, kept apart from the runner so they can be tested.
@@ -23,13 +28,22 @@ const ALLOWED_REQUESTS: ReadonlyArray<{
   { method: 'GET', path: /^\/auth\/me$/ },
   { method: 'GET', path: /^\/pets\/mine$/ },
   { method: 'GET', path: /^\/applications\/(mine|received)$/ },
+  { method: 'GET', path: /^\/conversations$/ },
+  { method: 'GET', path: new RegExp(`^/conversations/${ID}/messages$`) },
+  { method: 'GET', path: /^\/notifications$/ },
   { method: 'POST', path: /^\/auth\/(login|register)$/ },
   { method: 'POST', path: /^\/pets$/ },
-  { method: 'POST', path: new RegExp(`^/pets/${ID}/(images|applications)$`) },
+  {
+    method: 'POST',
+    path: new RegExp(`^/pets/${ID}/(images|applications|conversations)$`),
+  },
   {
     method: 'POST',
     path: new RegExp(`^/applications/${ID}/(accept|reject|withdraw)$`),
   },
+  { method: 'POST', path: new RegExp(`^/conversations/${ID}/messages$`) },
+  // Only to mark the demo accounts' own application notifications read.
+  { method: 'POST', path: new RegExp(`^/notifications/${ID}/read$`) },
 ];
 
 /** Whether the seed may send this request (`apiPath` may have a query). */
@@ -96,4 +110,45 @@ export const pendingApplicationsOutsideSeed = (
       application._id !== acceptedId &&
       application.status === 'pending' &&
       !seedUserIds.has(application.applicant._id),
+  );
+
+export type DemoMessage = { from: 'adopter' | 'owner'; body: string };
+
+/**
+ * The dataset's messages that a conversation still lacks, so a rerun sends
+ * each one once. `existing` is the conversation as its adopter sees it
+ * (`fromMe`: the adopter wrote it). `null` if it isn't the start of the
+ * dataset's conversation (someone wrote in it by hand): the seed then leaves
+ * it alone rather than add messages that wouldn't make sense.
+ */
+export const missingDemoMessages = (
+  existing: ReadonlyArray<Pick<ConversationMessage, 'body' | 'fromMe'>>,
+  wanted: readonly DemoMessage[],
+): DemoMessage[] | null => {
+  const matches = existing.every(
+    (message, index) =>
+      index < wanted.length &&
+      message.body === wanted[index].body &&
+      message.fromMe === (wanted[index].from === 'adopter'),
+  );
+
+  return matches ? wanted.slice(existing.length) : null;
+};
+
+/**
+ * Seeding applications through the API notifies their owners; a dozen
+ * unread "new application" notifications would bury the rest of the demo.
+ * These are the ones the seed marks read: unread application notifications
+ * caused by a demo account. Messages and decisions stay unread, and so does
+ * anything caused by an account outside the demo data.
+ */
+export const demoNotificationsToMarkRead = (
+  notifications: readonly AppNotification[],
+  seedUserIds: ReadonlySet<string>,
+): AppNotification[] =>
+  notifications.filter(
+    (notification) =>
+      notification.type === 'applicationReceived' &&
+      !notification.read &&
+      seedUserIds.has(notification.actor._id),
   );

@@ -45,6 +45,9 @@
     "NOT_APPLICANT": "Only the applicant can do that.",
     "CANNOT_MESSAGE_OWN_PET": "You cannot send a message about your own pet.",
     "CONVERSATION_NOT_FOUND": "The conversation could not be found.",
+    "UNANSWERED_MESSAGES_LIMIT": "You have 5 messages still waiting for a reply. You can write again once someone answers you. Replying to messages you've received is always possible.",
+    "NOTIFICATION_NOT_FOUND": "This notification no longer exists.",
+    "INVALID_NOTIFICATION_ID": "The notification ID is invalid.",
     "DATABASE_UNAVAILABLE": "The service is temporarily unavailable. Please try again later.",
     "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Please try again later.",
     "INVALID_CONVERSATION_ID": "The conversation ID is invalid.",
@@ -98,5 +101,23 @@
   },
   "form": {
     "requiredNote": "Fields marked * are required."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "button": "Notifications",
+    "unreadCount_one": "{{count}} unread",
+    "unreadCount_other": "{{count}} unread",
+    "markAllRead": "Mark all as read",
+    "loading": "Loading notifications…",
+    "error": "Notifications couldn't be loaded.",
+    "empty": "No notifications yet",
+    "emptyHint": "New messages and updates on your applications will appear here.",
+    "unread": "Unread",
+    "types": {
+      "message": "{{name}} sent you a message about {{pet}}.",
+      "applicationReceived": "{{name}} applied to adopt {{pet}}.",
+      "applicationAccepted": "{{name}} accepted your application for {{pet}}.",
+      "applicationRejected": "Your application for {{pet}} was not accepted."
+    }
   }
 }

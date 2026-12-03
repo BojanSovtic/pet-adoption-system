@@ -1,14 +1,7 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type ReactNode,
-} from 'react';
+import { useId, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ChevronDown,
@@ -26,6 +19,7 @@ import type { User } from '@pet-adoption/models';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+import { useDropdownDisclosure } from '../../../lib/use-dropdown-disclosure';
 import { PendingApplicationsBadge } from '../../applications/components/pending-applications-badge';
 import { usePendingApplicationCount } from '../../applications/hooks/use-pending-application-count';
 import { logout } from '../api/logout';
@@ -45,23 +39,15 @@ type MenuLink = {
 
 /**
  * The signed-in user's account menu: a button that shows and hides a list of
- * links (the disclosure pattern for site navigation, so the links stay plain
- * links). Closes on Escape (focus returns to the button), on a click or tap
- * outside, when focus leaves it, and after navigating or signing out.
+ * links (see useDropdownDisclosure for how it opens and closes). Also closes
+ * after signing out.
  */
 const AccountMenu = ({ user }: { user: User }) => {
   const { t } = useTranslation('auth');
   const queryClient = useQueryClient();
-  const location = useLocation();
   const menuId = useId();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  // The path the menu was opened on: navigating anywhere closes it, without
-  // an effect that resets state.
-  const [openedOn, setOpenedOn] = useState<string | null>(null);
-  const isOpen = openedOn === location.pathname;
-  const close = () => setOpenedOn(null);
+  const { isOpen, toggle, close, containerRef, buttonRef, handleBlur } =
+    useDropdownDisclosure();
   // Outstanding work as an owner: shown on the menu button (visible while
   // the menu is closed) and on the link that leads to it.
   const pendingCount = usePendingApplicationCount();
@@ -75,39 +61,6 @@ const AccountMenu = ({ user }: { user: User }) => {
       toast.success(t('logout.success'));
     },
   });
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpenedOn(null);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpenedOn(null);
-        buttonRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
-
-  // Tabbing out of the menu closes it, so it never hides the page behind.
-  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      close();
-    }
-  };
 
   const links: MenuLink[] = [
     { to: '/my-pets', label: t('menu.myPets'), icon: PawPrint },
@@ -137,7 +90,7 @@ const AccountMenu = ({ user }: { user: User }) => {
         size="sm"
         aria-expanded={isOpen}
         aria-controls={menuId}
-        onClick={() => setOpenedOn(isOpen ? null : location.pathname)}
+        onClick={toggle}
         className="max-w-56"
       >
         <UserRound aria-hidden="true" />

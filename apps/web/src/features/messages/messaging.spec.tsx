@@ -11,13 +11,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CONVERSATION_MESSAGE_MAX_LENGTH,
   DEFAULT_PET_PROFILE,
+  UNANSWERED_MESSAGES_LIMIT,
   type Conversation,
   type ConversationMessage,
   type Pet,
   type User,
 } from '@pet-adoption/models';
 
-import '../../i18n/config';
+import { i18n } from '../../i18n/config';
 import { ApiError } from '../../lib/api-client';
 import { pageOf } from '../../lib/testing/page-of';
 import { getCurrentUser } from '../auth/api/get-current-user';
@@ -314,6 +315,33 @@ describe('ConversationPage', () => {
       expect(sendMessage).toHaveBeenCalledWith('conv-1', { body: 'Great!' }),
     );
     await waitFor(() => expect((field as HTMLTextAreaElement).value).toBe(''));
+  });
+
+  it('explains the unanswered-message limit and keeps the text', async () => {
+    vi.mocked(sendMessage).mockRejectedValue(
+      new ApiError(409, 'UNANSWERED_MESSAGES_LIMIT'),
+    );
+    renderAt('/messages/conv-1', adopter);
+
+    const field = await screen.findByLabelText(/Reply to Ana/);
+    fireEvent.change(field, { target: { value: 'Any news?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+
+    const alert = (await screen.findByRole('alert')).textContent;
+    // The number matches the API's limit, and replying stays possible.
+    expect(alert).toContain(`${UNANSWERED_MESSAGES_LIMIT} messages`);
+    expect(alert).toContain('once someone answers you');
+    expect(alert).toContain('Replying to messages you');
+    expect((field as HTMLTextAreaElement).value).toBe('Any news?');
+
+    await i18n.changeLanguage('sr');
+    try {
+      expect(
+        await screen.findByText(/Imaš 5 poruka koje još čekaju/),
+      ).toBeTruthy();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('loads earlier messages on request', async () => {

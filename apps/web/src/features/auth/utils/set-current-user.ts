@@ -5,6 +5,7 @@ import { adminQueryKeys } from '../../admin/api/admin';
 import { applicationQueryKeys } from '../../applications/api/applications';
 import { petQueryKeys } from '../../pets/api/pet-query-keys';
 import { conversationQueryKeys } from '../../messages/api/conversations';
+import { notificationQueryKeys } from '../../notifications/api/notifications';
 import { userQueryKeys } from '../../users/api/users';
 import { currentUserQueryKey } from '../api/get-current-user';
 
@@ -19,6 +20,7 @@ export const setCurrentUser = (
 ): void => {
   queryClient.removeQueries({ queryKey: applicationQueryKeys.all });
   queryClient.removeQueries({ queryKey: conversationQueryKeys.all });
+  queryClient.removeQueries({ queryKey: notificationQueryKeys.all });
   queryClient.removeQueries({ queryKey: userQueryKeys.all });
   queryClient.removeQueries({ queryKey: petQueryKeys.mine() });
   queryClient.removeQueries({ queryKey: adminQueryKeys.all });

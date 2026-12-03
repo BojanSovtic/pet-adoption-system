@@ -52,6 +52,8 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 ### Messaging
 
 - Text conversations between a pet's owner and an interested user, one per pet and person, visible only to the two participants.
+- At most 5 messages can wait for a reply at once; answering someone is always possible.
+- In-app notifications behind a bell in the header: new messages, new applications for your pets, and decisions on your applications. Each opens the related conversation, applications page or pet page.
 
 ### Administration
 
@@ -169,7 +171,7 @@ The development database starts empty. While the API is running, you can load th
 pnpm dev:seed
 ```
 
-This adds 4 users, 14 pets and 13 applications covering every status. It goes through the normal API and only adds what is missing, so it is safe to run again. You can then sign in as `ana@demo.example.com`, `marko@demo.example.com`, `jelena@demo.example.com` or `luka@demo.example.com`. All four accounts use the local demo password `demo-password`.
+This adds 4 users, 14 pets, 13 applications covering every status, and 3 short conversations. It goes through the normal API and only adds what is missing, so it is safe to run again. You can then sign in as `ana@demo.example.com`, `marko@demo.example.com`, `jelena@demo.example.com` or `luka@demo.example.com`. All four accounts use the local demo password `demo-password`.
 
 ### 4. Make yourself an admin (optional)
 
@@ -300,7 +302,7 @@ The repository also contains a self-hosted alternative that was prepared and tes
 This is a portfolio project, not a service for real adoptions. It has no organization behind it and no legal or privacy framework, and it is hosted on free tiers. Some features a real service would need are out of scope for now:
 
 - No email verification, password reset or account deletion.
-- Messaging is basic: text only, with no notifications, unread counts or live updates.
+- Messaging is basic: text only, with in-app notifications but no email notifications, per-conversation unread counts or live updates.
 - Users can't report listings or accounts. Admins act on what they find themselves.
 - Rate limits are kept in memory, which suits a single API instance.
 

@@ -18,6 +18,7 @@ import {
 } from '@pet-adoption/models';
 
 import { ApplicationModel } from '../applications/application.model';
+import { deletePetNotifications } from '../notifications/notification.service';
 import { withTransaction } from '../../core/config/database';
 import {
   ConversationModel,
@@ -328,6 +329,7 @@ export const deleteOwnedPet = (
       { session },
     );
     await ConversationModel.deleteMany({ pet: pet._id }, { session });
+    await deletePetNotifications(session, pet._id);
     await PetModel.deleteOne({ _id: pet._id }, { session });
 
     return pet;

@@ -20,7 +20,7 @@ flowchart LR
   browser(["Browser"])
   operator(["Operator with server access"])
   cli["pnpm admin:grant / admin:revoke / users:verify / audit:verify<br/>apps/api/src/scripts/"]
-  mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>adminaudits, auditchainheads,<br/>rolechangeguards")]
+  mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>notifications, adminaudits, auditchainheads,<br/>rolechangeguards")]
 
   browser -- "loads SPA" --> web
   browser -- "axios /api/*<br/>JSON + sid cookie<br/>(withCredentials, CORS)" --> api
@@ -95,7 +95,7 @@ sequenceDiagram
 ```
 
 - **React Router only picks the page component.** There are no route loaders or actions; data is fetched inside components with TanStack Query.
-  - **Keys:** `petQueryKeys.list(query)` = `['pets', 'list', { search, species, status, location, sex, goodWith, ageMin, ageMax, aloneTime, sort, page, pageSize }]`, `petQueryKeys.detail(id)`, `applicationQueryKeys.mine(query)` / `.received(query)` = `['applications', 'mine' | 'received', { page, … }]`, `conversationQueryKeys` (`['conversations', 'list' | 'detail' | 'messages', …]`), `userQueryKeys` (`['users', 'profile' | 'pets', id, …]`) and `['auth', 'me']`. Application, conversation, profile, "My pets" and admin data are removed on every identity change (`setCurrentUser`). Invalidating `['pets']` refreshes every list and detail.
+  - **Keys:** `petQueryKeys.list(query)` = `['pets', 'list', { search, species, status, location, sex, goodWith, ageMin, ageMax, aloneTime, sort, page, pageSize }]`, `petQueryKeys.detail(id)`, `applicationQueryKeys.mine(query)` / `.received(query)` = `['applications', 'mine' | 'received', { page, … }]`, `conversationQueryKeys` (`['conversations', 'list' | 'detail' | 'messages', …]`), `userQueryKeys` (`['users', 'profile' | 'pets', id, …]`), `notificationQueryKeys.all` (`['notifications']`, list and unread count in one response; 30 s stale time, refetched on focus, navigation and opening the panel) and `['auth', 'me']`. Application, conversation, notification, profile, "My pets" and admin data are removed on every identity change (`setCurrentUser`). Invalidating `['pets']` refreshes every list and detail.
   - **The pet list keeps its state in the URL** (the `GET /api/pets` parameter names, defaults left out) through `useSearchParams`, so Back and shared links restore it. Search is debounced by 300 ms, and any change other than the page resets to page 1. `features/pets/utils/pet-list-params.ts` is the one place that parses (invalid values fall back to defaults), serializes, builds the API query and lists the active filters as chips; a new filter is added there, in `PetListQuery` and `petListQuerySchema`/`toPetListFilter`, plus one control. A page change scrolls to and focuses the result count, so a phone user doesn't land at the bottom of the next page.
 - **Errors are handled in four places:**
   - The Axios response interceptor (`lib/api-client.ts`) turns every failure into an `ApiError`, including network errors (`NETWORK_ERROR`, status 0).
@@ -170,6 +170,7 @@ apps/api/src/
     applications/              adoption applications (state machine use, transactions)
     auth/                      password sign-in, sessions, requireAuth / requireAdmin, Argon2
     conversations/             conversations and messages
+    notifications/             in-app notifications (written by the other features' services)
     pets/                      listings and photos (pet-image.ts: upload processing; pet-view.ts: response shape)
     users/                     identity (UserModel, toPublicUser) and public profiles
   core/                        infrastructure with no business rules
@@ -418,6 +419,17 @@ erDiagram
     string body "1-2000 chars, trimmed"
     date createdAt "no updatedAt: messages never change"
   }
+  NOTIFICATION {
+    ObjectId _id PK
+    ObjectId recipient FK "ref User"
+    string type "message | applicationReceived | applicationAccepted | applicationRejected"
+    ObjectId pet FK "ref Pet"
+    ObjectId actor FK "ref User, who caused it"
+    ObjectId conversation FK "optional, for message"
+    ObjectId application FK "optional, for the application types"
+    boolean read
+    date createdAt "moved forward when a message notification is reused"
+  }
   USER ||--o| EMAIL_VERIFICATION_TOKEN : "confirms with (user)"
   USER ||--o{ PET : "owns (owner)"
   USER ||--o{ ADOPTION_APPLICATION : "submits (applicant)"
@@ -427,13 +439,15 @@ erDiagram
   USER ||--o{ CONVERSATION : "starts (adopter) / receives (petOwner)"
   CONVERSATION ||--o{ MESSAGE : "contains"
   USER ||--o{ MESSAGE : "sends (sender)"
+  USER ||--o{ NOTIFICATION : "receives (recipient)"
+  PET ||--o{ NOTIFICATION : "is about"
   SESSION }o--|| USER : "userId (plain string, not a Mongoose ref)"
   USER ||--o{ ADMIN_AUDIT : "acts (actor)"
   USER ||--o{ ADMIN_AUDIT : "is affected (targetUser)"
   PET ||--o{ ADMIN_AUDIT : "is moderated (targetPet)"
 ```
 
-- **Mongoose models:** `USER`, `PET`, `ADOPTION_APPLICATION`, `CONVERSATION`, `MESSAGE`, `ADMIN_AUDIT`, `AUDIT_CHAIN_HEAD` and `ROLE_CHANGE_GUARD` (`features/users/`, `features/pets/`, `features/applications/`, `features/conversations/`, `features/admin/`). `SESSION` is the `sessions` collection, managed by `connect-mongo`; it has no Mongoose model.
+- **Mongoose models:** `USER`, `PET`, `ADOPTION_APPLICATION`, `CONVERSATION`, `MESSAGE`, `NOTIFICATION`, `ADMIN_AUDIT`, `AUDIT_CHAIN_HEAD` and `ROLE_CHANGE_GUARD` (`features/users/`, `features/pets/`, `features/applications/`, `features/conversations/`, `features/notifications/`, `features/admin/`). `SESSION` is the `sessions` collection, managed by `connect-mongo`; it has no Mongoose model.
 - **Admin audit log:** written in the same transaction as each change, so a change never exists without its record; refused attempts and list views get their own entry. No update or delete path exists in the app (model hooks refuse them). See §5b for the hash chain and its limits.
 - **Hidden pets** (`hiddenAt` set) are left out of `GET /api/pets` and return 404 from `GET /api/pets/:id` except to their owner and admins. The API returns only a `hidden` flag, never who hid it.
 - **`owner`, `applicant`, `adopter` and message `sender` come only from the session.** Pets expose the owner as an id only. Applicant name and email are returned only to the owner of the pet.
@@ -442,8 +456,13 @@ erDiagram
   - **Access:** every query is scoped by `{ $or: [{ adopter: me }, { petOwner: me }] }`, so a foreign or guessed id finds nothing (404 `CONVERSATION_NOT_FOUND`, the same as a missing one). Message pages are scoped by conversation too, so a cursor from another conversation reveals nothing.
   - **Views:** `role` (`owner` | `adopter`), the other participant's `{ _id, name }`, a pet summary, and messages as `{ _id, body, fromMe, createdAt }`: no emails and no sender ids.
   - **Writes:** starting (`POST /api/pets/:petId/conversations`) runs in a transaction that starts with `lockPet` and applies the application rules (hidden/missing pet → 404, own pet → 403 `CANNOT_MESSAGE_OWN_PET`, adopted pet → 409 `PET_NOT_AVAILABLE` for a new conversation); replying first updates the participant-scoped conversation (access check and lock in one write), then inserts the message, in one transaction. Both pass the per-user `messageSend` rate limit.
+  - **Unanswered-message limit** (`UNANSWERED_MESSAGES_LIMIT` = 5, requirements "Messaging"): derived from the messages, nothing is stored. `countUnansweredMessages` reads the user's conversations whose `lastMessage.sender` is the user (at most 5: each holds at least one unanswered message) and counts their messages after the other person's newest one. A message that answers the other person is never checked. Otherwise, inside the send transaction, `lockUser` first writes to the sender's user document (`updatedAt`), so concurrent sends by the same user conflict and the retried one counts again: parallel requests can't pass the limit (`unanswered-messages.spec.ts`). Refused with 409 `UNANSWERED_MESSAGES_LIMIT`.
   - **Lists:** `GET /api/conversations` is paginated (default 10, at most 50) by latest activity (`lastMessage.createdAt`, `_id`), with an optional `pet` filter (used by the pet page); indexes `{ adopter | petOwner, lastMessage.createdAt: -1, _id: -1 }`. `GET /api/conversations/:id/messages?before=<id>` returns 30 messages, oldest first, plus `hasOlder` (index `{ conversation, _id: -1 }`).
-  - **Deleting a pet** deletes its conversations and messages in the same transaction (`deleteOwnedPet`).
+  - **Deleting a pet** deletes its conversations, messages and notifications in the same transaction (`deleteOwnedPet`).
+- **Notifications** (`features/notifications/`, requirements "Notifications"): written by `conversation.service` and `application.service` through `notification.service`, inside the transaction of the change they report, so a refused or rolled-back change leaves none. No real-time delivery: the web app fetches `GET /api/notifications` (the newest 20 plus the unread count) with TanStack Query.
+  - **Access:** every read and write is scoped to `recipient` from the session; `POST /api/notifications/:id/read` answers 404 `NOTIFICATION_NOT_FOUND` for anyone else's; `POST /api/notifications/read-all`. Both pass the `otherWrite` rate limit and need no confirmed email. Views carry the pet's and the actor's `{ _id, name }` only.
+  - **Duplicates:** a unique partial index `{ conversation, recipient }` where `{ type: 'message', read: false }` keeps one unread message notification per conversation (further messages upsert it and move `createdAt` forward); `{ application, type }` (unique where `application` exists) notifies each application event once. Replying marks the sender's own message notification for that conversation read. Accepting also notifies the applicants whose pending applications it auto-rejects.
+  - **Destinations** are chosen by the web app (`notification-target.ts`) and are existing pages that check access themselves: the conversation, `/applications`, or the pet page.
 - **Pet profile facts** (`sex`, `breed`, `compatibility`, `aloneTime`) are optional in the API input. Pets stored before they existed lack them; `withProfileDefaults` fills `unknown`/empty in every response, so no migration is needed. `location` is required in the create/update input but not in the Mongoose schema, because older pets lack it; `toPetView` returns those as `location: null` and the web leaves it out. City ids are ASCII (`PET_LOCATIONS` in the shared library); their names are translations (`pets:locations.*`).
 - **Pets created before ownership** have no `owner`. They stay visible, but nobody can edit, delete or apply for them until they are removed. Only early development data can be affected; `owner` has been required since 2026-10-20, before the first deployment.
 - **Statuses are server-managed** and stripped from request bodies; they change only through the state machines below.

@@ -17,6 +17,7 @@ import {
   ConversationModel,
   MessageModel,
 } from '../../features/conversations/conversation.model';
+import { NotificationModel } from '../../features/notifications/notification.model';
 import { PetModel } from '../../features/pets/pet.model';
 import { UserModel } from '../../features/users/user.model';
 import { describeDatabase } from '../admin/admin-role';
@@ -31,8 +32,8 @@ import { USERS } from './demo-data';
  *   pnpm demo:purge --yes --confirm-database=<host/db>     # deletes
  *
  * Demo data is what the four demo accounts (USERS, matched by exact email)
- * own: their pets, every application, conversation and message about those
- * pets, and the pets' photo files. The accounts themselves stay (accounts
+ * own: their pets, every application, conversation, message and notification
+ * about those pets, and the pets' photo files. The accounts themselves stay (accounts
  * can't be deleted, the audit log may name them, and the seed signs back in
  * with DEMO_PASSWORD), and so does everything else: other users and pets,
  * the demo accounts' applications to other users' pets, and the audit log.
@@ -131,6 +132,7 @@ export type PurgePlan = {
   applicationIds: Types.ObjectId[];
   conversationIds: Types.ObjectId[];
   messageIds: Types.ObjectId[];
+  notificationIds: Types.ObjectId[];
   /** The demo accounts' applications and conversations about other pets. */
   keptElsewhere: { applications: number; conversations: number };
   problems: string[];
@@ -214,6 +216,15 @@ export const planDemoPurge = async (
     );
   }
 
+  // Only notifications about demo pets: their recipients are demo accounts,
+  // or the check above found an outside application or conversation.
+  const notifications = await NotificationModel.find(
+    { pet: { $in: petIds } },
+    '_id',
+  )
+    .session(session)
+    .lean();
+
   const [keptApplications, keptConversations] = await Promise.all([
     ApplicationModel.countDocuments({
       applicant: { $in: ownerIds },
@@ -238,6 +249,7 @@ export const planDemoPurge = async (
     applicationIds: applications.map((application) => application._id),
     conversationIds,
     messageIds: messages.map((message) => message._id),
+    notificationIds: notifications.map((notification) => notification._id),
     keptElsewhere: {
       applications: keptApplications,
       conversations: keptConversations,
@@ -268,7 +280,8 @@ export const samePurgeTargets = (a: PurgePlan, b: PurgePlan): boolean =>
   ) &&
   sameIds(a.applicationIds, b.applicationIds) &&
   sameIds(a.conversationIds, b.conversationIds) &&
-  sameIds(a.messageIds, b.messageIds);
+  sameIds(a.messageIds, b.messageIds) &&
+  sameIds(a.notificationIds, b.notificationIds);
 
 export type PurgeResult = {
   deleted: {
@@ -276,6 +289,7 @@ export type PurgeResult = {
     applications: number;
     conversations: number;
     messages: number;
+    notifications: number;
   };
   imageKeys: string[];
 };
@@ -299,6 +313,10 @@ export const applyDemoPurge = (checked: PurgePlan): Promise<PurgeResult> =>
       );
     }
 
+    const notifications = await NotificationModel.deleteMany(
+      { _id: { $in: plan.notificationIds } },
+      { session },
+    );
     const messages = await MessageModel.deleteMany(
       { _id: { $in: plan.messageIds } },
       { session },
@@ -322,6 +340,7 @@ export const applyDemoPurge = (checked: PurgePlan): Promise<PurgeResult> =>
         applications: applications.deletedCount,
         conversations: conversations.deletedCount,
         messages: messages.deletedCount,
+        notifications: notifications.deletedCount,
       },
       imageKeys: plan.pets.flatMap((pet) => pet.imageKeys),
     };
@@ -363,7 +382,7 @@ const describePlan = (plan: PurgePlan): string => {
         ? ` (${plan.pets.map((pet) => pet.name).join(', ')})`
         : '') +
       `, ${plan.applicationIds.length} application(s), ${plan.conversationIds.length} conversation(s), ` +
-      `${plan.messageIds.length} message(s), ${photos} photo file(s).`,
+      `${plan.messageIds.length} message(s), ${plan.notificationIds.length} notification(s), ${photos} photo file(s).`,
     `Kept: ${plan.keptElsewhere.applications} application(s) and ${plan.keptElsewhere.conversations} conversation(s) ` +
       "of demo accounts about other users' pets, and all other data.",
     `Problems (${plan.problems.length}):` +
@@ -420,7 +439,8 @@ const main = async () => {
     const result = await applyDemoPurge(plan);
     console.log(
       `\nDeleted ${result.deleted.pets} pet(s), ${result.deleted.applications} application(s), ` +
-        `${result.deleted.conversations} conversation(s) and ${result.deleted.messages} message(s).`,
+        `${result.deleted.conversations} conversation(s), ${result.deleted.messages} message(s) and ` +
+        `${result.deleted.notifications} notification(s).`,
     );
 
     const failed = await deletePhotos(photoStore.storage, result.imageKeys);

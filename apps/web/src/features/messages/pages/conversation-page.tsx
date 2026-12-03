@@ -21,6 +21,7 @@ import { ApiError } from '../../../lib/api-client';
 import { formatDateTime } from '../../../lib/format-date';
 import { getErrorMessage } from '../../../lib/get-error-message';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
+import { notificationQueryKeys } from '../../notifications/api/notifications';
 import { PetStatusBadge } from '../../pets/components/pet-status-badge';
 import {
   conversationQueryKeys,
@@ -151,6 +152,10 @@ const MessageThread = ({ conversation }: { conversation: Conversation }) => {
       // Refreshes this thread, its header and the conversation list.
       await queryClient.invalidateQueries({
         queryKey: conversationQueryKeys.all,
+      });
+      // Replying marks this conversation's notification read.
+      void queryClient.invalidateQueries({
+        queryKey: notificationQueryKeys.all,
       });
       toast.success(t('form.sent'));
     },

@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
   ApplicationStatus,
+  Conversation,
+  ConversationMessage,
+  ConversationMessagesPage,
   MyApplication,
+  NotificationList,
   Paginated,
   Pet,
   ReceivedApplication,
@@ -15,10 +19,12 @@ import { resolveSeedRun, type SeedTarget } from './demo-config';
 import {
   APPLICATIONS,
   applicationMessage,
+  CONVERSATIONS,
   PETS,
   rejectionReason,
   USERS,
   type ApplicationSpec,
+  type ConversationSpec,
   type Outcome,
   type PetSpec,
   type UserKey,
@@ -31,9 +37,11 @@ import {
 } from './demo-images';
 import { QA_API_URL } from '../qa/qa-config';
 import {
+  demoNotificationsToMarkRead,
   findSeedPet,
   isAllowedSeedRequest,
   isRepeatSafeRequest,
+  missingDemoMessages,
   pendingApplicationsOutsideSeed,
 } from './seed-guards';
 import { sendWithRetry, waitUntilReady } from './seed-retry';
@@ -62,6 +70,11 @@ import {
  * Photos: up to 5 per pet from apps/api/src/scripts/demo/demo-images/, named
  * `max.jpg`, `max-2.webp` … (see demo-images.ts).
  * They are uploaded only to pets that have no photos yet.
+ *
+ * Conversations: the demo messages (CONVERSATIONS) are sent in order, each
+ * only once; a conversation someone else wrote in is reported, not extended.
+ * Seeding applications notifies their owners, so the seed then marks the
+ * demo accounts' own "new application" notifications read (seed-guards.ts).
  *
  * Seed-managed data is what the demo accounts own or sent (seed-guards.ts).
  * The seed only sends the requests it needs (never deletes or edits), finds
@@ -636,6 +649,152 @@ const ensureDecided = async (
   }
 };
 
+const conversationLabel = (spec: ConversationSpec) =>
+  `${spec.adopter} → ${spec.pet}`;
+
+/**
+ * Sends the dataset's messages the conversation doesn't have yet, in order,
+ * each from the right side. Returns a problem if the conversation isn't the
+ * dataset's (someone else wrote in it); it is then left alone.
+ */
+const ensureConversation = async (
+  spec: ConversationSpec,
+  pet: Pet | null,
+  adopter: Session | null,
+  owner: Session | null,
+): Promise<string | null> => {
+  const label = conversationLabel(spec);
+
+  if (!pet || !adopter || !owner) {
+    plan(`send ${spec.messages.length} message(s) in conversation ${label}`);
+    return null;
+  }
+
+  // At most one conversation per pet and adopter.
+  const existing = expectStatus(
+    await call<Paginated<Conversation>>(
+      `/conversations?pet=${pet._id}&pageSize=1`,
+      { session: adopter },
+    ),
+    [200],
+    `Looking up conversation ${label}`,
+  ).items[0];
+  let messages: ConversationMessage[] = [];
+  let tooLong = false;
+
+  if (existing) {
+    const page = expectStatus(
+      await call<ConversationMessagesPage>(
+        `/conversations/${existing._id}/messages`,
+        { session: adopter },
+      ),
+      [200],
+      `Reading conversation ${label}`,
+    );
+    messages = page.items;
+    // More than one page is more than the dataset has.
+    tooLong = page.hasOlder;
+  }
+
+  const missing = tooLong ? null : missingDemoMessages(messages, spec.messages);
+
+  if (!missing) {
+    const problem = `conversation ${label}: has messages that aren't in the demo data; left as is`;
+    console.warn(`  ! ${problem}`);
+    return problem;
+  }
+
+  if (missing.length === 0) {
+    console.log(`  = conversation ${label}`);
+    return null;
+  }
+
+  if (dryRun) {
+    plan(`send ${missing.length} message(s) in conversation ${label}`);
+    return null;
+  }
+
+  let conversationId = existing?._id;
+
+  for (const message of missing) {
+    const session = message.from === 'adopter' ? adopter : owner;
+
+    if (!conversationId) {
+      conversationId = expectStatus(
+        await call<Conversation>(`/pets/${pet._id}/conversations`, {
+          method: 'POST',
+          session,
+          json: { body: message.body },
+        }),
+        [201],
+        `Starting conversation ${label}`,
+      )._id;
+    } else {
+      expectStatus(
+        await call(`/conversations/${conversationId}/messages`, {
+          method: 'POST',
+          session,
+          json: { body: message.body },
+        }),
+        [201],
+        `Writing in conversation ${label}`,
+      );
+    }
+  }
+
+  console.log(`  + conversation ${label}: ${missing.length} message(s)`);
+  return null;
+};
+
+/** See demoNotificationsToMarkRead. */
+const markDemoNotificationsRead = async (
+  sessions: ReadonlyArray<Session | null>,
+  seedUserIds: ReadonlySet<string>,
+): Promise<void> => {
+  if (plannedSubmissions.size > 0) {
+    plan("mark the new applications' notifications read");
+  }
+
+  for (const session of sessions) {
+    if (!session) {
+      continue;
+    }
+
+    const { items } = expectStatus(
+      await call<NotificationList>('/notifications', { session }),
+      [200],
+      `Listing the notifications of ${session.user.email}`,
+    );
+    const toMark = demoNotificationsToMarkRead(items, seedUserIds);
+
+    if (toMark.length === 0) {
+      continue;
+    }
+
+    if (dryRun) {
+      plan(
+        `mark ${toMark.length} application notification(s) of ${session.user.email} read`,
+      );
+      continue;
+    }
+
+    for (const notification of toMark) {
+      expectStatus(
+        await call(`/notifications/${notification._id}/read`, {
+          method: 'POST',
+          session,
+        }),
+        [204],
+        'Marking a notification read',
+      );
+    }
+
+    console.log(
+      `  + ${toMark.length} application notification(s) of ${session.user.email} marked read`,
+    );
+  }
+};
+
 /**
  * Refuses to seed an API that runs older code than this script: it would
  * reject part of the data halfway through (e.g. a species added later). On
@@ -677,6 +836,15 @@ const checkApiSupportsDemoData = async () => {
   if (mine.status !== 401) {
     throw new Error(
       `The API at ${target.apiUrl} has no /pets/mine (HTTP ${mine.status}), so it runs older code than this seed. ${fix}`,
+    );
+  }
+
+  // Signed out, /notifications answers 401; older code has no such route (404).
+  const notifications = await probe('/notifications');
+
+  if (notifications.status !== 401) {
+    throw new Error(
+      `The API at ${target.apiUrl} has no notifications (HTTP ${notifications.status}), so it runs older code than this seed. ${fix}`,
     );
   }
 };
@@ -760,6 +928,25 @@ const seedPass = async (): Promise<string[]> => {
     );
   }
 
+  // After the decisions: none of these pets ends adopted (demo-data.spec.ts),
+  // and the messages read best after the applications they mention.
+  const conversationProblems: string[] = [];
+
+  for (const spec of CONVERSATIONS) {
+    const problem = await ensureConversation(
+      spec,
+      pets.get(spec.pet) ?? null,
+      sessions[spec.adopter],
+      ownerOf(spec.pet),
+    );
+
+    if (problem) {
+      conversationProblems.push(problem);
+    }
+  }
+
+  await markDemoNotificationsRead(Object.values(sessions), seedUserIds);
+
   // Decisions are final, so data changed by hand can't be repaired; report it.
   // A dry run leaves out what the planned changes would still settle.
   const mismatches: string[] = [];
@@ -790,7 +977,7 @@ const seedPass = async (): Promise<string[]> => {
     }
   }
 
-  return mismatches;
+  return [...mismatches, ...conversationProblems];
 };
 
 const main = async () => {
@@ -825,7 +1012,9 @@ const main = async () => {
   }
 
   await checkApiSupportsDemoData();
-  console.log('  API supports the demo data, pet locations and /pets/mine');
+  console.log(
+    '  API supports the demo data, pet locations, /pets/mine and notifications',
+  );
 
   // A confirmed production run first makes the whole pass as a dry run and
   // changes nothing unless that is clean: conflicts there (a duplicate pet,
@@ -880,7 +1069,8 @@ const main = async () => {
   }
 
   console.log(
-    `\nDone: ${Object.keys(USERS).length} users, ${PETS.length} pets, ${APPLICATIONS.length} applications.\n` +
+    `\nDone: ${Object.keys(USERS).length} users, ${PETS.length} pets, ${APPLICATIONS.length} applications, ` +
+      `${CONVERSATIONS.length} conversations.\n` +
       `Sign in as any of ${Object.values(USERS)
         .map((user) => user.email)
         .join(', ')} with the demo password.`,

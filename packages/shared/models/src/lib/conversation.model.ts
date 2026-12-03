@@ -8,6 +8,15 @@ import type { Pet } from './pet.model.js';
  */
 export const CONVERSATION_MESSAGE_MAX_LENGTH = 2000;
 
+/**
+ * How many of a user's messages may wait for a reply at once, across all
+ * their conversations: the messages sent since the other person last wrote
+ * (or since the conversation started). Answering someone who wrote last is
+ * always allowed; past the limit, starting a conversation or writing again
+ * before a reply is refused with `UNANSWERED_MESSAGES_LIMIT` (409).
+ */
+export const UNANSWERED_MESSAGES_LIMIT = 5;
+
 export const CONVERSATION_LIST_DEFAULT_PAGE_SIZE = 10;
 export const CONVERSATION_LIST_MAX_PAGE_SIZE = 50;
 /** Messages per request; older ones load with `?before=<oldest message id>`. */

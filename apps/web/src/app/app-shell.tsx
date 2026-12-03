@@ -5,6 +5,7 @@ import { PawPrint } from 'lucide-react';
 
 import { EmailVerificationNotice } from '../features/auth/components/email-verification-notice';
 import { UserMenu } from '../features/auth/components/user-menu';
+import { NotificationMenu } from '../features/notifications/components/notification-menu';
 import { AppFooter } from './app-footer';
 import { LanguageSelect } from './language-select';
 
@@ -46,6 +47,7 @@ const AppShell = ({ children }: AppShellProps) => {
           </div>
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+            <NotificationMenu />
             <UserMenu />
             <LanguageSelect />
           </div>

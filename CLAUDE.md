@@ -57,7 +57,7 @@ Nx 23 + pnpm monorepo, package scope `@pet-adoption`. Structure and flows are in
 - Feature folders `src/features/<feature>/{api,components,hooks,pages,utils}`; shared UI in `src/components` (`ui/` = primitives), shared helpers in `src/lib`, app wiring (router, query client, shell) in `src/app`. `@/*` aliases `src/*`.
 - **Errors:** `lib/api-client.ts` (transport only) turns every failure into `ApiError { status, code, details }`; `app/query-client.ts` holds the policy (retry only network/5xx; global toast for mutation and background-refetch errors, opt out with `meta: { skipGlobalErrorToast: true }`); `lib/get-error-message.ts` maps codes to `common:errors.*` and validation details to `common:validation.*`; pages show inline and field errors.
 - **Current user** = query `['auth', 'me']` (`useCurrentUser`). Every identity change goes through `setCurrentUser`, which clears per-user caches. Ownership and admin UI are display only; the API decides.
-- **Query keys** come from the factories (`petQueryKeys`, `applicationQueryKeys`, `conversationQueryKeys`, `userQueryKeys`, `adminQueryKeys`) and include every request parameter.
+- **Query keys** come from the factories (`petQueryKeys`, `applicationQueryKeys`, `conversationQueryKeys`, `notificationQueryKeys`, `userQueryKeys`, `adminQueryKeys`) and include every request parameter.
 - **i18n:** namespaces `common`, `pets`, `auth`, `applications`, `admin`, `messages`, `profile`. Store translation keys in state and translate on render, so a language change applies.
 - Tests replace the transport with `http.defaults.adapter` (`lib/testing/mock-http-adapter.ts`).
 
@@ -85,7 +85,7 @@ pnpm nx dev @pet-adoption/web             # http://localhost:4200
 pnpm dev:seed                             # demo data into the dev database (dev API must run)
 pnpm qa:up / qa:seed / qa:reset --yes     # Docker QA at http://127.0.0.1:4203 (see README)
 pnpm prod:seed                            # live demo: dry run only (needs the owner's private DEMO_PASSWORD; see seed-demo.ts)
-pnpm demo:purge                           # dry run: deletes the demo accounts' pets, applications, conversations and photos so a seed can recreate them (MONGODB_URI from the terminal only; see purge-demo.ts)
+pnpm demo:purge                           # dry run: deletes the demo accounts' pets, applications, conversations, notifications and photos so a seed can recreate them (MONGODB_URI from the terminal only; see purge-demo.ts)
 pnpm admin:grant <email> --yes            # make a registered user an admin (without --yes: dry run)
 pnpm users:verify <email> --yes           # confirm an account's email address (without --yes: dry run)
 pnpm audit:verify                         # check the admin audit log's hash chain
