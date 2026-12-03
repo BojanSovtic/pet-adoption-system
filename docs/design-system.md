@@ -61,7 +61,7 @@ Use tokens, never raw colours (`bg-[#b64c1b]`, `text-orange-700`). To add one, a
 - **Input / Textarea / NativeSelect / Label**: same height, border, hover, focus and `aria-invalid` styles through `fieldControlClassName`. `NativeSelect` is a real `<select>` with a custom arrow. Its `className` styles the select and `containerClassName` styles the wrapper (width, grid span). Every control needs a label: a visible `<label>`, or `aria-label` when the context is clear (search, filters).
 - **Card**: the one surface style (white, border, `rounded-lg`, `shadow-card`). Override padding/gap with `className` instead of creating a new surface.
 - **Badge**: `success`, `warning`, `neutral`, `destructive` for statuses, mapped per domain in `PetStatusBadge` and `ApplicationStatusBadge`. Don't pick colours ad hoc.
-- **Account menu** (`features/auth/components/user-menu.tsx`): the header's signed-in navigation. A disclosure (a `Button` with `aria-expanded`/`aria-controls` that shows a `<nav>` list of `NavLink`s plus Sign out), not an ARIA `menu`, so links behave as links and no menu library is needed. Closes on Escape (focus back to the button), outside pointer-down, focus leaving it, and any navigation; the chevron turns when open; the current page is marked with `aria-current`. Add new account destinations here instead of as header buttons.
+- **Account menu** (`features/auth/components/user-menu.tsx`): the header's signed-in navigation. A disclosure (a `Button` with `aria-expanded`/`aria-controls` that shows a `<nav>` list of `NavLink`s plus Sign out), not an ARIA `menu`, so links behave as links and no menu library is needed. Closes on Escape (focus back to the button), outside pointer-down, focus leaving it, and any navigation; the chevron turns when open; the current page is marked with `aria-current`. Below `sm` the button shows only an icon (the name stays in its accessible name and heads the panel) and the panel spans the header's width; from `sm` it is a dropdown right-aligned under the button. Add new account destinations here instead of as header buttons.
 - **PageHeader**: the page `<h1>`, an optional description, and the main actions. New pages start with it.
 - **StateMessage**: empty and error states (icon, title, hint, one action). `tone="error"` adds `role="alert"`.
 - **Skeleton**: loading placeholders shaped like the real content. Pair them with a visually hidden `role="status"` text (see `PetsPage`).
@@ -102,7 +102,7 @@ Tailwind's mobile-first breakpoints: base styles are for phones, and `sm` (640px
 
 - Page width: `page-container` (16 → 24 → 32px side padding). The app shell already applies it to `<main>`, so pages don't add their own `max-w-*` unless they're narrower forms (`max-w-md`, `max-w-2xl`).
 - Grids: `sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4` for pet cards (the page size of 12 divides evenly).
-- Header: the logo, the account menu and the language selector; they wrap onto a second row on narrow screens. Signed-in navigation lives in the account menu.
+- Header: the logo, the account menu and the language selector. The controls stay on the right: the title wraps first (the Serbian one is much longer), and the controls move to a second row only when the title's longest word no longer fits beside them. Signed-in navigation lives in the account menu. `html` reserves the scrollbar gutter, so pages don't shift sideways when a scrollbar appears.
 - Form controls use `text-base` below `sm`, which stops iOS from zooming into them.
 
 ## Redesigning a page: checklist
