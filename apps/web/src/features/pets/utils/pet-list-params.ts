@@ -3,6 +3,7 @@ import {
   PET_ALONE_TIMES,
   PET_COMPATIBILITY_TARGETS,
   PET_LIST_DEFAULT_PAGE_SIZE,
+  PET_LOCATIONS,
   PET_SEX_FILTERS,
   PET_SORT_OPTIONS,
   PET_SPECIES,
@@ -10,6 +11,7 @@ import {
   type PetAloneTimeKnown,
   type PetCompatibilityTarget,
   type PetListQuery,
+  type PetLocation,
   type PetSexFilter,
   type PetSort,
   type PetSpecies,
@@ -26,6 +28,7 @@ export type PetListParams = {
   search: string;
   species?: PetSpecies;
   status?: PetStatus;
+  location?: PetLocation;
   sex?: PetSexFilter;
   /** In PET_COMPATIBILITY_TARGETS order, without duplicates. */
   goodWith: PetCompatibilityTarget[];
@@ -41,6 +44,7 @@ export const DEFAULT_PET_LIST_FILTERS: Omit<PetListParams, 'sort' | 'page'> = {
   search: '',
   species: undefined,
   status: undefined,
+  location: undefined,
   sex: undefined,
   goodWith: [],
   ageMin: undefined,
@@ -86,6 +90,7 @@ export const parsePetListParams = (
     search: searchParams.get('search')?.trim() ?? '',
     species: pick(searchParams.get('species'), PET_SPECIES),
     status: pick(searchParams.get('status'), PET_STATUSES),
+    location: pick(searchParams.get('location'), PET_LOCATIONS),
     sex: pick(searchParams.get('sex'), PET_SEX_FILTERS),
     goodWith: normalizeGoodWith(searchParams.get('goodWith')?.split(',') ?? []),
     ageMin,
@@ -105,6 +110,7 @@ export const toPetListSearchParams = ({
   search,
   species,
   status,
+  location,
   sex,
   goodWith,
   ageMin,
@@ -117,6 +123,7 @@ export const toPetListSearchParams = ({
     ['search', search || undefined],
     ['species', species],
     ['status', status],
+    ['location', location],
     ['sex', sex],
     ['goodWith', goodWith.length > 0 ? goodWith.join(',') : undefined],
     ['ageMin', ageMin?.toString()],
@@ -136,6 +143,7 @@ export const toPetListQuery = (params: PetListParams): PetListQuery => ({
   search: params.search || undefined,
   species: params.species,
   status: params.status,
+  location: params.location,
   sex: params.sex,
   goodWith: params.goodWith.length > 0 ? params.goodWith : undefined,
   ageMin: params.ageMin,
@@ -179,8 +187,17 @@ const ageLabel = (ageMin?: number, ageMax?: number): Label => {
  * page are not filters, so "Clear all" keeps the sort.
  */
 export const getActiveFilters = (params: PetListParams): ActiveFilter[] => {
-  const { search, species, status, sex, goodWith, ageMin, ageMax, aloneTime } =
-    params;
+  const {
+    search,
+    species,
+    status,
+    location,
+    sex,
+    goodWith,
+    ageMin,
+    ageMax,
+    aloneTime,
+  } = params;
   const filters: ActiveFilter[] = [];
 
   if (search) {
@@ -204,6 +221,14 @@ export const getActiveFilters = (params: PetListParams): ActiveFilter[] => {
       id: 'status',
       label: { key: `status.${status}` },
       remove: { status: undefined },
+    });
+  }
+
+  if (location) {
+    filters.push({
+      id: 'location',
+      label: { key: `locations.${location}` },
+      remove: { location: undefined },
     });
   }
 

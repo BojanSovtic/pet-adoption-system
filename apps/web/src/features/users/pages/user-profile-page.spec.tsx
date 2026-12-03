@@ -39,6 +39,7 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
+  location: 'beograd',
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,

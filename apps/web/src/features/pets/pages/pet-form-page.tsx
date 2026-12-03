@@ -18,6 +18,7 @@ import {
   PET_COMPATIBILITY_TARGETS,
   PET_COMPATIBILITY_VALUES,
   PET_DESCRIPTION_MAX_LENGTH,
+  PET_LOCATIONS,
   PET_NAME_MAX_LENGTH,
   PET_SEXES,
   PET_SPECIES,
@@ -48,6 +49,7 @@ import {
 } from '../api/pet-image';
 import { petQueryKeys } from '../api/pet-query-keys';
 import { updatePet } from '../api/update-pet';
+import { useLocationOptions } from '../hooks/use-location-options';
 import {
   NO_IMAGE_CHANGE,
   PetImagesField,
@@ -87,6 +89,10 @@ const petFormSchema = z.object({
     .trim()
     .min(1, 'form.validation.descriptionRequired')
     .max(PET_DESCRIPTION_MAX_LENGTH, 'form.validation.descriptionTooLong'),
+  // A string in the form ('' until chosen); the API needs one of the ids.
+  location: z
+    .string()
+    .pipe(z.enum(PET_LOCATIONS, 'form.validation.locationRequired')),
   sex: z.enum(PET_SEXES),
   breed: z
     .string()
@@ -106,6 +112,7 @@ const initialValues: FormValues = {
   species: 'dog',
   age: '',
   description: '',
+  location: '',
   sex: DEFAULT_PET_PROFILE.sex,
   breed: DEFAULT_PET_PROFILE.breed,
   ...DEFAULT_PET_PROFILE.compatibility,
@@ -156,6 +163,7 @@ const PetFormPage = () => {
   const { id } = useParams();
   const isEditing = Boolean(id);
   const { data: currentUser, isPending: isUserPending } = useCurrentUser();
+  const locationOptions = useLocationOptions();
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [imageChange, setImageChange] =
@@ -258,6 +266,8 @@ const PetFormPage = () => {
       species: existingPet.species,
       age: String(existingPet.age),
       description: existingPet.description,
+      // Pets listed before locations existed: the owner must choose one.
+      location: existingPet.location ?? '',
       sex: existingPet.sex,
       breed: existingPet.breed,
       ...existingPet.compatibility,
@@ -398,6 +408,36 @@ const PetFormPage = () => {
                 placeholder={t('form.placeholders.name')}
               />
               <FieldError id="name-error" message={getFieldError('name')} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="location" required>
+                {t('form.fields.location')}
+              </Label>
+              <NativeSelect
+                {...controlProps('location', 'location-hint')}
+                required
+                onChange={(event) =>
+                  updateField('location', event.target.value)
+                }
+                containerClassName="sm:max-w-xs"
+              >
+                <option value="" disabled>
+                  {t('form.placeholders.location')}
+                </option>
+                {locationOptions.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+              <p id="location-hint" className="text-sm text-muted-foreground">
+                {t('form.hints.location')}
+              </p>
+              <FieldError
+                id="location-error"
+                message={getFieldError('location')}
+              />
             </div>
 
             <div className="grid gap-6 sm:grid-cols-3">

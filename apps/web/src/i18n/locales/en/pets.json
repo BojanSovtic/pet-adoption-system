@@ -46,12 +46,14 @@
       "sex": "Sex",
       "breed": "Breed or type (optional)",
       "goodWith": "Gets along with",
-      "aloneTime": "Comfortable alone for"
+      "aloneTime": "Comfortable alone for",
+      "location": "City"
     },
     "placeholders": {
       "name": "e.g. Buddy",
       "age": "e.g. 3",
-      "description": "Tell potential adopters about this pet..."
+      "description": "Tell potential adopters about this pet...",
+      "location": "Choose a city"
     },
     "submit": "Create pet",
     "submitting": "Creating...",
@@ -68,7 +70,8 @@
       "imageType": "Choose a JPEG, PNG or WebP image.",
       "imageTooLarge": "The photo must be at most 5 MB.",
       "tooManyImages": "Not added: a pet can have at most {{max}} photos.",
-      "breedTooLong": "Breed must be at most 60 characters."
+      "breedTooLong": "Breed must be at most 60 characters.",
+      "locationRequired": "Choose the city where the pet is."
     },
     "editTitle": "Edit pet",
     "saveChanges": "Save changes",
@@ -92,7 +95,8 @@
     },
     "hints": {
       "breed": "For example \"Labrador mix\" or \"Syrian hamster\".",
-      "lifestyle": "Choose \"Not sure\" if you don't know. Adopters use these answers to find a pet that suits their home."
+      "lifestyle": "Choose \"Not sure\" if you don't know. Adopters use these answers to find a pet that suits their home.",
+      "location": "Where the pet is now. If your town isn't listed, choose the nearest city."
     },
     "compatibilityOptions": {
       "yes": "Yes",
@@ -161,7 +165,9 @@
     "searchChip": "Name: “{{search}}”",
     "active": "Active filters:",
     "remove": "Remove filter: {{filter}}",
-    "clearAll": "Clear all"
+    "clearAll": "Clear all",
+    "location": "Filter by city",
+    "allLocations": "All cities"
   },
   "resultCount_one": "{{count}} pet found",
   "resultCount_other": "{{count}} pets found",
@@ -181,7 +187,8 @@
     "age": "Age",
     "listed": "Listed",
     "sex": "Sex",
-    "breed": "Breed"
+    "breed": "Breed",
+    "location": "Location"
   },
   "about": "About {{name}}",
   "steps": {
@@ -250,5 +257,33 @@
       "pending": "Can't be deleted while applications are waiting for your decision.",
       "adopted": "Can't be deleted: an application was accepted."
     }
-  }
+  },
+  "locations": {
+    "beograd": "Belgrade",
+    "novi-sad": "Novi Sad",
+    "nis": "Niš",
+    "kragujevac": "Kragujevac",
+    "subotica": "Subotica",
+    "zrenjanin": "Zrenjanin",
+    "pancevo": "Pančevo",
+    "cacak": "Čačak",
+    "kraljevo": "Kraljevo",
+    "novi-pazar": "Novi Pazar",
+    "smederevo": "Smederevo",
+    "leskovac": "Leskovac",
+    "valjevo": "Valjevo",
+    "krusevac": "Kruševac",
+    "vranje": "Vranje",
+    "sabac": "Šabac",
+    "uzice": "Užice",
+    "sombor": "Sombor",
+    "pozarevac": "Požarevac",
+    "pirot": "Pirot",
+    "zajecar": "Zaječar",
+    "kikinda": "Kikinda",
+    "sremska-mitrovica": "Sremska Mitrovica",
+    "jagodina": "Jagodina",
+    "vrsac": "Vršac"
+  },
+  "locationLabel": "Location:"
 }

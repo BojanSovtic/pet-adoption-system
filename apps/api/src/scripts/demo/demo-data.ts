@@ -38,6 +38,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Pip',
+    location: 'nis',
     species: 'rodent',
     age: 0,
     description: 'Young hamster, active in the evenings.',
@@ -49,6 +50,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Coco',
+    location: 'nis',
     species: 'rabbit',
     age: 1,
     description: 'Gentle rabbit who likes fresh greens.',
@@ -60,6 +62,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Kiki',
+    location: 'beograd',
     species: 'bird',
     age: 2,
     description: 'Talkative budgie who whistles in the morning.',
@@ -71,6 +74,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Maxi',
+    location: 'beograd',
     species: 'dog',
     age: 0,
     description:
@@ -83,6 +87,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Toby',
+    location: 'novi-sad',
     species: 'dog',
     age: 10,
     description:
@@ -95,6 +100,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Nala',
+    location: 'beograd',
     species: 'cat',
     age: 0,
     description:
@@ -107,6 +113,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Max',
+    location: 'novi-sad',
     species: 'dog',
     age: 3,
     description:
@@ -119,6 +126,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Luna',
+    location: 'beograd',
     species: 'cat',
     age: 1,
     description:
@@ -130,6 +138,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Rex',
+    location: 'pancevo',
     species: 'dog',
     age: 7,
     description:
@@ -142,6 +151,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Bella',
+    location: 'beograd',
     species: 'cat',
     age: 2,
     description:
@@ -154,6 +164,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Oscar',
+    location: 'kragujevac',
     species: 'cat',
     age: 12,
     description:
@@ -166,6 +177,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Mila',
+    location: 'novi-sad',
     species: 'cat',
     age: 0,
     description:
@@ -177,6 +189,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Daisy',
+    location: 'nis',
     species: 'dog',
     age: 0,
     description:
@@ -189,6 +202,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Bello',
+    location: 'kragujevac',
     species: 'dog',
     age: 0,
     description:

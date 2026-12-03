@@ -12,6 +12,7 @@ import { ApplicationModel } from './application.model';
 const validPet = {
   name: 'Milo',
   species: 'dog',
+  location: 'beograd',
   age: 3,
   description: 'A friendly dog.',
 };

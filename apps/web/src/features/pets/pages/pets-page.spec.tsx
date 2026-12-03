@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -39,6 +45,7 @@ const makePet = (index: number): Pet => ({
   species: 'dog',
   age: 2,
   description: 'A pet.',
+  location: 'beograd',
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -308,6 +315,103 @@ describe('PetsPage', () => {
       `Listed ${formatDate(makePet(1).createdAt, 'en')}`,
     );
     expect(listed[0].getAttribute('datetime')).toBe(makePet(1).createdAt);
+  });
+
+  describe('location', () => {
+    it('shows the city on cards, and nothing for a pet without one', async () => {
+      vi.mocked(getPets).mockResolvedValue(
+        page({ items: [makePet(1), { ...makePet(2), location: null }] }),
+      );
+
+      renderPage();
+
+      const card = async (name: string) =>
+        (await screen.findByRole('link', { name })).closest(
+          '[data-slot="card"]',
+        ) as HTMLElement;
+
+      // Screen readers hear "Location: Belgrade".
+      expect(
+        within(await card('Pet 1')).getByText('Belgrade').textContent,
+      ).toBe('Location: Belgrade');
+      // The legacy pet still shows its listing date, without a dangling "·".
+      const legacyCard = await card('Pet 2');
+      expect(within(legacyCard).queryByText('Belgrade')).toBeNull();
+      expect(within(legacyCard).queryByText('·')).toBeNull();
+      expect(within(legacyCard).getByText(/^Listed /)).toBeTruthy();
+    });
+
+    it('filters by city from page 1, keeping the other filters and the sort', async () => {
+      const router = renderPage('/pets?species=dog&sort=age&page=3');
+      await screen.findByText('Pet 1');
+      const city = screen.getByRole('combobox', { name: 'Filter by city' });
+
+      fireEvent.change(city, { target: { value: 'novi-sad' } });
+
+      await waitFor(() => {
+        expect(lastQuery()).toMatchObject({
+          species: 'dog',
+          location: 'novi-sad',
+          sort: 'age',
+          page: 1,
+        });
+      });
+      expect(router.state.location.search).toBe(
+        '?species=dog&location=novi-sad&sort=age',
+      );
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: Novi Sad' }),
+      ).toBeTruthy();
+    });
+
+    it('can be removed as a chip, showing all cities again', async () => {
+      const router = renderPage('/pets?location=nis&page=2');
+      await screen.findByText('Pet 1');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove filter: Niš' }),
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('');
+      });
+      expect(lastQuery()).toMatchObject({ location: undefined, page: 1 });
+      expect(
+        (
+          screen.getByRole('combobox', {
+            name: 'Filter by city',
+          }) as HTMLSelectElement
+        ).value,
+      ).toBe('');
+    });
+
+    it('is restored by the Back button after opening a pet', async () => {
+      const router = renderPage('/pets?location=kragujevac');
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Pet 1' }));
+      expect(await screen.findByText('Pet details')).toBeTruthy();
+
+      await router.navigate(-1);
+
+      await waitFor(() => {
+        expect(
+          (
+            screen.getByRole('combobox', {
+              name: 'Filter by city',
+            }) as HTMLSelectElement
+          ).value,
+        ).toBe('kragujevac');
+      });
+      expect(lastQuery()).toMatchObject({ location: 'kragujevac' });
+    });
+
+    it('ignores an unknown city in the URL', async () => {
+      renderPage('/pets?location=atlantis');
+      await screen.findByText('Pet 1');
+
+      expect(lastQuery()).toMatchObject({ location: undefined });
+      expect(screen.queryByText('Active filters:')).toBeNull();
+    });
   });
 
   it('offers every sort order and resets to page 1 when it changes', async () => {

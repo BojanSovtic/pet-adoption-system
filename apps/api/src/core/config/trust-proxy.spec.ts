@@ -161,6 +161,7 @@ describe('trusted proxy and per-IP rate limits', () => {
         .send({
           name: `Pet ${index}`,
           species: 'dog',
+          location: 'beograd',
           age: 2,
           description: 'A pet.',
         });
@@ -173,6 +174,7 @@ describe('trusted proxy and per-IP rate limits', () => {
       .send({
         name: 'One more',
         species: 'dog',
+        location: 'beograd',
         age: 2,
         description: 'A pet.',
       });

@@ -10,6 +10,7 @@ import {
   PET_SEX_FILTERS,
   PET_SEXES,
   PET_DESCRIPTION_MAX_LENGTH,
+  PET_LOCATIONS,
   PET_LIST_DEFAULT_PAGE_SIZE,
   PET_LIST_MAX_PAGE_SIZE,
   PET_NAME_MAX_LENGTH,
@@ -36,6 +37,7 @@ export const createPetSchema = z.object({
   species: z.enum(PET_SPECIES),
   age: z.number().int().min(0).max(PET_AGE_MAX),
   description: z.string().trim().min(1).max(PET_DESCRIPTION_MAX_LENGTH),
+  location: z.enum(PET_LOCATIONS),
   sex: z.enum(PET_SEXES).default(DEFAULT_PET_PROFILE.sex),
   breed: z
     .string()
@@ -76,6 +78,7 @@ export const petListQuerySchema = z.object({
   ),
   species: z.preprocess(emptyToUndefined, z.enum(PET_SPECIES).optional()),
   status: z.preprocess(emptyToUndefined, z.enum(PET_STATUSES).optional()),
+  location: z.preprocess(emptyToUndefined, z.enum(PET_LOCATIONS).optional()),
   sex: z.preprocess(emptyToUndefined, z.enum(PET_SEX_FILTERS).optional()),
   // One comma-separated parameter; a string is required, so a repeated
   // parameter (an array) is rejected like the others. Duplicates collapse.

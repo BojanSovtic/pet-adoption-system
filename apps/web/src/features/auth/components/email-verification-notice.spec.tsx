@@ -43,6 +43,7 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
+  location: 'beograd',
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -326,6 +327,9 @@ describe('an action the API refuses with EMAIL_NOT_VERIFIED', () => {
         });
         type(/^Age/, '3');
         type('Description', 'Calm and friendly.');
+        fireEvent.change(screen.getByLabelText('City'), {
+          target: { value: 'nis' },
+        });
         const form = screen.getByLabelText('Name').closest('form');
         fireEvent.submit(form as HTMLFormElement);
       },

@@ -15,6 +15,7 @@ test('a failed submit of the long pet form focuses and shows the first invalid f
   // Name stays empty; the other required fields are valid.
   await page.getByLabel('Age (years)').fill('3');
   await page.getByLabel('Description').fill('Calm and friendly.');
+  await page.getByLabel('City').selectOption({ label: 'Niš' });
 
   const submit = page.getByRole('button', { name: 'Create pet' });
   await submit.scrollIntoViewIfNeeded();

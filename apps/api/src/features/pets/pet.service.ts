@@ -58,6 +58,7 @@ const toPetListFilter = ({
   search,
   species,
   status,
+  location,
   sex,
   goodWith,
   ageMin,
@@ -76,6 +77,10 @@ const toPetListFilter = ({
 
   if (status) {
     filter.status = status;
+  }
+
+  if (location) {
+    filter.location = location;
   }
 
   if (sex) {

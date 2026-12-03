@@ -47,12 +47,14 @@
       "sex": "Pol",
       "breed": "Rasa ili vrsta (nije obavezno)",
       "goodWith": "Slaže se sa",
-      "aloneTime": "Može da ostane sam"
+      "aloneTime": "Može da ostane sam",
+      "location": "Grad"
     },
     "placeholders": {
       "name": "npr. Bubi",
       "age": "npr. 3",
-      "description": "Opiši ljubimca potencijalnim udomiteljima..."
+      "description": "Opiši ljubimca potencijalnim udomiteljima...",
+      "location": "Izaberi grad"
     },
     "submit": "Dodaj ljubimca",
     "submitting": "Dodavanje...",
@@ -69,7 +71,8 @@
       "imageType": "Izaberi JPEG, PNG ili WebP sliku.",
       "imageTooLarge": "Fotografija može imati najviše 5 MB.",
       "tooManyImages": "Nije dodato: ljubimac može imati najviše {{max}} fotografija.",
-      "breedTooLong": "Rasa može imati najviše 60 znakova."
+      "breedTooLong": "Rasa može imati najviše 60 znakova.",
+      "locationRequired": "Izaberi grad u kome je ljubimac."
     },
     "editTitle": "Izmeni ljubimca",
     "saveChanges": "Sačuvaj izmene",
@@ -93,7 +96,8 @@
     },
     "hints": {
       "breed": "Na primer „labrador mešanac“ ili „sirijski hrčak“.",
-      "lifestyle": "Izaberi „Ne znam“ ako nisi siguran. Udomitelji pomoću ovih odgovora traže ljubimca koji odgovara njihovom domu."
+      "lifestyle": "Izaberi „Ne znam“ ako nisi siguran. Udomitelji pomoću ovih odgovora traže ljubimca koji odgovara njihovom domu.",
+      "location": "Gde se ljubimac sada nalazi. Ako tvog mesta nema na listi, izaberi najbliži grad."
     },
     "compatibilityOptions": {
       "yes": "Da",
@@ -167,7 +171,9 @@
     "searchChip": "Ime: „{{search}}“",
     "active": "Aktivni filteri:",
     "remove": "Ukloni filter: {{filter}}",
-    "clearAll": "Obriši sve"
+    "clearAll": "Obriši sve",
+    "location": "Filtriraj po gradu",
+    "allLocations": "Svi gradovi"
   },
   "resultCount_one": "Pronađen {{count}} ljubimac",
   "resultCount_few": "Pronađena {{count}} ljubimca",
@@ -188,7 +194,8 @@
     "age": "Starost",
     "listed": "Objavljen",
     "sex": "Pol",
-    "breed": "Rasa"
+    "breed": "Rasa",
+    "location": "Mesto"
   },
   "about": "O ljubimcu",
   "steps": {
@@ -258,5 +265,33 @@
       "pending": "Ne može se obrisati dok zahtevi čekaju tvoju odluku.",
       "adopted": "Ne može se obrisati: zahtev je prihvaćen."
     }
-  }
+  },
+  "locations": {
+    "beograd": "Beograd",
+    "novi-sad": "Novi Sad",
+    "nis": "Niš",
+    "kragujevac": "Kragujevac",
+    "subotica": "Subotica",
+    "zrenjanin": "Zrenjanin",
+    "pancevo": "Pančevo",
+    "cacak": "Čačak",
+    "kraljevo": "Kraljevo",
+    "novi-pazar": "Novi Pazar",
+    "smederevo": "Smederevo",
+    "leskovac": "Leskovac",
+    "valjevo": "Valjevo",
+    "krusevac": "Kruševac",
+    "vranje": "Vranje",
+    "sabac": "Šabac",
+    "uzice": "Užice",
+    "sombor": "Sombor",
+    "pozarevac": "Požarevac",
+    "pirot": "Pirot",
+    "zajecar": "Zaječar",
+    "kikinda": "Kikinda",
+    "sremska-mitrovica": "Sremska Mitrovica",
+    "jagodina": "Jagodina",
+    "vrsac": "Vršac"
+  },
+  "locationLabel": "Mesto:"
 }

@@ -72,6 +72,7 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
+  location: 'beograd',
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -257,6 +258,21 @@ describe('PetDetailsPage', () => {
     expect(screen.queryByText('Sex')).toBeNull();
     expect(screen.queryByText('Breed')).toBeNull();
   });
+
+  it('shows the location as a fact, translated', async () => {
+    renderAt('/pets/pet-1', null);
+
+    const label = await screen.findByText('Location');
+    expect(label.nextElementSibling?.textContent).toBe('Belgrade');
+  });
+
+  it('leaves out the location of a pet listed before locations existed', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, location: null });
+    renderAt('/pets/pet-1', null);
+
+    await screen.findByRole('heading', { name: 'Milo' });
+    expect(screen.queryByText('Location')).toBeNull();
+  });
 });
 
 describe('PetFormPage', () => {
@@ -350,12 +366,76 @@ describe('PetFormPage', () => {
         species: 'dog',
         age: 3,
         description: 'A friendly dog.',
+        location: 'beograd',
         sex: 'female',
         breed: 'Collie mix',
         compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
         aloneTime: 'part-day',
       });
     });
+  });
+
+  it('loads the location and lets the owner change it', async () => {
+    vi.mocked(updatePet).mockClear();
+    vi.mocked(updatePet).mockResolvedValue(pet);
+    renderAt('/pets/pet-1/edit', owner);
+
+    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
+    await waitFor(() => expect(city.value).toBe('beograd'));
+
+    fireEvent.change(city, { target: { value: 'nis' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updatePet).toHaveBeenCalledWith(
+        'pet-1',
+        expect.objectContaining({ location: 'nis' }),
+      );
+    });
+  });
+
+  it('asks for a city when editing a pet listed before locations existed', async () => {
+    vi.mocked(updatePet).mockClear();
+    vi.mocked(getPet).mockResolvedValue({ ...pet, location: null });
+    renderAt('/pets/pet-1/edit', owner);
+
+    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
+    await screen.findByDisplayValue('A friendly dog.');
+    expect(city.value).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(
+      await screen.findByText('Choose the city where the pet is.'),
+    ).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(city));
+    expect(updatePet).not.toHaveBeenCalled();
+  });
+
+  it('requires a city for a new pet and lists the cities alphabetically', async () => {
+    renderAt('/pets/new', owner);
+
+    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
+    const names = Array.from(city.options, (option) => option.text);
+    expect(names[0]).toBe('Choose a city');
+    expect(names.slice(1, 4)).toEqual(['Belgrade', 'Čačak', 'Jagodina']);
+    expect(city.required).toBe(true);
+
+    fireEvent.change(await screen.findByLabelText('Name'), {
+      target: { value: 'Rex' },
+    });
+    fireEvent.change(screen.getByLabelText('Age (years)'), {
+      target: { value: '2' },
+    });
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'Calm.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create pet' }));
+
+    expect(
+      await screen.findByText('Choose the city where the pet is.'),
+    ).toBeTruthy();
+    expect(city.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('focuses the first invalid field when saving fails validation', async () => {

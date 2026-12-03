@@ -79,6 +79,7 @@ export const createPet = async (
     name: string;
     species?: string;
     age?: number;
+    location?: string;
     compatibility?: Record<string, string>;
   },
 ): Promise<TestPet> => {
@@ -87,6 +88,7 @@ export const createPet = async (
       species: 'dog',
       age: 3,
       description: 'Friendly and house-trained.',
+      location: 'beograd',
       ...pet,
     },
   });

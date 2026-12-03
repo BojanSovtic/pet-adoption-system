@@ -432,6 +432,7 @@ const ensurePet = async (
           species: spec.species,
           age: spec.age,
           description: spec.description,
+          location: spec.location,
           sex: spec.sex,
           breed: spec.breed,
           compatibility: spec.compatibility,
@@ -660,6 +661,16 @@ const checkApiSupportsDemoData = async () => {
     }
   }
 
+  // Older code ignores an unknown `location` parameter (200) and would also
+  // drop the field from created pets silently; current code validates it.
+  const location = await probe('/pets?location=not-a-city&pageSize=1');
+
+  if (location.status !== 400) {
+    throw new Error(
+      `The API at ${target.apiUrl} doesn't know pet locations (HTTP ${location.status}), so it runs older code than this seed. ${fix}`,
+    );
+  }
+
   // Signed out, /pets/mine answers 401. Older code reads "mine" as a pet id.
   const mine = await probe('/pets/mine');
 
@@ -814,7 +825,7 @@ const main = async () => {
   }
 
   await checkApiSupportsDemoData();
-  console.log('  API supports the demo data and /pets/mine');
+  console.log('  API supports the demo data, pet locations and /pets/mine');
 
   // A confirmed production run first makes the whole pass as a dry run and
   // changes nothing unless that is clean: conflicts there (a duplicate pet,

@@ -58,6 +58,41 @@ export type PetProfile = {
   aloneTime: PetAloneTime;
 };
 
+/**
+ * Where the pet is: one of Serbia's larger cities, as a stable ASCII id
+ * (names are translated in the web app). A fixed list keeps the location
+ * filter an exact match; owners elsewhere choose the nearest city. Pets
+ * listed before locations existed have none (`null`).
+ */
+export const PET_LOCATIONS = [
+  'beograd',
+  'novi-sad',
+  'nis',
+  'kragujevac',
+  'subotica',
+  'zrenjanin',
+  'pancevo',
+  'cacak',
+  'kraljevo',
+  'novi-pazar',
+  'smederevo',
+  'leskovac',
+  'valjevo',
+  'krusevac',
+  'vranje',
+  'sabac',
+  'uzice',
+  'sombor',
+  'pozarevac',
+  'pirot',
+  'zajecar',
+  'kikinda',
+  'sremska-mitrovica',
+  'jagodina',
+  'vrsac',
+] as const;
+export type PetLocation = (typeof PET_LOCATIONS)[number];
+
 export const PET_STATUSES = ['available', 'pending', 'adopted'] as const;
 export type PetStatus = (typeof PET_STATUSES)[number];
 
@@ -101,6 +136,8 @@ export type Pet = PetProfile & {
   species: PetSpecies;
   age: number;
   description: string;
+  /** `null` for pets listed before locations existed. */
+  location: PetLocation | null;
   status: PetStatus;
   /**
    * `true` when an admin hid the listing. Hidden pets are left out of the
@@ -122,13 +159,14 @@ export type Pet = PetProfile & {
 /**
  * The photo is not part of this input; it has its own endpoint. Profile facts
  * are optional (older clients don't send them); omitted ones are stored as
- * their DEFAULT_PET_PROFILE value.
+ * their DEFAULT_PET_PROFILE value. The location is required.
  */
 export type CreatePetInput = {
   name: string;
   species: PetSpecies;
   age: number;
   description: string;
+  location: PetLocation;
   sex?: PetSex;
   breed?: string;
   compatibility?: Partial<PetCompatibility>;
@@ -177,6 +215,8 @@ export type PetListQuery = {
   search?: string;
   species?: PetSpecies;
   status?: PetStatus;
+  /** Exact match; pets without a location never match. */
+  location?: PetLocation;
   sex?: PetSexFilter;
   goodWith?: PetCompatibilityTarget[];
   ageMin?: number;

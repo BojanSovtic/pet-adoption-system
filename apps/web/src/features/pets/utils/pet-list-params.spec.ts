@@ -28,12 +28,13 @@ describe('parsePetListParams', () => {
   it('reads valid values', () => {
     expect(
       parse(
-        'search=%20milo%20&species=cat&status=pending&sex=female&goodWith=cats,children&ageMin=1&ageMax=5&aloneTime=part-day&sort=age-desc&page=3',
+        'search=%20milo%20&species=cat&status=pending&location=novi-sad&sex=female&goodWith=cats,children&ageMin=1&ageMax=5&aloneTime=part-day&sort=age-desc&page=3',
       ),
     ).toEqual({
       search: 'milo',
       species: 'cat',
       status: 'pending',
+      location: 'novi-sad',
       sex: 'female',
       // Fixed order, whatever the URL's order.
       goodWith: ['children', 'cats'],
@@ -48,7 +49,7 @@ describe('parsePetListParams', () => {
   it('falls back to defaults for invalid values', () => {
     expect(
       parse(
-        'species=dragon&status=lost&sex=unknown&aloneTime=unknown&sort=price&page=-2&ageMin=-1&ageMax=abc',
+        'species=dragon&status=lost&location=atlantis&sex=unknown&aloneTime=unknown&sort=price&page=-2&ageMin=-1&ageMax=abc',
       ),
     ).toEqual(defaults);
     expect(parse('page=abc').page).toBe(1);
@@ -80,6 +81,7 @@ describe('toPetListSearchParams', () => {
       search: 'milo',
       species: 'dog',
       status: 'available',
+      location: 'nis',
       sex: 'male',
       goodWith: ['children', 'dogs'],
       ageMin: 0,
@@ -114,6 +116,7 @@ describe('getActiveFilters', () => {
       ...defaults,
       search: 'max',
       species: 'dog',
+      location: 'beograd',
       sex: 'female',
       goodWith: ['children', 'cats'],
       ageMin: 2,
@@ -125,6 +128,7 @@ describe('getActiveFilters', () => {
     ).toEqual([
       ['search', { search: '' }],
       ['species', { species: undefined }],
+      ['location', { location: undefined }],
       ['sex', { sex: undefined }],
       ['goodWith.children', { goodWith: ['cats'] }],
       ['goodWith.cats', { goodWith: ['children'] }],
@@ -147,7 +151,9 @@ describe('getActiveFilters', () => {
 
 describe('countMoreFilters', () => {
   it('counts filter groups behind "More filters", not species or status', () => {
-    expect(countMoreFilters({ ...defaults, species: 'cat' })).toBe(0);
+    expect(
+      countMoreFilters({ ...defaults, species: 'cat', location: 'nis' }),
+    ).toBe(0);
     expect(
       countMoreFilters({
         ...defaults,
@@ -170,6 +176,7 @@ describe('petQueryKeys.list', () => {
       petQueryKeys.list({ ...base, search: 'milo' }),
       petQueryKeys.list({ ...base, species: 'cat' }),
       petQueryKeys.list({ ...base, status: 'adopted' }),
+      petQueryKeys.list({ ...base, location: 'nis' }),
       petQueryKeys.list({ ...base, sex: 'female' }),
       petQueryKeys.list({ ...base, goodWith: ['dogs'] }),
       petQueryKeys.list({ ...base, ageMin: 1 }),

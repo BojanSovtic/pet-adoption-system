@@ -106,6 +106,7 @@ const createPetWithPhotos = async () => {
   const created = await owner.agent.post('/api/pets').send({
     name: 'Milo',
     species: 'dog',
+    location: 'beograd',
     age: 3,
     description: 'A friendly dog.',
   });
@@ -177,6 +178,7 @@ describe('app with Cloudinary storage', { timeout: 20_000 }, () => {
     const created = await owner.agent.post('/api/pets').send({
       name: 'Milo',
       species: 'dog',
+      location: 'beograd',
       age: 3,
       description: 'A friendly dog.',
     });

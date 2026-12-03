@@ -133,6 +133,22 @@ describe('demo dataset', () => {
       }
     });
 
+    it('spreads the pets over several cities, enough to show the location filter', () => {
+      const perCity = new Map<string, number>();
+      for (const pet of PETS) {
+        perCity.set(pet.location, (perCity.get(pet.location) ?? 0) + 1);
+      }
+
+      expect(perCity.size).toBeGreaterThanOrEqual(4);
+      // A filter that returns several pets, and more than one such city.
+      expect(
+        [...perCity.values()].filter((count) => count >= 3).length,
+      ).toBeGreaterThanOrEqual(2);
+      // Belgrade, the largest city, shows the most pets but not all of them.
+      expect(perCity.get('beograd')).toBe(Math.max(...perCity.values()));
+      expect(perCity.get('beograd')).toBeLessThan(PETS.length / 2);
+    });
+
     // The seed finds a pet by name, and photo files are named after it
     // (lowercase letters only, see demo-images.ts).
     it('has unique names that can name photo files', () => {

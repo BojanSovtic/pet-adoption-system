@@ -31,10 +31,12 @@ test('an owner adds a pet from the account menu and manages it on My pets', asyn
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Age (years)').fill('2');
   await page.getByLabel('Description').fill('Loves naps in the sun.');
+  await page.getByLabel('City').selectOption({ label: 'Pančevo' });
   await page.getByRole('button', { name: 'Create pet' }).click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
   ).toBeVisible();
+  await expect(page.getByText('Pančevo', { exact: true })).toBeVisible();
 
   // My pets lists only this user's pet, and deleting it keeps the user there.
   await menuButton.click();

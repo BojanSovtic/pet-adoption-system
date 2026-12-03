@@ -52,6 +52,15 @@ const PetFacts = ({ pet }: { pet: Pet }) => {
       ? []
       : [{ label: t('facts.sex'), value: t(`sex.${pet.sex}`) }]),
     { label: t('facts.age'), value: t('age', { count: pet.age }) },
+    // Pets listed before locations existed have none: no "Unknown" tile.
+    ...(pet.location
+      ? [
+          {
+            label: t('facts.location'),
+            value: t(`locations.${pet.location}`),
+          },
+        ]
+      : []),
     ...(pet.breed ? [{ label: t('facts.breed'), value: pet.breed }] : []),
     ...(listed ? [{ label: t('facts.listed'), value: listed }] : []),
   ];

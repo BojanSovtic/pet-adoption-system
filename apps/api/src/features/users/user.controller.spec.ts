@@ -8,6 +8,7 @@ import { UserModel } from './user.model';
 const validPet = {
   name: 'Milo',
   species: 'dog',
+  location: 'beograd',
   age: 3,
   description: 'A friendly dog.',
 };

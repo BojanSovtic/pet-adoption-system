@@ -48,6 +48,7 @@ const insertPet = async (
     owner,
     name,
     species: 'dog',
+    location: 'beograd',
     status: 'available',
     images: keys.map((key) => ({ _id: new Types.ObjectId(), key })),
     createdAt: at(minute),

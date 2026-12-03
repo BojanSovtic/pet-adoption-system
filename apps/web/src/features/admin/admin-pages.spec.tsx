@@ -446,6 +446,7 @@ describe('listing moderation in the admin area', () => {
     species: 'cat',
     age: 2,
     description: 'A cat.',
+    location: 'beograd',
     status: 'available',
     ...DEFAULT_PET_PROFILE,
     hidden: false,

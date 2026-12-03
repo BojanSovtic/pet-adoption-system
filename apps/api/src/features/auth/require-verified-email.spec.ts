@@ -30,6 +30,7 @@ import { requireAuth, requireVerifiedEmail } from './require-auth';
 const PET = {
   name: 'Milo',
   species: 'dog',
+  location: 'beograd',
   age: 3,
   description: 'A friendly dog.',
 } as const;

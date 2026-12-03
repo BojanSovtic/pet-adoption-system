@@ -6,6 +6,7 @@ import {
   PET_SORT_OPTIONS,
   PET_SPECIES,
   PET_STATUSES,
+  type PetLocation,
   type PetSort,
   type PetSpecies,
   type PetStatus,
@@ -34,6 +35,7 @@ import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { getPets } from '../api/get-pets';
 import { petQueryKeys } from '../api/pet-query-keys';
+import { useLocationOptions } from '../hooks/use-location-options';
 import { PetCard, PetCardSkeleton } from '../components/pet-card';
 import {
   ActiveFilterList,
@@ -63,6 +65,7 @@ const PetsPage = () => {
   // One cached query for the whole list; undefined while loading, so no
   // card is marked as yours until the session is known.
   const { data: currentUser } = useCurrentUser();
+  const locationOptions = useLocationOptions();
 
   // The URL holds the list state, so back/forward and shared links restore
   // the same search, filters and page.
@@ -170,9 +173,9 @@ const PetsPage = () => {
 
       <div
         role="search"
-        className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3 shadow-card md:grid-cols-[minmax(0,1fr)_repeat(3,minmax(10rem,auto))]"
+        className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3 shadow-card md:grid-cols-4 lg:grid-cols-[minmax(0,1fr)_repeat(4,minmax(9rem,auto))]"
       >
-        <div className="relative col-span-2 md:col-span-1">
+        <div className="relative col-span-2 md:col-span-4 lg:col-span-1">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -224,12 +227,29 @@ const PetsPage = () => {
         </NativeSelect>
 
         <NativeSelect
+          value={params.location ?? ''}
+          onChange={(event) =>
+            updateParams({
+              location: (event.target.value || undefined) as
+                PetLocation | undefined,
+            })
+          }
+          aria-label={t('filters.location')}
+        >
+          <option value="">{t('filters.allLocations')}</option>
+          {locationOptions.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </NativeSelect>
+
+        <NativeSelect
           value={params.sort}
           onChange={(event) =>
             updateParams({ sort: event.target.value as PetSort })
           }
           aria-label={t('sortBy')}
-          containerClassName="col-span-2 md:col-span-1"
         >
           {PET_SORT_OPTIONS.map((value) => (
             <option key={value} value={value}>
@@ -238,7 +258,7 @@ const PetsPage = () => {
           ))}
         </NativeSelect>
 
-        <div className="col-span-2 md:col-span-4">
+        <div className="col-span-2 md:col-span-4 lg:col-span-5">
           <Button
             variant="ghost"
             size="sm"
@@ -264,7 +284,7 @@ const PetsPage = () => {
         {moreFiltersOpen && (
           <div
             id={moreFiltersId}
-            className="col-span-2 border-t pt-4 md:col-span-4"
+            className="col-span-2 border-t pt-4 md:col-span-4 lg:col-span-5"
           >
             <PetMoreFilters params={params} onChange={updateParams} />
           </div>

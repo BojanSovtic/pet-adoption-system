@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { Check, PawPrint, UserRound } from 'lucide-react';
+import { Check, MapPin, PawPrint, UserRound } from 'lucide-react';
 import { PET_COMPATIBILITY_TARGETS, type Pet } from '@pet-adoption/models';
 
 import { Badge } from '@/components/ui/badge';
@@ -87,11 +87,22 @@ const PetCard = ({ pet, isOwn = false }: PetCardProps) => {
           {meta.join(' · ')}
         </p>
 
-        {listedOn && (
-          <p className="text-xs text-muted-foreground">
-            <time dateTime={pet.createdAt}>
-              {t('listedOn', { date: listedOn })}
-            </time>
+        {(pet.location || listedOn) && (
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            {/* Pets listed before locations existed show only the date. */}
+            {pet.location && (
+              <span className="inline-flex items-center gap-1 font-medium">
+                <MapPin aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">{t('locationLabel')} </span>
+                {t(`locations.${pet.location}`)}
+              </span>
+            )}
+            {pet.location && listedOn && <span aria-hidden="true">·</span>}
+            {listedOn && (
+              <time dateTime={pet.createdAt}>
+                {t('listedOn', { date: listedOn })}
+              </time>
+            )}
           </p>
         )}
 
