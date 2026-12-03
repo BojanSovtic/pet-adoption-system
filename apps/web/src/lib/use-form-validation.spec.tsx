@@ -91,17 +91,78 @@ const leave = (field: string) => fireEvent.focusOut(input(field));
 const submit = () => fireEvent.click(screen.getByRole('button'));
 
 describe('useFormValidation', () => {
-  it('shows no errors before the first submit attempt', () => {
+  it('shows no errors on untouched fields or while typing the first time', () => {
     render(<TestForm />);
-
-    type('email', 'not-an-email');
-    leave('email');
-    type('name', '');
-    leave('name');
 
     for (const field of fields) {
       expect(errorOf(field)).toBe('');
+      expect(input(field).getAttribute('aria-invalid')).toBe('false');
     }
+
+    type('email', 'not-an-email');
+    expect(errorOf('email')).toBe('');
+  });
+
+  it('checks a field when it is left, before any submit', () => {
+    render(<TestForm />);
+
+    // Left empty.
+    leave('name');
+    expect(errorOf('name')).toBe('msg:nameRequired');
+    expect(input('name').getAttribute('aria-invalid')).toBe('true');
+
+    // Left with an invalid value.
+    type('email', 'milo');
+    leave('email');
+    expect(errorOf('email')).toBe('msg:emailInvalid');
+
+    // Fields not yet left stay clean.
+    expect(errorOf('password')).toBe('');
+    expect(errorOf('confirm')).toBe('');
+  });
+
+  it('clears an error shown on blur as soon as the field is corrected', () => {
+    render(<TestForm />);
+    leave('name');
+    expect(errorOf('name')).toBe('msg:nameRequired');
+
+    type('name', 'M');
+
+    expect(errorOf('name')).toBe('');
+  });
+
+  it('checks an untouched dependent field only once it has been left', () => {
+    render(<TestForm />);
+
+    type('password', 'correct horse');
+    leave('password');
+    expect(errorOf('confirm')).toBe('');
+
+    type('confirm', 'correct hors');
+    leave('confirm');
+    expect(errorOf('confirm')).toBe('msg:mismatch');
+
+    // Now touched, the confirmation follows password changes.
+    type('password', 'correct hors');
+    expect(errorOf('confirm')).toBe('');
+    type('password', 'correct horse battery');
+    leave('password');
+    expect(errorOf('confirm')).toBe('msg:mismatch');
+  });
+
+  it('waits for a pressed pointer to be released before checking a left field', async () => {
+    render(<TestForm />);
+    const button = screen.getByRole('button');
+
+    // Pressing a button blurs the field before the click.
+    fireEvent.pointerDown(button);
+    leave('name');
+    expect(errorOf('name')).toBe('');
+
+    fireEvent.pointerUp(button);
+    expect(errorOf('name')).toBe('');
+
+    await waitFor(() => expect(errorOf('name')).toBe('msg:nameRequired'));
   });
 
   it('shows every error on submit and focuses the first invalid field', async () => {

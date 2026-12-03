@@ -188,20 +188,30 @@ describe('PetApplicationSection', () => {
     });
   });
 
-  it('shows no error on load or when an untouched field loses focus', async () => {
+  it('shows no error on load, and checks the field when it is left', async () => {
     renderSection(visitor);
     const field = await screen.findByLabelText(
       'Why would you like to adopt Milo?',
     );
-
-    fireEvent.focus(field);
-    fireEvent.blur(field);
 
     expect(screen.queryByText('Please write a short message.')).toBeNull();
     expect(field.getAttribute('aria-invalid')).toBe('false');
     expect(field.getAttribute('aria-describedby')).toBe(
       'application-message-hint',
     );
+
+    fireEvent.focus(field);
+    fireEvent.blur(field);
+
+    const error = screen.getByText('Please write a short message.');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(
+      `application-message-hint ${error.id}`,
+    );
+
+    fireEvent.change(field, { target: { value: 'I have a garden.' } });
+    expect(screen.queryByText('Please write a short message.')).toBeNull();
+    expect(submitApplication).not.toHaveBeenCalled();
   });
 
   it('marks the field invalid after a failed submit and clears it once corrected', async () => {

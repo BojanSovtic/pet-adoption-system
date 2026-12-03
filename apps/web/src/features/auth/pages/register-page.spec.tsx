@@ -139,8 +139,6 @@ describe('RegisterPage', () => {
     const button = screen.getByRole('button', { name: 'Create account' });
 
     expect((button as HTMLButtonElement).disabled).toBe(false);
-    // No errors before the first attempt, even after leaving a field.
-    fireEvent.focusOut(screen.getByLabelText('Name'));
     expect(screen.queryByText('Name is required.')).toBeNull();
 
     submit();
@@ -148,6 +146,32 @@ describe('RegisterPage', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByLabelText('Name'));
     });
+  });
+
+  it('checks a field when it is left, leaving untouched fields clean', async () => {
+    renderRegisterPage();
+    const name = await screen.findByLabelText('Name');
+
+    fireEvent.focusOut(name);
+
+    const error = screen.getByText('Name is required.');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toBe(error.id);
+    expect(screen.queryByText('Email is required.')).toBeNull();
+
+    // Too short, left: the length rule shows; untouched confirmation stays clean.
+    type('Password', 'short');
+    fireEvent.focusOut(screen.getByLabelText('Password'));
+    expect(
+      screen.getByText('Password must be at least 8 characters.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Confirm your password.')).toBeNull();
+
+    // Corrected: cleared without another submit.
+    type('Name', 'Ana');
+    expect(screen.queryByText('Name is required.')).toBeNull();
+    expect(name.getAttribute('aria-invalid')).toBe('false');
+    expect(register).not.toHaveBeenCalled();
   });
 
   it('shows a new mismatch when the password field is left, not while typing', async () => {
