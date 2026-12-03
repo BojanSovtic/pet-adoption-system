@@ -45,8 +45,10 @@ type SeedPet = {
  * Inserts pets directly (much faster than the API) with predictable
  * `createdAt` values: each pet is one minute newer than the previous one.
  */
-const seedPets = async (pets: SeedPet[]): Promise<void> => {
-  const owner = new mongoose.Types.ObjectId();
+const seedPets = async (
+  pets: SeedPet[],
+  owner: mongoose.Types.ObjectId | string = new mongoose.Types.ObjectId(),
+): Promise<void> => {
   const start = Date.UTC(2026, 0, 1);
 
   await PetModel.collection.insertMany(
@@ -592,6 +594,103 @@ describe('GET /api/pets/mine', { timeout: 20_000 }, () => {
     expect(invalid.body.code).toBe('VALIDATION_FAILED');
   });
 
+  describe('search, status filter and sorting', () => {
+    let owner: SignedInAgent;
+
+    beforeEach(async () => {
+      owner = await createSignedInAgent('owner@example.com');
+      // Listed in this order, so Daisy is the newest listing.
+      await seedPets(
+        [
+          { name: 'charlie', status: 'available' },
+          { name: 'Bella', status: 'adopted' },
+          { name: 'alfie', status: 'pending' },
+          { name: 'Charlie Brown', status: 'adopted' },
+          { name: 'Daisy', status: 'available' },
+        ],
+        new mongoose.Types.ObjectId(owner.userId),
+      );
+      // Another owner's matching pet never appears.
+      await seedPets([{ name: 'Charlie', status: 'adopted' }]);
+    });
+
+    const mine = (query: string) => owner.agent.get(`/api/pets/mine?${query}`);
+
+    it('searches names case-insensitively, anywhere in the name, ignoring outer spaces', async () => {
+      const response = await mine(`search=${encodeURIComponent('  CHAR ')}`);
+
+      expect(response.status).toBe(200);
+      expect(names(response)).toEqual(['Charlie Brown', 'charlie']);
+      expect(response.body).toMatchObject({ totalItems: 2, totalPages: 1 });
+    });
+
+    it('treats an empty search as no search', async () => {
+      const response = await mine('search=&status=');
+
+      expect(response.body.totalItems).toBe(5);
+    });
+
+    it('filters by each status', async () => {
+      const available = await mine('status=available');
+      const pending = await mine('status=pending');
+      const adopted = await mine('status=adopted');
+
+      expect(names(available)).toEqual(['Daisy', 'charlie']);
+      expect(names(pending)).toEqual(['alfie']);
+      expect(names(adopted)).toEqual(['Charlie Brown', 'Bella']);
+    });
+
+    it.each([
+      ['newest', ['Daisy', 'Charlie Brown', 'alfie', 'Bella', 'charlie']],
+      ['oldest', ['charlie', 'Bella', 'alfie', 'Charlie Brown', 'Daisy']],
+      ['name', ['alfie', 'Bella', 'charlie', 'Charlie Brown', 'Daisy']],
+      ['name-desc', ['Daisy', 'Charlie Brown', 'charlie', 'Bella', 'alfie']],
+    ])('sorts by %s', async (sort, expected) => {
+      expect(names(await mine(`sort=${sort}`))).toEqual(expected);
+    });
+
+    it('combines search, status, sorting and paging, counting only matches', async () => {
+      const pages = await Promise.all(
+        [1, 2].map((page) =>
+          mine(`search=a&status=adopted&sort=name&pageSize=1&page=${page}`),
+        ),
+      );
+
+      expect(pages.flatMap(names)).toEqual(['Bella', 'Charlie Brown']);
+      expect(pages[1].body).toMatchObject({
+        page: 2,
+        totalItems: 2,
+        totalPages: 2,
+      });
+    });
+
+    it('returns an empty page when nothing matches', async () => {
+      const response = await mine('search=zzz&status=pending');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        items: [],
+        totalItems: 0,
+        totalPages: 0,
+      });
+    });
+
+    it('rejects an unknown status or sort, including the public age sorts', async () => {
+      for (const query of ['status=lost', 'sort=age', 'sort=random']) {
+        const response = await mine(query);
+
+        expect(response.status).toBe(400);
+        expect(response.body.code).toBe('VALIDATION_FAILED');
+      }
+    });
+
+    it('ignores the public list filters', async () => {
+      const response = await mine('species=cat&location=nis');
+
+      expect(response.body.totalItems).toBe(5);
+    });
+  });
+
   it('keeps the deletion rule: a pet with a pending application stays', async () => {
     const owner = await createSignedInAgent('owner@example.com');
     const applicant = await createSignedInAgent('applicant@example.com');
@@ -1060,6 +1159,103 @@ describe('PUT /api/pets/:id', () => {
       details: [{ field: 'age', code: 'too_big' }],
     });
     expect((await PetModel.findById(petId).lean())?.age).toBe(validPet.age);
+  });
+});
+
+// Several users are registered per test, each with a slow Argon2id hash.
+describe('adopted pets are read-only', { timeout: 20_000 }, () => {
+  const renamed = { ...validPet, name: 'Renamed' };
+
+  const adoptThroughWorkflow = async () => {
+    const owner = await createSignedInAgent('owner@example.com');
+    const applicant = await createSignedInAgent('applicant@example.com');
+    const petId = await createPetAs(owner);
+    const application = await applicant.agent
+      .post(`/api/pets/${petId}/applications`)
+      .send({ message: 'We have a garden and lots of time.' });
+
+    return { owner, applicant, petId, applicationId: application.body._id };
+  };
+
+  it('lets the owner edit while applications are pending, then refuses once one is accepted', async () => {
+    const { owner, petId, applicationId } = await adoptThroughWorkflow();
+
+    const whilePending = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send({ ...validPet, name: 'Milo (pending)' });
+    expect(whilePending.status).toBe(200);
+    expect(whilePending.body.status).toBe('pending');
+
+    const accept = await owner.agent.post(
+      `/api/applications/${applicationId}/accept`,
+    );
+    expect(accept.status).toBe(200);
+
+    const afterAdoption = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send(renamed);
+    expect(afterAdoption.status).toBe(409);
+    expect(afterAdoption.body).toEqual({ code: 'PET_ADOPTED' });
+
+    const stored = await PetModel.findById(petId).lean();
+    expect(stored).toMatchObject({ name: 'Milo (pending)', status: 'adopted' });
+  });
+
+  it('refuses a save from a form opened before the adoption', async () => {
+    const owner = await createSignedInAgent();
+    const petId = await createPetAs(owner);
+    const loaded = await owner.agent.get(`/api/pets/${petId}`);
+    expect(loaded.body.status).toBe('available');
+
+    // An application is accepted while the owner is still editing.
+    await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+
+    const response = await owner.agent.put(`/api/pets/${petId}`).send(renamed);
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ code: 'PET_ADOPTED' });
+    expect((await PetModel.findById(petId).lean())?.name).toBe('Milo');
+  });
+
+  it('checks ownership first: other users and admins get 403, with no admin exception', async () => {
+    const owner = await createSignedInAgent('owner@example.com');
+    const other = await createSignedInAgent('other@example.com');
+    const admin = await createSignedInAgent('admin@example.com');
+    await UserModel.updateOne({ _id: admin.userId }, { role: 'admin' });
+    const petId = await createPetAs(owner);
+    await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+
+    for (const user of [other, admin]) {
+      const response = await user.agent.put(`/api/pets/${petId}`).send(renamed);
+
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({ code: 'NOT_PET_OWNER' });
+    }
+    expect((await PetModel.findById(petId).lean())?.name).toBe('Milo');
+  });
+
+  it('keeps admin moderation of adopted listings', async () => {
+    const owner = await createSignedInAgent('owner@example.com');
+    const admin = await createSignedInAgent('admin@example.com');
+    await UserModel.updateOne({ _id: admin.userId }, { role: 'admin' });
+    const petId = await createPetAs(owner);
+    await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+
+    const hide = await admin.agent
+      .post(`/api/admin/pets/${petId}/hide`)
+      .send({ reason: 'Contains contact details.' });
+
+    expect(hide.status).toBe(200);
+    expect((await PetModel.findById(petId).lean())?.hiddenAt).toBeTruthy();
+  });
+
+  it('still refuses deleting an adopted pet', async () => {
+    const { owner, petId, applicationId } = await adoptThroughWorkflow();
+    await owner.agent.post(`/api/applications/${applicationId}/accept`);
+
+    const response = await owner.agent.delete(`/api/pets/${petId}`);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ code: 'PET_HAS_ACTIVE_APPLICATIONS' });
   });
 });
 

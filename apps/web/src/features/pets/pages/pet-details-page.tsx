@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, PawPrint, SearchX, TriangleAlert } from 'lucide-react';
-import type { Pet } from '@pet-adoption/models';
+import { isPetEditable, type Pet } from '@pet-adoption/models';
 
 import { StateMessage } from '@/components/state-message';
 import { Button } from '@/components/ui/button';
@@ -216,13 +216,33 @@ const PetDetailsPage = () => {
           )}
 
           {isOwner && (
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline">
-                <Link to={`/pets/${pet._id}/edit`} state={listReturnState}>
-                  {t('form.editTitle')}
-                </Link>
-              </Button>
-              <DeletePetButton pet={pet} />
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
+                {isPetEditable(pet) ? (
+                  <Button asChild variant="outline">
+                    <Link to={`/pets/${pet._id}/edit`} state={listReturnState}>
+                      {t('form.editTitle')}
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    disabled
+                    aria-describedby="adopted-read-only-hint"
+                  >
+                    {t('form.editTitle')}
+                  </Button>
+                )}
+                <DeletePetButton pet={pet} />
+              </div>
+              {!isPetEditable(pet) && (
+                <p
+                  id="adopted-read-only-hint"
+                  className="text-sm text-muted-foreground"
+                >
+                  {t('adoptedReadOnly')}
+                </p>
+              )}
             </div>
           )}
 

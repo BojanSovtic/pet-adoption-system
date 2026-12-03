@@ -1,8 +1,8 @@
-import type { Paginated, Pet } from '@pet-adoption/models';
+import type { MyPetsQuery, Paginated, Pet } from '@pet-adoption/models';
 
 import { http } from '../../../lib/api-client';
 
-export type MyPetsQuery = { page?: number; pageSize?: number };
+export type { MyPetsQuery };
 
 /** The signed-in user's pets; the API takes the owner from the session. */
 export const getMyPets = async (

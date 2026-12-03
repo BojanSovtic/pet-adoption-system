@@ -64,7 +64,7 @@ const toPetListFilter = ({
   ageMin,
   ageMax,
   aloneTime,
-}: ParsedPetListQuery): QueryFilter<PetRecord> => {
+}: Partial<ParsedPetListQuery>): Record<string, unknown> => {
   const filter: Record<string, unknown> = {};
 
   if (search) {
@@ -125,7 +125,6 @@ export const listPets = async (
   query: ParsedPetListQuery,
   visibility: PetVisibility = 'visible',
 ): Promise<Paginated<PetRecord>> => {
-  const { sort, page, pageSize } = query;
   const filter = toPetListFilter(query);
 
   if (visibility === 'visible') {
@@ -134,6 +133,15 @@ export const listPets = async (
     filter.hiddenAt = { $ne: null };
   }
 
+  return findPetPage(filter, query);
+};
+
+type PageRequest = { sort: PetSort; page: number; pageSize: number };
+
+const findPetPage = async (
+  filter: QueryFilter<PetRecord>,
+  { sort, page, pageSize }: PageRequest,
+): Promise<Paginated<PetRecord>> => {
   const findPage = PetModel.find(filter)
     .sort(SORTS[sort])
     .skip((page - 1) * pageSize)
@@ -157,39 +165,31 @@ export const listPets = async (
   };
 };
 
+/** Paging plus the optional name search, status and sort of "My pets". */
+export type OwnerPetsQuery = Pick<
+  ParsedPetListQuery,
+  'search' | 'status' | 'page' | 'pageSize'
+> & { sort?: PetSort };
+
 /**
- * One page of one owner's pets, newest first. `listed` (public profiles):
- * only pets that are not hidden by an admin and not adopted. `all` (the
- * owner's own "My pets" page): every pet they own, including adopted and
- * hidden ones. `ownerId` must come from the route or the session, never from
- * a filter the client controls.
+ * One page of one owner's pets, newest first unless sorted otherwise.
+ * `listed` (public profiles): only pets that are not hidden by an admin and
+ * not adopted. `all` (the owner's own "My pets" page): every pet they own,
+ * including adopted and hidden ones, optionally searched by name and filtered
+ * by status. `ownerId` must come from the route or the session, never from a
+ * filter the client controls; it is set last, so the query can't replace it.
  */
 export const listPetsByOwner = async (
   ownerId: string,
-  { page, pageSize }: { page: number; pageSize: number },
+  { search, status, sort = 'newest', page, pageSize }: OwnerPetsQuery,
   scope: 'listed' | 'all',
 ): Promise<Paginated<PetRecord>> => {
   const filter: QueryFilter<PetRecord> =
     scope === 'listed'
       ? { owner: ownerId, hiddenAt: null, status: { $ne: 'adopted' } }
-      : { owner: ownerId };
+      : { ...toPetListFilter({ search, status }), owner: ownerId };
 
-  const [items, totalItems] = await Promise.all([
-    PetModel.find(filter)
-      .sort(SORTS.newest)
-      .skip((page - 1) * pageSize)
-      .limit(pageSize)
-      .lean(),
-    PetModel.countDocuments(filter),
-  ]);
-
-  return {
-    items,
-    page,
-    pageSize,
-    totalItems,
-    totalPages: Math.ceil(totalItems / pageSize),
-  };
+  return findPetPage(filter, { sort, page, pageSize });
 };
 
 export const getPetById = async (id: string): Promise<PetRecord | null> => {
@@ -207,6 +207,24 @@ export const isPetOwnedBy = async (
   return (await PetModel.exists({ _id: id, owner: ownerId })) !== null;
 };
 
+/**
+ * The filter of every owner change to a pet's details or photos: owned by
+ * `ownerId` and not adopted (see `isPetEditable`). Both conditions are part
+ * of the update query, so neither can race: a pet adopted after the owner
+ * opened the form is refused when they save.
+ */
+const editablePetFilter = (id: string, ownerId: string) => ({
+  _id: id,
+  owner: ownerId,
+  status: { $ne: 'adopted' as const },
+});
+
+export const isPetEditableBy = async (
+  id: string,
+  ownerId: string,
+): Promise<boolean> =>
+  (await PetModel.exists(editablePetFilter(id, ownerId))) !== null;
+
 export const createPet = async (
   input: CreatePetInput,
   ownerId: string,
@@ -218,16 +236,16 @@ export const createPet = async (
 };
 
 /**
- * Updates the pet only if `ownerId` owns it; the ownership check is part of
- * the query, so it cannot race. Returns `null` if no owned pet matched.
- * Status is not part of the input, so this never changes the pet's status.
+ * Updates the pet only if `ownerId` owns it and it isn't adopted. Returns
+ * `null` if no such pet matched. Status is not part of the input, so this
+ * never changes the pet's status.
  */
 export const updateOwnedPet = async (
   id: string,
   ownerId: string,
   input: UpdatePetInput,
 ): Promise<PetRecord | null> => {
-  return PetModel.findOneAndUpdate({ _id: id, owner: ownerId }, input, {
+  return PetModel.findOneAndUpdate(editablePetFilter(id, ownerId), input, {
     returnDocument: 'after',
     runValidators: true,
   }).lean();
@@ -388,8 +406,7 @@ export const addPetImages = async (
   const pet = await updateWithNewFiles(keys, () =>
     PetModel.findOneAndUpdate(
       {
-        _id: id,
-        owner: ownerId,
+        ...editablePetFilter(id, ownerId),
         $expr: {
           $lte: [{ $size: { $ifNull: ['$images', []] } }, maxExisting],
         },
@@ -399,7 +416,7 @@ export const addPetImages = async (
     ).lean(),
   );
 
-  if (!pet && (await isPetOwnedBy(id, ownerId))) {
+  if (!pet && (await isPetEditableBy(id, ownerId))) {
     throw tooManyImagesError();
   }
 
@@ -417,13 +434,13 @@ export const removePetImageById = async (
   imageId: string,
 ): Promise<PetRecord | null> => {
   const previous = await PetModel.findOneAndUpdate(
-    { _id: id, owner: ownerId, 'images._id': imageId },
+    { ...editablePetFilter(id, ownerId), 'images._id': imageId },
     { $pull: { images: { _id: imageId } } },
     { returnDocument: 'before' },
   ).lean();
 
   if (!previous) {
-    if (await isPetOwnedBy(id, ownerId)) {
+    if (await isPetEditableBy(id, ownerId)) {
       throw new NotFoundError('IMAGE_NOT_FOUND');
     }
 
@@ -455,7 +472,7 @@ export const setMainPetImage = async (
   const isChosen = { $eq: ['$$this._id', imageObjectId] };
 
   const pet = await PetModel.findOneAndUpdate(
-    { _id: id, owner: ownerId, 'images._id': imageObjectId },
+    { ...editablePetFilter(id, ownerId), 'images._id': imageObjectId },
     [
       {
         $set: {
@@ -471,7 +488,7 @@ export const setMainPetImage = async (
     { returnDocument: 'after', updatePipeline: true },
   ).lean();
 
-  if (!pet && (await isPetOwnedBy(id, ownerId))) {
+  if (!pet && (await isPetEditableBy(id, ownerId))) {
     throw new NotFoundError('IMAGE_NOT_FOUND');
   }
 
@@ -491,7 +508,7 @@ export const setPetImage = async (
   const keys = await storeImageFiles([file]);
   const previous = await updateWithNewFiles(keys, () =>
     PetModel.findOneAndUpdate(
-      { _id: id, owner: ownerId },
+      editablePetFilter(id, ownerId),
       { $set: { images: [{ key: keys[0] }] } },
       { returnDocument: 'before' },
     ).lean(),
@@ -512,7 +529,7 @@ export const removePetImages = async (
   ownerId: string,
 ): Promise<PetRecord | null> => {
   const previous = await PetModel.findOneAndUpdate(
-    { _id: id, owner: ownerId },
+    editablePetFilter(id, ownerId),
     { $set: { images: [] } },
     { returnDocument: 'before' },
   ).lean();

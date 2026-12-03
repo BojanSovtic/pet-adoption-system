@@ -158,11 +158,11 @@ export const toPetListQuery = (params: PetListParams): PetListQuery => ({
 type Label = { key: string; options?: Record<string, unknown> };
 
 /** One active filter as a removable chip. */
-export type ActiveFilter = {
+export type ActiveFilter<Params = PetListParams> = {
   id: string;
   label: Label;
   /** The change that removes this filter. */
-  remove: Partial<PetListParams>;
+  remove: Partial<Params>;
 };
 
 const ageLabel = (ageMin?: number, ageMax?: number): Label => {

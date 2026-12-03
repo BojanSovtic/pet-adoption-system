@@ -54,7 +54,7 @@ const makePet = (id: string, name: string, extra: Partial<Pet> = {}): Pet => ({
   ...extra,
 });
 
-const renderPage = (user: User | null) => {
+const renderPage = (user: User | null, initialEntry = '/my-pets') => {
   vi.mocked(getCurrentUser).mockResolvedValue(user);
 
   const router = createMemoryRouter(
@@ -63,7 +63,7 @@ const renderPage = (user: User | null) => {
       { path: '/login', element: <p>Login page</p> },
       { path: '/pets', element: <p>Pet list</p> },
     ],
-    { initialEntries: ['/my-pets'] },
+    { initialEntries: [initialEntry] },
   );
 
   render(
@@ -79,12 +79,250 @@ const renderPage = (user: User | null) => {
   return router;
 };
 
+const defaultQuery = {
+  search: undefined,
+  status: undefined,
+  sort: 'newest',
+  page: 1,
+  pageSize: 12,
+};
+
+const lastQuery = () => vi.mocked(getMyPets).mock.lastCall?.[0];
+
 const itemOf = (name: string) =>
   screen.getByRole('link', { name }).closest('li') as HTMLElement;
+
+// jsdom does not implement scrollIntoView.
+const scrollIntoView = vi.fn();
 
 describe('MyPetsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  describe('search, status filter and sorting', () => {
+    const twoPages = () =>
+      pageOf([makePet('pet-1', 'Milo')], { totalItems: 13, totalPages: 2 });
+
+    it('searches by name after a pause in typing, trimmed, from page 1', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(twoPages());
+      const router = renderPage(owner, '/my-pets?page=2');
+      await screen.findByRole('link', { name: 'Milo' });
+      const callsBefore = vi.mocked(getMyPets).mock.calls.length;
+
+      fireEvent.change(screen.getByRole('searchbox'), {
+        target: { value: 'm' },
+      });
+      fireEvent.change(screen.getByRole('searchbox'), {
+        target: { value: '  Mil ' },
+      });
+      // Nothing is requested while typing.
+      expect(vi.mocked(getMyPets).mock.calls.length).toBe(callsBefore);
+
+      await waitFor(() => {
+        expect(lastQuery()).toMatchObject({ search: 'Mil', page: 1 });
+      });
+      expect(router.state.location.search).toBe('?search=Mil');
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: Name: “Mil”' }),
+      ).toBeTruthy();
+    });
+
+    it('combines the status filter and sort with the search, from page 1', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(twoPages());
+      const router = renderPage(owner, '/my-pets?search=mi&page=2');
+      await screen.findByRole('link', { name: 'Milo' });
+
+      fireEvent.change(
+        screen.getByRole('combobox', { name: 'Filter by status' }),
+        { target: { value: 'adopted' } },
+      );
+      fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+        target: { value: 'name-desc' },
+      });
+
+      await waitFor(() => {
+        expect(lastQuery()).toEqual({
+          search: 'mi',
+          status: 'adopted',
+          sort: 'name-desc',
+          page: 1,
+          pageSize: 12,
+        });
+      });
+      expect(router.state.location.search).toBe(
+        '?search=mi&status=adopted&sort=name-desc',
+      );
+      // The active status is shown as a chip as well as in the select.
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: Adopted' }),
+      ).toBeTruthy();
+    });
+
+    it('offers all statuses and only the date and name sorts', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(pageOf([makePet('p', 'Milo')]));
+      renderPage(owner);
+      await screen.findByRole('link', { name: 'Milo' });
+
+      const optionsOf = (name: string) =>
+        within(screen.getByRole('combobox', { name }))
+          .getAllByRole('option')
+          .map((option) => option.textContent);
+
+      expect(optionsOf('Filter by status')).toEqual([
+        'All statuses',
+        'Available',
+        'Pending',
+        'Adopted',
+      ]);
+      expect(optionsOf('Sort by')).toEqual([
+        'Listed: newest first',
+        'Listed: oldest first',
+        'Name: A–Z',
+        'Name: Z–A',
+      ]);
+    });
+
+    it('restores the state from the URL and ignores invalid values', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(twoPages());
+      renderPage(owner, '/my-pets?search=lu&status=pending&sort=name&page=2');
+      await screen.findByRole('link', { name: 'Milo' });
+
+      expect(lastQuery()).toEqual({
+        search: 'lu',
+        status: 'pending',
+        sort: 'name',
+        page: 2,
+        pageSize: 12,
+      });
+      expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
+        'lu',
+      );
+      expect(
+        (
+          screen.getByRole('combobox', {
+            name: 'Filter by status',
+          }) as HTMLSelectElement
+        ).value,
+      ).toBe('pending');
+    });
+
+    it('falls back to the defaults for unknown status and sort values', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(pageOf([makePet('p', 'Milo')]));
+      renderPage(owner, '/my-pets?status=lost&sort=age&page=abc');
+      await screen.findByRole('link', { name: 'Milo' });
+
+      expect(lastQuery()).toEqual(defaultQuery);
+    });
+
+    it('keeps search, status and sort when moving between pages', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(twoPages());
+      const router = renderPage(owner, '/my-pets?search=mi&status=available');
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+
+      await waitFor(() => {
+        expect(lastQuery()).toMatchObject({
+          search: 'mi',
+          status: 'available',
+          page: 2,
+        });
+      });
+      expect(router.state.location.search).toBe(
+        '?search=mi&status=available&page=2',
+      );
+      expect(scrollIntoView).toHaveBeenCalled();
+    });
+
+    it('explains an empty result and clears the filters, keeping the sort', async () => {
+      vi.mocked(getMyPets).mockImplementation(async (query) =>
+        query.search || query.status
+          ? pageOf([])
+          : pageOf([makePet('pet-1', 'Milo')]),
+      );
+      const router = renderPage(
+        owner,
+        '/my-pets?search=zzz&status=adopted&sort=oldest',
+      );
+
+      expect(
+        await screen.findByText(
+          'None of your pets match your search and filters.',
+        ),
+      ).toBeTruthy();
+      // Not the "no pets yet" invitation: the owner has pets.
+      expect(screen.queryByText("You haven't added any pets yet")).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+      expect(await screen.findByRole('link', { name: 'Milo' })).toBeTruthy();
+      expect(lastQuery()).toEqual({ ...defaultQuery, sort: 'oldest' });
+      expect(router.state.location.search).toBe('?sort=oldest');
+      expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
+        '',
+      );
+    });
+
+    it('removes one filter with its chip, keeping the other', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(pageOf([makePet('p', 'Milo')]));
+      const router = renderPage(owner, '/my-pets?search=mi&status=available');
+      await screen.findByRole('link', { name: 'Milo' });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove filter: Name: “mi”' }),
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('?status=available');
+      });
+      expect(lastQuery()).toMatchObject({
+        search: undefined,
+        status: 'available',
+      });
+    });
+
+    it('hides the search and filters for someone without any pets', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(pageOf([]));
+      renderPage(owner);
+
+      await screen.findByText("You haven't added any pets yet");
+      expect(screen.queryByRole('search')).toBeNull();
+    });
+  });
+
+  it('shows adopted pets as read-only, with the reason', async () => {
+    vi.mocked(getMyPets).mockResolvedValue(
+      pageOf([
+        makePet('pet-1', 'Milo', { status: 'pending' }),
+        makePet('pet-2', 'Luna', { status: 'adopted' }),
+      ]),
+    );
+    renderPage(owner);
+    await screen.findByRole('link', { name: 'Luna' });
+
+    // Pending pets can still be edited.
+    expect(
+      within(itemOf('Milo')).getByRole('link', { name: /^Edit\W*Milo$/ }),
+    ).toBeTruthy();
+
+    const luna = itemOf('Luna');
+    expect(within(luna).queryByRole('link', { name: /^Edit/ })).toBeNull();
+    const edit = within(luna).getByRole('button', {
+      name: /^Edit\W*Luna$/,
+    }) as HTMLButtonElement;
+    const remove = within(luna).getByRole('button', {
+      name: 'Delete',
+    }) as HTMLButtonElement;
+    expect(edit.disabled).toBe(true);
+    expect(remove.disabled).toBe(true);
+    const hint = document.getElementById(
+      edit.getAttribute('aria-describedby') ?? '',
+    );
+    expect(hint?.textContent).toBe(
+      "Adopted: an application was accepted, so this listing can't be edited or deleted.",
+    );
+    expect(remove.getAttribute('aria-describedby')).toBe(hint?.id);
   });
 
   it('sends signed-out visitors to the login page without loading pets', async () => {
@@ -105,7 +343,7 @@ describe('MyPetsPage', () => {
 
     expect(await screen.findByRole('link', { name: 'Milo' })).toBeTruthy();
     // No user id is sent: the API uses the session.
-    expect(getMyPets).toHaveBeenCalledWith({ page: 1 });
+    expect(getMyPets).toHaveBeenCalledWith(defaultQuery);
     expect(screen.getByText('2 pets')).toBeTruthy();
 
     const milo = itemOf('Milo');

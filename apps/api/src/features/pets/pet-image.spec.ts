@@ -565,6 +565,48 @@ describe('pet photos', { timeout: 20_000 }, () => {
     });
   });
 
+  describe('adopted pets', () => {
+    it('refuses every photo change by the owner, storing and deleting nothing', async () => {
+      const owner = await createSignedInAgent();
+      const petId = await createPet(owner);
+      const added = await addImages(owner.agent, petId, [PNG, JPEG]);
+      const [first, second] = added.body.images;
+      await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+      const filesBefore = (await storedFiles()).sort();
+
+      const responses = [
+        await upload(owner.agent, petId, PNG),
+        await addImages(owner.agent, petId, [WEBP]),
+        await owner.agent.delete(`/api/pets/${petId}/image`),
+        await owner.agent.delete(`/api/pets/${petId}/images/${first._id}`),
+        await owner.agent.post(`/api/pets/${petId}/images/${second._id}/main`),
+      ];
+
+      for (const response of responses) {
+        expect(response.status).toBe(409);
+        expect(response.body).toEqual({ code: 'PET_ADOPTED' });
+      }
+      expect((await storedFiles()).sort()).toEqual(filesBefore);
+      const pet = await PetModel.findById(petId).lean();
+      expect(pet?.images?.map((image) => String(image._id))).toEqual([
+        first._id,
+        second._id,
+      ]);
+    });
+
+    it("still answers 403 to another user's upload", async () => {
+      const owner = await createSignedInAgent('owner@example.com');
+      const other = await createSignedInAgent('other@example.com');
+      const petId = await createPet(owner);
+      await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+
+      const response = await upload(other.agent, petId, PNG);
+
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({ code: 'NOT_PET_OWNER' });
+    });
+  });
+
   describe('single-photo endpoints with several photos', () => {
     it('PUT /image replaces all photos with one and deletes the old files', async () => {
       const owner = await createSignedInAgent();

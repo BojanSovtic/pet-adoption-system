@@ -169,6 +169,23 @@ describe('PetDetailsPage', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
   });
 
+  it('tells the owner why an adopted pet cannot be edited', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, status: 'adopted' });
+    renderAt('/pets/pet-1', owner);
+
+    const edit = (await screen.findByRole('button', {
+      name: 'Edit pet',
+    })) as HTMLButtonElement;
+    expect(edit.disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Edit pet' })).toBeNull();
+    expect(
+      document.getElementById(edit.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe(
+      "Adopted pets can't be edited: the listing stays as the applicants saw it.",
+    );
+  });
+
   it.each([
     ['another user', otherUser],
     ['a signed-out visitor', null],
@@ -304,6 +321,40 @@ describe('PetFormPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Save changes' }),
     ).toBeTruthy();
+  });
+
+  it('shows no form for an adopted pet opened by a direct link', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, status: 'adopted' });
+    renderAt('/pets/pet-1/edit', owner);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Adopted pets can't be edited: the listing stays as the applicants saw it.",
+    );
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Back to the pet' })
+        .getAttribute('href'),
+    ).toBe('/pets/pet-1');
+  });
+
+  it('switches to the read-only message when the pet was adopted before saving', async () => {
+    vi.mocked(getPet)
+      .mockResolvedValueOnce(pet)
+      .mockResolvedValue({ ...pet, status: 'adopted' });
+    vi.mocked(updatePet).mockRejectedValue(new ApiError(409, 'PET_ADOPTED'));
+    renderAt('/pets/pet-1/edit', owner);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save changes' }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Adopted pets can't be edited: the listing stays as the applicants saw it.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 
   it.each([

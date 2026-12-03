@@ -9,6 +9,7 @@ import {
   PET_COMPATIBILITY_VALUES,
   PET_SEX_FILTERS,
   PET_SEXES,
+  MY_PETS_SORT_OPTIONS,
   PET_DESCRIPTION_MAX_LENGTH,
   PET_LOCATIONS,
   PET_LIST_DEFAULT_PAGE_SIZE,
@@ -19,6 +20,7 @@ import {
   PET_SPECIES,
   PET_STATUSES,
   type CreatePetInput,
+  type MyPetsQuery,
   type PetListQuery,
   type UpdatePetInput,
 } from '@pet-adoption/models';
@@ -123,5 +125,19 @@ export const ownerPetsQuerySchema = petListQuerySchema.pick({
   page: true,
   pageSize: true,
 });
+
+/**
+ * `GET /api/pets/mine`: the owner's own pets with a name search, a status
+ * filter and the listing-date and name sorts. The owner comes from the
+ * session; any other parameter is ignored.
+ */
+export const myPetsQuerySchema = petListQuerySchema
+  .pick({ search: true, status: true, page: true, pageSize: true })
+  .extend({
+    sort: z.preprocess(
+      emptyToUndefined,
+      z.enum(MY_PETS_SORT_OPTIONS).default('newest'),
+    ),
+  }) satisfies z.ZodType<MyPetsQuery>;
 
 export type ParsedPetListQuery = z.output<typeof petListQuerySchema>;

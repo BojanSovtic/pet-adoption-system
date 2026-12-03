@@ -38,9 +38,9 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 
 ### Listing pets
 
-- Any signed-in user can list a pet and becomes its owner. Only the owner can edit or delete it.
+- Any signed-in user can list a pet and becomes its owner. Only the owner can edit or delete it, and adopted pets become read-only.
 - Up to 5 photos per pet (JPEG, PNG or WebP). The owner chooses which one is the main photo.
-- A **My pets** page with every pet the user owns and its adoption status.
+- A **My pets** page with every pet the user owns and its adoption status, searchable by name, filterable by status and sortable by date or name.
 
 ### Adoption applications
 

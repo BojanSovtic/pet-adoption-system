@@ -39,6 +39,7 @@
     "ALREADY_APPLIED": "You have already applied for this pet.",
     "INVALID_STATUS_TRANSITION": "This application has already been decided or withdrawn.",
     "PET_HAS_ACTIVE_APPLICATIONS": "This pet has open or accepted adoption applications and cannot be deleted.",
+    "PET_ADOPTED": "This pet has been adopted, so its listing can no longer be changed.",
     "APPLICATION_NOT_FOUND": "The application could not be found.",
     "INVALID_APPLICATION_ID": "The application ID is invalid.",
     "NOT_APPLICANT": "Only the applicant can do that.",

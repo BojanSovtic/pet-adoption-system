@@ -96,6 +96,14 @@ export type PetLocation = (typeof PET_LOCATIONS)[number];
 export const PET_STATUSES = ['available', 'pending', 'adopted'] as const;
 export type PetStatus = (typeof PET_STATUSES)[number];
 
+/**
+ * An adopted pet's listing is a record of a finished adoption (the adopter
+ * and the rejected applicants saw it as it is), so its details and photos
+ * can no longer be changed. The API refuses with 409 PET_ADOPTED.
+ */
+export const isPetEditable = (pet: { status: PetStatus }): boolean =>
+  pet.status !== 'adopted';
+
 export const PET_NAME_MAX_LENGTH = 100;
 export const PET_DESCRIPTION_MAX_LENGTH = 2000;
 
@@ -223,6 +231,30 @@ export type PetListQuery = {
   ageMax?: number;
   aloneTime?: PetAloneTimeKnown;
   sort?: PetSort;
+  page?: number;
+  pageSize?: number;
+};
+
+/**
+ * Sorts offered on "My pets": listing date and name. Owners know their own
+ * pets' ages, so the age sorts of the public list are left out.
+ */
+export const MY_PETS_SORT_OPTIONS = [
+  'newest',
+  'oldest',
+  'name',
+  'name-desc',
+] as const satisfies readonly PetSort[];
+export type MyPetsSort = (typeof MY_PETS_SORT_OPTIONS)[number];
+
+/**
+ * Query parameters of `GET /api/pets/mine`. The owner is always the signed-in
+ * user; search, status, sort and paging work as in PetListQuery.
+ */
+export type MyPetsQuery = {
+  search?: string;
+  status?: PetStatus;
+  sort?: MyPetsSort;
   page?: number;
   pageSize?: number;
 };

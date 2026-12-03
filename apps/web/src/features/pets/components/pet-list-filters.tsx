@@ -174,21 +174,22 @@ const PetMoreFilters = ({ params, onChange }: FiltersProps) => {
   );
 };
 
-type ActiveFilterListProps = {
-  filters: ActiveFilter[];
-  onRemove: (filter: ActiveFilter) => void;
+type ActiveFilterListProps<Params> = {
+  filters: ActiveFilter<Params>[];
+  onRemove: (filter: ActiveFilter<Params>) => void;
   onClearAll: () => void;
 };
 
 /**
  * The active filters as removable chips, so filters inside the closed
  * "More filters" panel stay visible. "Clear all" appears for two or more.
+ * Used by the public list and "My pets" (`Params` is that page's URL state).
  */
-const ActiveFilterList = ({
+const ActiveFilterList = <Params,>({
   filters,
   onRemove,
   onClearAll,
-}: ActiveFilterListProps) => {
+}: ActiveFilterListProps<Params>) => {
   const { t } = useTranslation('pets');
 
   if (filters.length === 0) {

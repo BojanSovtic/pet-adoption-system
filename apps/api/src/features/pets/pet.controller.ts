@@ -1,17 +1,16 @@
 import mongoose from 'mongoose';
 import type { NextFunction, Request, Response } from 'express';
 
-import { PET_IMAGE_MAX_COUNT } from '@pet-adoption/models';
+import { isPetEditable, PET_IMAGE_MAX_COUNT } from '@pet-adoption/models';
 
 import {
   addPetImages,
   createPet,
   deleteOwnedPet,
   getPetById,
-  isPetOwnedBy,
+  isPetEditableBy,
   listPets,
   listPetsByOwner,
-  petExists,
   petImageKeys,
   removePetImageById,
   removePetImages,
@@ -19,7 +18,7 @@ import {
   setPetImage,
   updateOwnedPet,
 } from './pet.service';
-import { ownerPetsQuerySchema, petListQuerySchema } from './pet.schema';
+import { myPetsQuerySchema, petListQuerySchema } from './pet.schema';
 import { processPetImage, tooManyImagesError } from './pet-image';
 import { PetModel } from './pet.model';
 import { toPetView } from './pet-view';
@@ -29,6 +28,7 @@ import { parseInput } from '../../core/middleware/validate';
 import { deleteStoredFileQuietly } from '../../core/storage';
 import {
   BadRequestError,
+  ConflictError,
   ForbiddenError,
   NotFoundError,
 } from '../../core/errors/app-error';
@@ -44,12 +44,29 @@ const getPetId = (req: Request): string => {
 /**
  * Called when an owner-scoped query matched nothing. Pets are public, so
  * telling "not yours" apart from "doesn't exist" reveals nothing private.
+ * Ownership is checked first: only the owner learns that an adopted pet is
+ * read-only (409 PET_ADOPTED, see `isPetEditable`).
  */
-const throwNotOwnedError = async (petId: string): Promise<never> => {
-  if (await petExists(petId)) {
+const throwNotEditableError = async (
+  petId: string,
+  userId: string,
+): Promise<never> => {
+  const pet = await PetModel.findById(petId).select('owner status').lean();
+
+  if (!pet) {
+    throw new NotFoundError('PET_NOT_FOUND');
+  }
+
+  if (!pet.owner?.equals(userId)) {
     throw new ForbiddenError('NOT_PET_OWNER');
   }
 
+  if (!isPetEditable(pet)) {
+    throw new ConflictError('PET_ADOPTED');
+  }
+
+  // Not reachable in practice ("adopted" is final, and a deleted pet fails
+  // the first check); answer as if the pet were missing.
   throw new NotFoundError('PET_NOT_FOUND');
 };
 
@@ -65,14 +82,15 @@ export const getPetsController = async (
 
 /**
  * GET /api/pets/mine: the signed-in user's own pets, all statuses and hidden
- * ones included. The owner is the session user; nothing in the request can
- * select another user's pets.
+ * ones included, with an optional name search, status filter and sort. The
+ * owner is the session user; nothing in the request can select another
+ * user's pets.
  */
 export const getMyPetsController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const query = parseInput(ownerPetsQuerySchema, req.query);
+  const query = parseInput(myPetsQuerySchema, req.query);
   const page = await listPetsByOwner(getAuthenticatedUserId(req), query, 'all');
 
   res.json({ ...page, items: page.items.map(toPetView) });
@@ -130,7 +148,7 @@ export const updatePetController = async (
   );
 
   if (!pet) {
-    return throwNotOwnedError(petId);
+    return throwNotEditableError(petId, getAuthenticatedUserId(req));
   }
 
   res.json(toPetView(pet));
@@ -144,7 +162,7 @@ export const deletePetController = async (
   const deleted = await deleteOwnedPet(petId, getAuthenticatedUserId(req));
 
   if (!deleted) {
-    return throwNotOwnedError(petId);
+    return throwNotEditableError(petId, getAuthenticatedUserId(req));
   }
 
   // After the transaction: a file can't be "un-deleted" if it rolled back.
@@ -154,9 +172,9 @@ export const deletePetController = async (
 };
 
 /**
- * Runs before the upload is parsed, so a non-owner's request is rejected
- * without reading (up to 5 MB of) the file. The service checks ownership
- * again in its update query.
+ * Runs before the upload is parsed, so a request from a non-owner, or for an
+ * adopted pet, is rejected without reading (up to 5 MB of) the file. The
+ * service checks both again in its update query.
  */
 export const requirePetOwner = async (
   req: Request,
@@ -164,13 +182,10 @@ export const requirePetOwner = async (
   next: NextFunction,
 ): Promise<void> => {
   const petId = getPetId(req);
+  const userId = getAuthenticatedUserId(req);
 
-  if (!(await petExists(petId))) {
-    throw new NotFoundError('PET_NOT_FOUND');
-  }
-
-  if (!(await isPetOwnedBy(petId, getAuthenticatedUserId(req)))) {
-    throw new ForbiddenError('NOT_PET_OWNER');
+  if (!(await isPetEditableBy(petId, userId))) {
+    return throwNotEditableError(petId, userId);
   }
 
   next();
@@ -191,7 +206,7 @@ export const uploadPetImageController = async (
   const pet = await setPetImage(petId, getAuthenticatedUserId(req), image);
 
   if (!pet) {
-    return throwNotOwnedError(petId);
+    return throwNotEditableError(petId, getAuthenticatedUserId(req));
   }
 
   res.json(toPetView(pet));
@@ -205,7 +220,7 @@ export const deletePetImageController = async (
   const pet = await removePetImages(petId, getAuthenticatedUserId(req));
 
   if (!pet) {
-    return throwNotOwnedError(petId);
+    return throwNotEditableError(petId, getAuthenticatedUserId(req));
   }
 
   res.json(toPetView(pet));
@@ -253,7 +268,7 @@ export const addPetImagesController = async (
   const pet = await addPetImages(petId, getAuthenticatedUserId(req), files);
 
   if (!pet) {
-    return throwNotOwnedError(petId);
+    return throwNotEditableError(petId, getAuthenticatedUserId(req));
   }
 
   res.json(toPetView(pet));
@@ -277,7 +292,7 @@ export const deletePetImageByIdController = async (
   );
 
   if (!pet) {
-    return throwNotOwnedError(petId);
+    return throwNotEditableError(petId, getAuthenticatedUserId(req));
   }
 
   res.json(toPetView(pet));
@@ -302,7 +317,7 @@ export const setMainPetImageController = async (
   );
 
   if (!pet) {
-    return throwNotOwnedError(petId);
+    return throwNotEditableError(petId, getAuthenticatedUserId(req));
   }
 
   res.json(toPetView(pet));

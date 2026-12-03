@@ -39,6 +39,7 @@
     "ALREADY_APPLIED": "Zahtev za ovog ljubimca je već poslat.",
     "INVALID_STATUS_TRANSITION": "O ovom zahtevu je već odlučeno ili je povučen.",
     "PET_HAS_ACTIVE_APPLICATIONS": "Ovaj ljubimac ima otvorene ili prihvaćene zahteve i ne može se obrisati.",
+    "PET_ADOPTED": "Ovaj ljubimac je udomljen, pa se njegov oglas više ne može menjati.",
     "APPLICATION_NOT_FOUND": "Zahtev nije pronađen.",
     "INVALID_APPLICATION_ID": "ID zahteva nije ispravan.",
     "NOT_APPLICANT": "To može samo podnosilac zahteva.",

@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   DEFAULT_PET_PROFILE,
+  isPetEditable,
   PET_AGE_MAX,
   PET_ALONE_TIME_VALUES,
   PET_BREED_MAX_LENGTH,
@@ -227,6 +228,14 @@ const PetFormPage = () => {
       return { pet, imageError: null };
     },
 
+    onError: async (error) => {
+      // The pet was adopted after the form opened: refresh it, which swaps
+      // the form for the read-only message.
+      if (error instanceof ApiError && error.code === 'PET_ADOPTED') {
+        await queryClient.invalidateQueries({ queryKey: petQueryKeys.all });
+      }
+    },
+
     onSuccess: async ({ pet, imageError }) => {
       // Every list page and this pet's detail may have changed.
       await queryClient.invalidateQueries({ queryKey: petQueryKeys.all });
@@ -363,6 +372,22 @@ const PetFormPage = () => {
         <Button asChild variant="outline">
           <Link to={`/pets/${existingPet._id}`} state={location.state}>
             {t('form.cancel')}
+          </Link>
+        </Button>
+      </section>
+    );
+  }
+
+  // A direct link or an old tab: adopted pets are read-only. Also shown after
+  // a save refused with PET_ADOPTED, which refreshes the pet (see onError).
+  if (existingPet && !isPetEditable(existingPet)) {
+    return (
+      <section className="space-y-4">
+        <p role="alert">{t('adoptedReadOnly')}</p>
+
+        <Button asChild variant="outline">
+          <Link to={`/pets/${existingPet._id}`} state={location.state}>
+            {t('backToPet')}
           </Link>
         </Button>
       </section>
