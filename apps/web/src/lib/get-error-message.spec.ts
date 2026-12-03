@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { i18n, resources } from '../i18n/config';
 import { ApiError } from './api-client';
 import { getErrorMessage, getFieldErrors } from './get-error-message';
+
+// A limit other than the real one (5): the message must follow the shared
+// constant, not a number written into the translations.
+vi.mock('@pet-adoption/models', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@pet-adoption/models')>()),
+  UNANSWERED_MESSAGES_LIMIT: 3,
+}));
 
 describe('getErrorMessage', () => {
   it('translates a known API error code', () => {
@@ -14,6 +22,38 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(new ApiError(418, 'TEAPOT'), 'Fallback')).toBe(
       'Fallback',
     );
+  });
+
+  it('shows the configured unanswered-message limit, in both languages', async () => {
+    const error = new ApiError(409, 'UNANSWERED_MESSAGES_LIMIT');
+
+    expect(getErrorMessage(error)).toMatch(
+      /^You have 3 messages still waiting for a reply\./,
+    );
+
+    await i18n.changeLanguage('sr');
+    try {
+      // 3 takes the Serbian "few" form.
+      expect(getErrorMessage(error)).toMatch(
+        /^Imaš 3 poruke koje još čekaju odgovor\./,
+      );
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('has no limit written into the translations', () => {
+    for (const language of ['en', 'sr'] as const) {
+      const messages = Object.entries(resources[language].common.errors)
+        .filter(([key]) => key.startsWith('UNANSWERED_MESSAGES_LIMIT'))
+        .map(([, text]) => text);
+
+      expect(messages.length, language).toBeGreaterThan(0);
+      for (const text of messages) {
+        expect(text).toContain('{{count}}');
+        expect(text).not.toMatch(/\d/);
+      }
+    }
   });
 
   it('uses the generic message for non-API errors', () => {

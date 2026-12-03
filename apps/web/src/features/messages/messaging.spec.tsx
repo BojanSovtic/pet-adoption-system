@@ -329,7 +329,7 @@ describe('ConversationPage', () => {
 
     const alert = (await screen.findByRole('alert')).textContent;
     // The number matches the API's limit, and replying stays possible.
-    expect(alert).toContain(`${UNANSWERED_MESSAGES_LIMIT} messages`);
+    expect(alert).toContain(`You have ${UNANSWERED_MESSAGES_LIMIT} message`);
     expect(alert).toContain('once someone answers you');
     expect(alert).toContain('Replying to messages you');
     expect((field as HTMLTextAreaElement).value).toBe('Any news?');
@@ -337,7 +337,9 @@ describe('ConversationPage', () => {
     await i18n.changeLanguage('sr');
     try {
       expect(
-        await screen.findByText(/Imaš 5 poruka koje još čekaju/),
+        await screen.findByText(
+          new RegExp(`^Imaš ${UNANSWERED_MESSAGES_LIMIT} poruk`),
+        ),
       ).toBeTruthy();
     } finally {
       await i18n.changeLanguage('en');
