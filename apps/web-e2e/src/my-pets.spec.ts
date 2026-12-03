@@ -126,23 +126,25 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(/\/my-pets\?status=adopted&sort=name$/);
     await expect(petLinks).toHaveText([pepper.name]);
 
-    // The adopted pet can't be edited, and the page says why.
+    // The adopted pet can't be edited or deleted, and the page says why.
+    const adoptedHint = page.getByText(
+      "Adopted: an application was accepted, so this listing can't be edited or deleted.",
+    );
     const edit = page.getByRole('button', {
       name: new RegExp(`^Edit\\W*${pepper.name}$`),
     });
     await expect(edit).toBeDisabled();
-    await expect(
-      page.getByText(
-        "Adopted: an application was accepted, so this listing can't be edited or deleted.",
-      ),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    await expect(adoptedHint).toBeVisible();
 
-    // The filters survive opening a pet and coming back.
+    // The pet page applies the same rule; the filters survive coming back.
     await petLinks.first().click();
     await expect(
       page.getByRole('heading', { name: pepper.name, level: 1 }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit pet' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    await expect(adoptedHint).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/my-pets\?status=adopted&sort=name$/);
     await expect(petLinks).toHaveText([pepper.name]);

@@ -162,28 +162,58 @@ describe('PetDetailsPage', () => {
     expect(screen.queryByText(/You can still apply/)).toBeNull();
   });
 
-  it('shows edit and delete to the owner', async () => {
+  it('shows edit and delete to the owner of an available pet', async () => {
     renderAt('/pets/pet-1', owner);
 
     expect(await screen.findByRole('link', { name: 'Edit pet' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    const remove = screen.getByRole('button', {
+      name: 'Delete',
+    }) as HTMLButtonElement;
+    expect(remove.disabled).toBe(false);
+    expect(remove.hasAttribute('aria-describedby')).toBe(false);
+
+    // The existing confirmation still opens.
+    fireEvent.click(remove);
+    expect(
+      await screen.findByRole('button', { name: 'Yes, delete' }),
+    ).toBeTruthy();
   });
 
-  it('tells the owner why an adopted pet cannot be edited', async () => {
+  const describedBy = (element: HTMLElement) =>
+    document.getElementById(element.getAttribute('aria-describedby') ?? '')
+      ?.textContent;
+
+  it('disables Delete for a pending pet and says why, keeping Edit', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, status: 'pending' });
+    renderAt('/pets/pet-1', owner);
+
+    expect(await screen.findByRole('link', { name: 'Edit pet' })).toBeTruthy();
+    const remove = screen.getByRole('button', {
+      name: 'Delete',
+    }) as HTMLButtonElement;
+    expect(remove.disabled).toBe(true);
+    expect(describedBy(remove)).toBe(
+      "Can't be deleted while applications are waiting for your decision.",
+    );
+  });
+
+  it('disables Edit and Delete for an adopted pet and says why', async () => {
     vi.mocked(getPet).mockResolvedValue({ ...pet, status: 'adopted' });
     renderAt('/pets/pet-1', owner);
 
     const edit = (await screen.findByRole('button', {
       name: 'Edit pet',
     })) as HTMLButtonElement;
+    const remove = screen.getByRole('button', {
+      name: 'Delete',
+    }) as HTMLButtonElement;
     expect(edit.disabled).toBe(true);
+    expect(remove.disabled).toBe(true);
     expect(screen.queryByRole('link', { name: 'Edit pet' })).toBeNull();
-    expect(
-      document.getElementById(edit.getAttribute('aria-describedby') ?? '')
-        ?.textContent,
-    ).toBe(
-      "Adopted pets can't be edited: the listing stays as the applicants saw it.",
+    expect(describedBy(edit)).toBe(
+      "Adopted: an application was accepted, so this listing can't be edited or deleted.",
     );
+    expect(describedBy(remove)).toBe(describedBy(edit));
   });
 
   it.each([

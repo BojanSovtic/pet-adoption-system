@@ -25,6 +25,10 @@
   "backToPets": "Nazad na ljubimce",
   "backToPet": "Nazad na ljubimca",
   "adoptedReadOnly": "Udomljeni ljubimci se ne mogu menjati: oglas ostaje onakav kakav su ga videli podnosioci zahteva.",
+  "ownerActions": {
+    "pending": "Ne može se obrisati dok zahtevi čekaju tvoju odluku.",
+    "adopted": "Udomljen: zahtev je prihvaćen, pa se ovaj oglas ne može menjati ni obrisati."
+  },
   "notFound": "Ljubimac nije pronađen",
   "searchPlaceholder": "Pretraži ljubimce po imenu...",
   "filterBySpecies": "Filtriraj po vrsti",
@@ -263,10 +267,6 @@
     "pagination": "Strane mojih ljubimaca",
     "edit": "Izmeni",
     "hidden": "Sakrili su ga administratori sajta. Drugi ne vide ovaj oglas.",
-    "cannotDelete": {
-      "pending": "Ne može se obrisati dok zahtevi čekaju tvoju odluku."
-    },
-    "adoptedReadOnly": "Udomljen: zahtev je prihvaćen, pa se ovaj oglas ne može menjati ni obrisati.",
     "noMatches": "Nijedan tvoj ljubimac ne odgovara pretrazi i filterima.",
     "noMatchesHint": "Probaj drugo ime, izaberi drugi status ili obriši filtere."
   },

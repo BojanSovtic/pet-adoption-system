@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, PawPrint, SearchX, TriangleAlert } from 'lucide-react';
-import { isPetEditable, type Pet } from '@pet-adoption/models';
+import type { Pet } from '@pet-adoption/models';
 
 import { StateMessage } from '@/components/state-message';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,55 @@ import { PetLifestyle } from '../components/pet-lifestyle';
 import { PetStatusBadge } from '../components/pet-status-badge';
 import { isPetOwner } from '../utils/is-pet-owner';
 import { getPetListReturnPath } from '../utils/pet-list-params';
+import { getPetOwnerActions } from '../utils/pet-owner-actions';
+
+/**
+ * Edit and Delete for the owner, disabled with the reason when the pet's
+ * status rules them out: the same rule and wording as "My pets". The API
+ * still decides.
+ */
+const OwnerActions = ({
+  pet,
+  listReturnState,
+}: {
+  pet: Pet;
+  /** Passed on to the edit page, so "Back to pets" still works after a save. */
+  listReturnState: unknown;
+}) => {
+  const { t } = useTranslation('pets');
+  const { canEdit, canDelete, hintKey } = getPetOwnerActions(pet);
+  const hintId = 'owner-actions-hint';
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {canEdit ? (
+          <Button asChild variant="outline">
+            <Link to={`/pets/${pet._id}/edit`} state={listReturnState}>
+              {t('form.editTitle')}
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="outline" disabled aria-describedby={hintId}>
+            {t('form.editTitle')}
+          </Button>
+        )}
+        {canDelete ? (
+          <DeletePetButton pet={pet} />
+        ) : (
+          <Button variant="destructive" disabled aria-describedby={hintId}>
+            {t('delete.button')}
+          </Button>
+        )}
+      </div>
+      {hintKey && (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {t(hintKey)}
+        </p>
+      )}
+    </div>
+  );
+};
 
 /** Returns to the list page, search and filters the pet was opened from. */
 const BackToPets = () => {
@@ -216,34 +265,7 @@ const PetDetailsPage = () => {
           )}
 
           {isOwner && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-2">
-                {isPetEditable(pet) ? (
-                  <Button asChild variant="outline">
-                    <Link to={`/pets/${pet._id}/edit`} state={listReturnState}>
-                      {t('form.editTitle')}
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    disabled
-                    aria-describedby="adopted-read-only-hint"
-                  >
-                    {t('form.editTitle')}
-                  </Button>
-                )}
-                <DeletePetButton pet={pet} />
-              </div>
-              {!isPetEditable(pet) && (
-                <p
-                  id="adopted-read-only-hint"
-                  className="text-sm text-muted-foreground"
-                >
-                  {t('adoptedReadOnly')}
-                </p>
-              )}
-            </div>
+            <OwnerActions pet={pet} listReturnState={listReturnState} />
           )}
 
           <div className="border-t pt-6">

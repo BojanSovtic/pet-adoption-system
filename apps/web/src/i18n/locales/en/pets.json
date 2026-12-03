@@ -24,6 +24,10 @@
   "backToPets": "Back to pets",
   "backToPet": "Back to the pet",
   "adoptedReadOnly": "Adopted pets can't be edited: the listing stays as the applicants saw it.",
+  "ownerActions": {
+    "pending": "Can't be deleted while applications are waiting for your decision.",
+    "adopted": "Adopted: an application was accepted, so this listing can't be edited or deleted."
+  },
   "notFound": "Pet not found",
   "searchPlaceholder": "Search pets by name...",
   "filterBySpecies": "Filter by species",
@@ -255,10 +259,6 @@
     "pagination": "Pages of my pets",
     "edit": "Edit",
     "hidden": "Hidden by the site administrators. Other people can't see this listing.",
-    "cannotDelete": {
-      "pending": "Can't be deleted while applications are waiting for your decision."
-    },
-    "adoptedReadOnly": "Adopted: an application was accepted, so this listing can't be edited or deleted.",
     "noMatches": "None of your pets match your search and filters.",
     "noMatchesHint": "Try a different name, choose another status or clear the filters."
   },

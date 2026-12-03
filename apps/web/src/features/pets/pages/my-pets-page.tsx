@@ -11,7 +11,6 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import {
-  isPetEditable,
   MY_PETS_SORT_OPTIONS,
   PET_STATUSES,
   type MyPetsSort,
@@ -43,6 +42,7 @@ import {
   type MyPetsParams,
 } from '../utils/my-pets-params';
 import type { ActiveFilter } from '../utils/pet-list-params';
+import { getPetOwnerActions } from '../utils/pet-owner-actions';
 
 const gridClassName = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
 const SKELETON_COUNT = 4;
@@ -63,21 +63,15 @@ const AddPetButton = () => {
 
 /**
  * One owned pet: the shared card (status badge, link to the details page)
- * plus Edit and Delete. Pending and adopted pets have open or accepted
- * applications, which the API refuses to delete, and adopted pets are
- * read-only (`isPetEditable`), so those buttons are disabled with the reason.
- * The API still decides (it answers 409 if the status changed meanwhile).
+ * plus Edit and Delete, disabled with the reason when the pet's status rules
+ * them out (`getPetOwnerActions`, the same rule as the pet page). The API
+ * still decides (it answers 409 if the status changed meanwhile).
  */
 const MyPetItem = ({ pet }: { pet: Pet }) => {
   const { t } = useTranslation('pets');
-  const canEdit = isPetEditable(pet);
-  const canDelete = pet.status === 'available';
+  const { canEdit, canDelete, hintKey } = getPetOwnerActions(pet);
   const hintId = `actions-hint-${pet._id}`;
-  const hint = !canEdit
-    ? t('myPets.adoptedReadOnly')
-    : !canDelete
-      ? t('myPets.cannotDelete.pending')
-      : undefined;
+  const hint = hintKey && t(hintKey);
 
   return (
     <div className="flex h-full flex-col gap-3">
