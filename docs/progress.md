@@ -1,6 +1,18 @@
 # Progress
 
-_Last updated: 2026-12-04, after the F1 privacy follow-up (on `develop`). Earlier: 2026-12-02, after the release with email confirmation and React Router 7 and the replacement of the live demo data. `master` = `d865c9d` (PR #5), not yet tagged (`v1.1.0` is `e158a4f`). Earlier dated entries are in the Git history of this file._
+_Last updated: 2026-12-04, after the final documentation and architecture audit (`develop` at `dca24dd`). Earlier: the F1 privacy follow-up the same day, and 2026-12-02, the release with email confirmation and React Router 7 and the replacement of the live demo data. `master` = `d865c9d` (PR #5), tagged `v1.2.0`. Earlier dated entries are in the Git history of this file._
+
+## At a glance
+
+| State                                        | Items                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Released and live** (`v1.2.0`, 2026-12-02) | Everything up to email confirmation: browsing, accounts, listings with photos, applications, messaging, profiles, administration and audit log                                                                                                                                                  |
+| **Done on `develop`, not released**          | Form validation on blur; pet discovery (filters, sorts, listing dates); pet location; My pets search and read-only adopted pets; header and account menu layout; demo conversations, unanswered-message limit and in-app notifications; admin list paging and owner filter; privacy notice (F1) |
+| **Pending verification**                     | F1 privacy: the signed-in browser check and the Brevo tracking settings (Next steps, item 7); real Brevo delivery; the live-site checks under "Not yet done"                                                                                                                                    |
+| **Open decisions**                           | D4 retention periods (applications, messages, suspended accounts, backups); D5, D6; B6 password reset before real users ([production-readiness.md](production-readiness.md))                                                                                                                    |
+| **Deliberately deferred**                    | See "Optional future ideas" at the end: nothing there is planned                                                                                                                                                                                                                                |
+
+The project is in **feature freeze / maintenance mode** (see "Phase" below): only fixes for clear demo, security or usability problems, unless the owner approves an exception.
 
 ## Status
 
@@ -46,7 +58,7 @@ Rules are in [requirements.md](requirements.md); structure and flows in [archite
 - **Messaging and profiles:** one conversation per pet and interested user, visible only to the two participants; a limit of 5 unanswered messages; in-app notifications (bell in the header) for messages and application events; public profiles with name, join date and listed pets (signed-in users only).
 - **Administration:** admin role (first admin via `pnpm admin:grant`), user suspension, hiding listings, read-only application oversight, statistics, and a hash-chained audit log checked by `pnpm audit:verify`.
 - **Cross-cutting:** English and Serbian UI; stable API error codes translated in the web app; route error boundaries; structured JSON logs with request ids; `/api/health` and `/api/ready`; security headers; per-user and per-IP write limits.
-- **Environments:** local development, Docker QA (`pnpm qa:*`) and E2E (README, "Running the app").
+- **Environments:** local development, Docker QA (`pnpm qa:*`) and E2E (README, "Running locally").
 - **Tests:** API (Vitest + Supertest, in-memory replica set), web (Vitest + Testing Library), E2E (Playwright against a production build, including axe WCAG A/AA scans of representative pages with a Markdown report and annotated screenshots, added 2026-11-26); CI runs a production dependency audit, lint, typecheck, tests, builds and E2E.
 
 ## Open issues
@@ -69,7 +81,7 @@ Deployment and launch blockers, recommendations and decisions D1–D6 are in [pr
 
 Recorded so they aren't rediscovered; none blocks deployment.
 
-- **Nx:** module boundaries aren't enforced (`depConstraints` allow `*` → `*`; `web` and `web-e2e` have no tags). With one shared library the risk is small; add `scope:web` / `type:app` tags and real constraints when a second library appears. Leftover generated config: the `nx-release-publish` target on the API, `@nx/react/router-plugin` in `nx.json` (the web app is a Vite SPA, not React Router framework mode), and dev dependencies that may be unused (`@babel/*`, `@swc/*`, `ts-node`). Check each before removing.
+- **Nx** (re-checked 2026-12-04, [architecture.md](architecture.md) §7): tag constraints allow `*` → `*`, but cross-project relative imports fail lint, deep imports fail on the library's `exports`, and undeclared workspace packages don't resolve (pnpm). The real gap is the `e2e` target's cache: it doesn't depend on `web` or `api`, so locally use `--skip-nx-cache` after changing them (fix proposed, not applied: `implicitDependencies`). Leftover generated config (harmless): `docker:build` and `nx-release-publish` on the API, `@nx/react/router-plugin`, `customConditions`, and dev dependencies that may be unused (`@babel/*`, `@swc/*`, `ts-node`). Check each before removing.
 - **Web:** `features/auth/utils/set-current-user.ts` imports every feature's query keys, so `auth` and the other features import each other. It works; if it grows, move identity-change cache clearing into `app/` or give per-user keys a common prefix. API modules are one file per endpoint in `pets` and one file per feature elsewhere; leave as is unless a feature is reworked. The largest page, `pet-form-page.tsx` (~590 lines), is the first candidate for extracting a hook if it changes again.
 - **API:** organised into `features/`, `core/` and `scripts/` (architecture.md §2c). `MAX_PAGE` and the `page`/`pageSize` fields are repeated in four `*.schema.ts` files; kept on purpose, because the defaults and limits differ per list and each schema reads on its own. `pet.controller.ts` queries `PetModel` directly once (`requirePetImageCapacity`). The admin application list (`listAllApplications`) stays in `application.service.ts` on purpose: it shares that file's projections and summary mappers with the applicant and owner lists, just as `listAdminPets` builds on `listPets`. The feature that owns the data owns its queries; admin adds access, audit and extra fields.
 
@@ -77,7 +89,7 @@ Recorded so they aren't rediscovered; none blocks deployment.
 
 **Before the announcement (the owner's final check):**
 
-1. Tag the release on `origin/master` (`v1.2.0`; deployment.md "Releasing", step 3).
+1. ~~Tag the release on `origin/master`~~: `v1.2.0` = `d865c9d`, on `origin` (checked 2026-12-04).
 2. A fresh Atlas backup of the current data (see "Not yet done" above).
 3. One real confirmation email through Brevo with a plus address, if not done yet (from the owner's own address, so it may land in spam); then the link opens `/verify-email`.
 4. In the browser: sign in as a demo account; the listing shows two "Rex" (Ana's and the adopted smoke-test listing), by design.
@@ -108,7 +120,7 @@ Recorded so they aren't rediscovered; none blocks deployment.
 2. **Off-machine copy of the backups:** an encrypted `.7z` (AES-256, `-mhe=on`) to a personal cloud account or a USB drive kept apart from the PC.
 3. Remaining checks on the live site: photo deletion in Cloudinary, the per-IP limit, and optionally the 403 for a signed-in non-admin (with a second account).
 4. ~~Document the managed deployment in the repository~~: done 2026-11-25 as deployment.md "Live demo" (releases, smoke test, rollback, backup and restore drill); production-readiness.md now points to it.
-5. Automate backups (nightly, encrypted, off-site) plus a Cloudinary export. Then the demo polish: a cold-start hint, a demo notice, demo listings, README screenshots.
+5. Automate backups (nightly, encrypted, off-site) plus a Cloudinary export. Then the demo polish: a cold-start hint, a demo notice, demo listings, README screenshots (placeholders and the shot list are in the README source, 2026-12-04; the owner captures them).
 6. Before inviting real users: a decision on B6 (password reset). B5 (privacy notice) is done on `develop` (2026-12-04).
 
 Before every release, take a manual backup (M10) first.
@@ -118,3 +130,13 @@ Before every release, take a manual backup (M10) first.
 - **MongoDB must be a replica set.** `docker compose up -d` runs a single-node set `rs0` on host port 27018; its health check initialises it on the first start. Docker Desktop must be running before the API starts.
 - **Leftovers from removed environments** (the old Docker app stack and demo environment, removed 2026-10-28) may still exist locally: the database `pet-adoption-demo`, `tmp/demo-uploads/`, the volume `pet-adoption-system_uploads_data` and old `pet-adoption-api` / `pet-adoption-web` containers. Remove them by hand if wanted (`docker compose down --remove-orphans`, without `-v`).
 - **`env.ts` resolves `.env` relative to the working directory.** Nx loads `apps/api/.env` into its tasks, E2E starts the API from the repo root, and Docker passes variables directly, so every documented workflow works; a file-relative path would differ between `src/` and the bundle.
+
+## Optional future ideas (not planned)
+
+Recorded so they aren't rediscussed from scratch. None is committed work; each needs the owner's approval as an exception to the freeze. Required items before real users (B6, D4) are in [production-readiness.md](production-readiness.md), not here.
+
+- **Email confirmation on registration:** done (released 2026-12-02); only real Brevo delivery is unverified (Next steps, item 3).
+- **Cookie-consent banner: not needed for the current app.** F1 found one strictly necessary cookie (`sid`, set only on sign-in or registration), the `language` preference in local storage, and no analytics, advertising or third-party scripts; the privacy notice describes both. A banner would only become necessary if something non-essential is added (analytics, embedded maps or videos, a third-party CAPTCHA). Small optional refinement: write `language` only when the user picks a language (today it is written on the first visit).
+- **reCAPTCHA (or another CAPTCHA): not recommended now.** Registration and sign-in already have per-IP and per-IP+email rate limits, new accounts per IP and day, and confirmed email before posting, applying or messaging. reCAPTCHA would load Google scripts and cookies on the auth pages, which would need a privacy-notice update and probably consent. If bot sign-ups ever appear, a privacy-friendlier option (e.g. Cloudflare Turnstile) is the one to evaluate first.
+- **Product ideas from earlier lists:** password reset (B6, required before real users), email notifications, self-service account deletion and data export, reporting listings or accounts, blocking in messaging, per-conversation unread markers, favourites, OAuth sign-in, UX batches B–D ([ux-benchmark.md](ux-benchmark.md)).
+- **Engineering ideas:** the Nx `e2e` cache fix ([architecture.md](architecture.md) §7), code splitting, a shared rate-limit store (only for several API instances), scheduled `audit:verify`, building images in CI.

@@ -1,8 +1,10 @@
 # Architecture
 
-Diagrams of the **current** implementation (last reviewed against the code on 2026-11-16). For user-facing rules, see [requirements.md](requirements.md); for status and open issues, see [progress.md](progress.md); for the hosted demo, see §6 "Hosted demo"; for the self-hosted alternative, see [deployment.md](deployment.md); for conventions, see [../CLAUDE.md](../CLAUDE.md).
+Diagrams of the **current** implementation (reviewed against the code on 2026-11-16; §1, §2a, §2b, §5 "Messages and notifications", §6 "Docker QA stack" and §7 re-checked on 2026-12-04). For user-facing rules, see [requirements.md](requirements.md); for status and open issues, see [progress.md](progress.md); for the hosted demo, see §6 "Hosted demo"; for the self-hosted alternative, see [deployment.md](deployment.md); for conventions, see [../CLAUDE.md](../CLAUDE.md).
 
-Legend: every diagram shows implemented behavior. Dashed arrows in §1 are build-time type imports; in §2b they are error paths.
+Legend: every diagram shows implemented behavior. Dashed arrows in §1 and §7 are build-time imports; in §2b they are error paths.
+
+Reading order for a newcomer: §1 (what runs where), §7 (how the Nx workspace is split), §2a and §2b (one request from the page to the database), §3 (sessions and roles), §5 (the adoption and messaging workflows), §6 (the environments).
 
 ## 1. System architecture
 
@@ -20,7 +22,7 @@ flowchart LR
   browser(["Browser"])
   operator(["Operator with server access"])
   cli["pnpm admin:grant / admin:revoke / users:verify / audit:verify<br/>apps/api/src/scripts/"]
-  mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>notifications, adminaudits, auditchainheads,<br/>rolechangeguards")]
+  mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>notifications, emailverificationtokens,<br/>adminaudits, auditchainheads,<br/>rolechangeguards")]
 
   browser -- "loads SPA" --> web
   browser -- "axios /api/*<br/>JSON + sid cookie<br/>(withCredentials, CORS)" --> api
@@ -60,36 +62,58 @@ flowchart LR
 
 ## 2. Request lifecycle
 
-Example: saving the edit form (`PUT /api/pets/:id`). The other pages follow the same path, using `useQuery` for reads.
-
 ### 2a. Frontend
+
+**Layers.** Every page uses the same path to the API. Data is fetched in components with TanStack Query; React Router only chooses the page.
+
+```mermaid
+flowchart LR
+  router["app/router.tsx<br/>URL → page component<br/>(no loaders or actions)"]
+  page["features/*/pages + components<br/>rendering, local state,<br/>forms (useFormValidation + zod)"]
+  tq["TanStack Query<br/>useQuery / useMutation<br/>cache keyed by the query-key factories"]
+  qc["app/query-client.ts<br/>retry only network/5xx,<br/>global error toast,<br/>UNAUTHENTICATED → signed out"]
+  fn["features/*/api<br/>one async function per endpoint<br/>+ the feature's query-key factory"]
+  http["lib/api-client.ts (axios)<br/>baseURL = VITE_API_URL, cookie sent,<br/>every failure → ApiError"]
+  api(["Express API /api/*"])
+  models["@pet-adoption/models<br/>types, limits, state machines"]
+
+  router --> page --> tq --> fn --> http --> api
+  qc -. "policy for every<br/>query and mutation" .-> tq
+  page -. "which actions to show<br/>(state machines, isPetEditable)" .-> models
+  fn -. "request and response types" .-> models
+```
+
+- **Pages and components** call `useQuery` / `useMutation` directly with the feature's API functions; `hooks/` holds only queries several components share (`useCurrentUser`, `usePendingApplicationCount`, ...). Components never import axios; they import `ApiError` only to check error codes.
+- **The current user** is the query `['auth', 'me']`. Every identity change (sign-in, sign-out, a 401, suspension) goes through `setCurrentUser` (`features/auth/utils/set-current-user.ts`), which also removes every per-user cache.
+
+**Example: saving the pet edit form** (`PUT /api/pets/:id`, `features/pets/pages/pet-form-page.tsx`).
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor User
-  participant Page as PetFormPage<br/>(route /pets/:id/edit)
-  participant TQ as TanStack Query<br/>useMutation
-  participant Client as http (axios instance)
+  participant Page as PetFormPage<br/>(/pets/:id/edit)
+  participant V as useFormValidation<br/>(petFormSchema)
+  participant M as useMutation
+  participant Fn as features/pets/api<br/>(updatePet, photo calls)
   participant API as Express API
 
-  User->>Page: submit form
-  Page->>Page: zod petFormSchema.safeParse
-  alt client validation fails
-    Page-->>User: field errors (translated), no request
+  User->>Page: submit
+  Page->>V: validateForSubmit()
+  alt invalid
+    V-->>User: every invalid field shows its error, the first is focused, no request
   else valid
-    Page->>TQ: mutation.mutate(full pet)
-    TQ->>Client: updatePet(id, input)
-    Client->>API: PUT /api/pets/:id (JSON, withCredentials)
-    API-->>Client: 200 Pet  or  4xx/5xx { code, details? }
-    alt success
-      Client-->>TQ: Pet
-      TQ->>TQ: onSuccess: invalidate ['pets'] and ['pets', id]
-      TQ-->>User: toast + navigate to /pets/:id
-    else error
-      Client-->>TQ: throws ApiError { status, code, details }
-      TQ-->>Page: mutation.error
-      Page-->>User: inline message (getErrorMessage) + field errors (getFieldErrors)
+    Page->>M: mutate({ input: full pet, images: photo changes })
+    M->>Fn: updatePet(id, input)
+    Fn->>API: PUT /api/pets/:id (JSON + sid cookie)
+    alt saved
+      M->>Fn: then the photo steps: delete removed, upload new, set main
+      M->>M: invalidate ['pets'] (every list and detail)
+      M-->>User: success toast (or a photo-failure toast), then navigate to /pets/:id
+    else 4xx / 5xx { code, details? }
+      Fn-->>M: throws ApiError { status, code, details }
+      M-->>Page: mutation.error (meta.skipGlobalErrorToast: no global toast)
+      Page-->>User: inline message (getErrorMessage) + server field errors on the fields
     end
   end
 ```
@@ -111,8 +135,9 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   req(["HTTP request"]) --> reqlog["requestLogger<br/>new random request id → X-Request-Id header,<br/>request context for the logger;<br/>one JSON log line when the response ends"]
-  reqlog -- "/uploads/*" --> files["helmet (CORP cross-origin)<br/>static photo files<br/>(nosniff, immutable cache)"]
-  reqlog --> headers["helmet<br/>CSP default-src 'none', DENY framing,<br/>nosniff, CORP same-origin; no X-Powered-By"]
+  reqlog --> proxy["requireProxySecret<br/>(only with PROXY_SECRET: the hosted demo, §6)<br/>no matching X-Proxy-Secret → 403 PROXY_REQUIRED"]
+  proxy -- "/uploads/*<br/>(local storage only)" --> files["helmet (CORP cross-origin)<br/>static photo files<br/>(nosniff, immutable cache)"]
+  proxy --> headers["helmet<br/>CSP default-src 'none', DENY framing,<br/>nosniff, CORP same-origin; no X-Powered-By"]
   headers --> cors["cors<br/>origin = CORS_ORIGIN, credentials"]
   cors --> origin["requireTrustedOrigin<br/>unsafe method + foreign Origin → 403"]
   origin --> ipwrite["writeIpRateLimit (/api, not GET, not /api/auth)<br/>500 per 10 min per IP → 429 RATE_LIMITED"]
@@ -123,7 +148,7 @@ flowchart TB
   router -- "/api/health" --> health["{ status: 'ok' }"]
   router -- "/api/ready" --> ready["MongoDB ping<br/>→ { status: 'ok' } or 503 DATABASE_UNAVAILABLE"]
   router -- "/api/auth/*" --> rate["rate limiters<br/>(login, register, email verification)"]
-  router -- "GET /api/pets/mine<br/>POST/PUT/DELETE /api/pets/*<br/>all /api/applications/*<br/>POST /api/pets/:id/applications<br/>all /api/conversations/*<br/>POST /api/pets/:id/conversations<br/>GET /api/users/:id[/pets]" --> auth["requireAuth<br/>reads the user (role, suspension) now<br/>missing → 401 UNAUTHENTICATED<br/>suspended → session ended,<br/>403 ACCOUNT_SUSPENDED"]
+  router -- "GET /api/pets/mine<br/>POST/PUT/DELETE /api/pets/*<br/>all /api/applications/*<br/>POST /api/pets/:id/applications<br/>all /api/conversations/*<br/>POST /api/pets/:id/conversations<br/>all /api/notifications/*<br/>GET /api/users/:id[/pets]" --> auth["requireAuth<br/>reads the user (role, suspension) now<br/>missing → 401 UNAUTHENTICATED<br/>suspended → session ended,<br/>403 ACCOUNT_SUSPENDED"]
   auth -- "changes" --> userrate["per-user write limits (user id from the session)<br/>applications / new pets / photo uploads / messages / other changes<br/>burst + daily window → 429 RATE_LIMITED"]
   router -- "/api/admin/* (every path,<br/>router-level)" --> admin["requireAdmin<br/>requireAuth, then role = admin<br/>→ 401 / 403 ADMIN_REQUIRED<br/>+ per-admin rate limits<br/>→ 429 RATE_LIMITED"]
   router -- "GET /api/pets, /api/pets/:id (public)<br/>/api/auth/me, /logout" --> controller
@@ -132,6 +157,8 @@ flowchart TB
   rate --> validate["validateBody(zod)<br/>(POST/PUT with a body only)<br/>→ 400 VALIDATION_FAILED"]
   auth -- "reads" --> validate
   userrate --> validate
+  userrate -- "new pet, apply,<br/>start conversation, reply" --> verified["requireVerifiedEmail<br/>unconfirmed → 403 EMAIL_NOT_VERIFIED"]
+  verified --> validate
   admin --> validate
   validate --> controller["asyncHandler(controller)<br/>checks ids, throws AppError<br/>no owned pet matched → 403 / 404"]
   controller --> service["service<br/>pet.service (owner-scoped queries)<br/>application.service (transactions)<br/>conversation.service (participant-scoped)<br/>auth.service / user.service<br/>admin.service / user-role.service<br/>pet-moderation / admin-audit.service"]
@@ -139,7 +166,7 @@ flowchart TB
   model --> db[("MongoDB")]
   controller --> ok(["JSON response / 201 / 204"])
 
-  cors & origin & ipwrite & json & rate & auth & userrate & admin & validate & controller & notfound -. "next(error)" .-> handler["errorHandler<br/>→ { code, details? }<br/>logs only 500s (with stack and request id)"]
+  proxy & cors & origin & ipwrite & json & rate & auth & userrate & verified & admin & validate & controller & notfound -. "next(error)" .-> handler["errorHandler<br/>→ { code, details? }<br/>logs only 500s (with stack and request id)"]
 ```
 
 - **Logging and request ids.** `requestLogger` runs first. It gives every request a server-generated UUID (returned as `X-Request-Id`; a client-sent one is ignored) and runs the rest of the request in an `AsyncLocalStorage` context, so any log line written while handling it (error handler, storage, audit, readiness) carries the same `requestId`. The logger (`core/logging/logger.ts`) writes one JSON object per line to stdout, with explicitly chosen fields only.
@@ -265,7 +292,7 @@ sequenceDiagram
       C->>DB: endUserSession: delete session document
       C-->>UI: 401 UNAUTHENTICATED (cookie cleared)
     else user exists
-      C-->>UI: 200 public User incl. role (toPublicUser: no passwordHash; missing role → user)
+      C-->>UI: 200 public User incl. role (toPublicUser: no passwordHash, missing role → user)
     end
   end
 
@@ -542,6 +569,43 @@ sequenceDiagram
 - **Concurrency:** the first write locks the pet, so two simultaneous acceptances (or a withdraw racing a reject) can't both act on stale data. MongoDB raises a write conflict, `connection.transaction()` retries the losing transaction, and the retry sees the committed result (409). The unique "one accepted per pet" index is the final guarantee.
 - **The same pattern** (lock the pet, check, write, adjust the pet status) is used for submit, reject and withdraw, so the pet status stays consistent even when the last two pending applications end at the same moment.
 
+### Messages and notifications
+
+Replying in a conversation (`POST /api/conversations/:id/messages`, `sendReply` in `conversation.service.ts`). Starting one from the pet page (`POST /api/pets/:petId/conversations`, `sendMessageAboutPet`) is the same, except that it locks the pet first and applies the pet rules (hidden or missing → 404, own pet → 403, adopted → 409 for a new conversation).
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as Sender (browser)
+  participant API as requireAuth → messageSend limit<br/>→ requireVerifiedEmail → validateBody
+  participant CS as conversation.service
+  participant NS as notification.service
+  participant DB as MongoDB (one transaction)
+  actor R as Recipient (browser)
+
+  S->>API: POST /api/conversations/:id/messages { body }
+  API->>CS: sendReply(id, userId from session, body)
+  CS->>DB: update lastMessage where _id and the sender is a participant
+  alt no match (foreign, guessed or missing id)
+    CS-->>S: 404 CONVERSATION_NOT_FOUND
+  else matched (this write also locks the conversation)
+    opt the sender also wrote the previous message (not an answer)
+      CS->>DB: lockUser(sender), count unanswered messages
+      CS-->>S: 409 UNANSWERED_MESSAGES_LIMIT if 5 already wait
+    end
+    CS->>DB: insert the message
+    CS->>NS: mark the sender's own notification for this conversation read
+    CS->>NS: notifyMessage: upsert one unread notification for the recipient
+    DB-->>CS: commit (or abort: no message, no notification)
+    CS-->>S: 201 message view
+  end
+  Note over R: No push: the bell refetches GET /api/notifications<br/>(30 s stale time, on focus, navigation and opening the panel)
+  R->>R: open the notification → the conversation page
+```
+
+- **Application events** use the same mechanism: `application.service.ts` calls `notifyApplicationEvents` inside the submit, accept and reject transactions (including the automatic rejections when another application is accepted), so a rolled-back change leaves no notification.
+- **What notifications are not:** no email, push or WebSocket delivery, and no per-conversation unread marker; reading a conversation without replying leaves its notification unread (requirements "Known limitations").
+
 ### 5b. Administration
 
 Admins see platform-wide counts, users, pets, applications and the audit log; they change roles, suspend and reinstate users, and hide and restore listings. Applications stay **read-only**: adoption decisions stay with owners and applicants (§5), so admins can't create a second accepted application or skip the pet lock. The application list leaves out the applicant's message.
@@ -582,7 +646,7 @@ sequenceDiagram
   A->>API: role / suspend / reinstate / hide / restore + sid cookie
   API->>API: requireAdmin (role + suspension read now) → rate limit (30 changes / 15 min / admin) → validateBody
   API->>S: { target from URL, actor from session, source: admin-ui }
-  S->>DB: user changes: write the role-change guard first; listings: lock the pet first
+  S->>DB: user changes: write the role-change guard first, listings: lock the pet first
   S->>DB: actor still an active admin? else 403 ADMIN_REQUIRED
   S->>DB: rules (own account, last admin, admin/suspended, target exists)
   S->>DB: apply the change + append the audit entry (same transaction)
@@ -657,21 +721,27 @@ The self-hosted alternative (the same images behind Caddy on one VM, local photo
 ```mermaid
 flowchart LR
   browser(["Browser<br/>http://127.0.0.1:4203"])
+  scripts["pnpm qa:up / ps / logs / down<br/>(qa-compose.ts, never -v)<br/>pnpm qa:seed · pnpm qa:reset"]
 
   subgraph qa["docker-compose.qa.yml (project pet-adoption-qa, network pet-adoption-qa)"]
     direction TB
-    qweb["web: nginx + Vite build<br/>127.0.0.1:4203 → 80"]
-    qapi["api<br/>127.0.0.1:3336 → 3333"]
-    qmongo[("mongodb: own server<br/>database pet-adoption-qa<br/>127.0.0.1:27019 → 27017")]
+    qweb["web: nginx + Vite build<br/>127.0.0.1:4203 → 80<br/>healthy: GET /"]
+    qapi["api (bundle, NODE_ENV=development)<br/>127.0.0.1:3336 → 3333<br/>healthy: GET /api/health<br/>emails → /tmp/pet-adoption-outbox"]
+    qmongo[("mongodb: own server, replica set rs0<br/>database pet-adoption-qa<br/>127.0.0.1:27019 → 27017<br/>healthy: writable primary")]
     qdb[("volumes pet-adoption-qa_mongodb_data,<br/>pet-adoption-qa_mongodb_config")]
     qup[("volume pet-adoption-qa_uploads_data")]
   end
 
   browser -- "loads SPA" --> qweb
-  browser -- "/api/* + /uploads/*" --> qapi
+  browser -- "/api/* + /uploads/*<br/>(VITE_API_URL baked in at build)" --> qapi
   qapi -- "mongodb://mongodb:27017/pet-adoption-qa" --> qmongo
   qmongo --- qdb
   qapi --- qup
+  qweb -. "starts after api is healthy" .-> qapi
+  qapi -. "starts after mongodb is healthy" .-> qmongo
+  scripts -- "docker compose -f … -p pet-adoption-qa" --> qa
+  scripts -- "qa:seed: HTTP to 127.0.0.1:3336/api" --> qapi
+  scripts -- "qa:seed confirms the demo accounts<br/>(users:verify, 127.0.0.1:27019);<br/>qa:reset: docker exec" --> qmongo
 ```
 
 - **Isolation by storage:** a separate MongoDB server and separate volumes, not just a different database name.
@@ -681,7 +751,8 @@ flowchart LR
 - **Bound to `127.0.0.1`:** all three ports. The API's CORS origin is `http://127.0.0.1:4203`, so the QA session cookie (on `127.0.0.1`) never collides with the other environments' cookies on `localhost`.
 - **Scripts:** `pnpm qa:up|ps|logs|down` always pass the QA file and project and refuse options such as `-v`.
   - **`pnpm qa:seed`** seeds exactly `http://127.0.0.1:3336/api`.
-  - **`pnpm qa:reset`** checks the containers' project, volumes and database before emptying the QA data; it never deletes volumes. See `apps/api/src/scripts/qa/qa-config.ts`.
+  - **`pnpm qa:reset`** checks the containers' project, volumes and database before emptying the QA data; it never deletes volumes. See `apps/api/src/scripts/qa/qa-config.ts`. Exactly what it deletes and keeps: README, "Docker QA environment".
+- **`qa:up` doesn't wait for health:** it runs `up -d --build` and returns; `pnpm qa:ps` shows when all three are `healthy`. Compose starts them in order (MongoDB, then the API, then the web), each only after the previous one is healthy.
 
 ### E2E tests
 
@@ -713,3 +784,44 @@ flowchart LR
 - **Sign-in limit:** every test registers or signs in from the same address, so the E2E API raises the per-IP limits on login and register (20 per 15 minutes), new accounts and email confirmations with `AUTH_ATTEMPTS_PER_IP` (`E2E_API_ENV` in `support/config.ts`; read by `core/config/auth-rate-limit.ts`). The API refuses to start with it set when `NODE_ENV=production`; the API tests run with the real limit.
 - **Accessibility scans:** `accessibility.spec.ts` runs axe (`@axe-core/playwright`) on representative pages and states (signed out, signed in, admin; forms with errors, the account menu, a confirmation dialog) with the WCAG 2.0–2.2 A/AA rule tags, and fails on any violation. `support/accessibility.ts` holds the tags and the failure message (one entry per rule, with the elements and a help link). Automated rules cover only part of WCAG; keyboard, screen-reader and zoom checks stay manual.
 - **Accessibility report:** every scan also attaches its results (and, when it found something, full-page screenshots) to the test. Whenever a run includes tests tagged `@a11y`, `support/accessibility-reporter.ts`, added beside the normal reporters, turns them into `apps/web-e2e/test-results/accessibility-report/report.md` with `images/`: a summary, violations and needs-review items per state with WCAG criteria, elements, HTML and fixes, and one screenshot per rule with its elements outlined. The outline is CSS that Playwright applies only while taking the screenshot (`screenshot({ style })`), after the scan. Elements without a visible box, or filling the whole page, are listed but not outlined. `test-results/` is gitignored, emptied by each run, restored by the Nx cache and uploaded by CI on failure.
+
+## 7. Nx workspace and module boundaries
+
+Four Nx projects, found from the pnpm workspace (`pnpm-workspace.yaml`); targets are mostly inferred by the plugins in `nx.json` (`@nx/js/typescript`, `@nx/vite`, `@nx/vitest`, `@nx/eslint`, `@nx/playwright`). The API's build, serve and prune targets are written out in `apps/api/package.json` (`nx` field). `pnpm nx show project <name>` lists a project's final targets; `pnpm nx graph` draws the graph.
+
+```mermaid
+flowchart TB
+  web["@pet-adoption/web · apps/web<br/>tags: none<br/>lint · typecheck · test · build · dev · preview"]
+  api["@pet-adoption/api · apps/api<br/>tags: scope:api<br/>lint · typecheck · test · build · serve · prune"]
+  e2e["@pet-adoption/web-e2e · apps/web-e2e<br/>tags: none<br/>lint · typecheck · e2e"]
+  models["@pet-adoption/models · packages/shared/models<br/>tags: scope:shared, type:data<br/>lint · typecheck"]
+  fn["functions/api/[[path]].ts<br/>Cloudflare Pages Function<br/>(not an Nx project)"]
+
+  web -- "import (workspace:*)" --> models
+  api -- "import (workspace:*), bundled inline" --> models
+  e2e -. "runs by file path: vite build apps/web<br/>(not an import, not in the graph)" .-> web
+  e2e -. "runs by file path: tsx apps/api/src/main.ts,<br/>admin-role.ts (not in the graph)" .-> api
+  fn -. "relative import of<br/>apps/web/src/edge/api-proxy.ts" .-> web
+```
+
+The Nx graph has exactly two edges: `web → models` and `api → models`. The dotted arrows are real dependencies that Nx can't see.
+
+### What is enforced, and by what
+
+| Rule | Enforced by | Checked 2026-12-04 |
+|---|---|---|
+| No relative or absolute path into another project (`../../api/src/...`, `../../../packages/shared/models/src/...`) | `@nx/enforce-module-boundaries` (root `eslint.config.mjs`), run by every project's `lint` target, which CI runs | Probed with ESLint on virtual files: both fail with "Projects cannot be imported by a relative or absolute path" |
+| Only the shared library's entry point (`@pet-adoption/models`), never `@pet-adoption/models/src/...` | The `exports` field in `packages/shared/models/package.json`, which Node, TypeScript (`moduleResolution` bundler/nodenext) and Vite follow; **not** the lint rule | Node's resolver: `ERR_PACKAGE_PATH_NOT_EXPORTED`; ESLint reports nothing |
+| A project imports only the workspace packages it declares (`workspace:*`), so `web` can't import `@pet-adoption/api` | pnpm links only declared workspace packages into each project's `node_modules`; **not** the lint rule | Node's resolver: `MODULE_NOT_FOUND`; ESLint reports nothing |
+| No circular dependencies between projects | The boundary rule | Nothing to find: the graph has no cycle |
+| Constraints by tag (e.g. "shared may not depend on api") | **Nothing.** `depConstraints` is `{ sourceTag: '*', onlyDependOnLibsWithTags: ['*'] }`, and `web` and `web-e2e` have no tags | Config read |
+| The shared library stays free of runtime and framework dependencies | Convention. Its `package.json` declares none, but every package in the root `node_modules` is still resolvable from it | Not enforced |
+| The web app doesn't import server-only packages (`mongoose`, `express`, ...) | Convention, for the same reason | Not enforced |
+| Inside an app: features don't reach into each other's internals; API `core/` imports no feature; `features/<area>/{api,components,hooks,pages,utils}` | Convention (CLAUDE.md, §2c). The boundary rule works between projects, not between folders | A `features/pets` → `features/admin/api` import passes lint |
+
+### Known gaps
+
+- **The `e2e` target is cached on the wrong inputs.** Its inputs are the `web-e2e` files plus its dependencies' production files, and it has no dependencies, so a change only in `apps/web` or `apps/api` leaves the cache key unchanged and `pnpm nx e2e @pet-adoption/web-e2e` can replay an earlier result. Locally, run it with `--skip-nx-cache` after changing either app. CI is unaffected: every run starts with an empty cache (no Nx Cloud, no cached `.nx`). For the same reason `nx affected` wouldn't select E2E for a web or API change; CI uses `run-many`, so this doesn't matter today.
+- **Tags don't constrain anything.** With one shared library the rules that matter are covered by `exports` and pnpm, as shown above.
+- **Generated leftovers:** `docker:build` on the API is an `nx:noop` (the images are built by the Dockerfiles, which run `nx run @pet-adoption/api:prune` and `nx build @pet-adoption/web`), `nx-release-publish` on the API is unused, `@nx/react/router-plugin` in `nx.json` adds nothing (the web app is a Vite SPA, not React Router framework mode), and `customConditions: ["@pet-adoption"]` in `tsconfig.base.json` matches no condition in the library's `exports`. All are harmless.
+- **`functions/`** is outside every Nx project: it isn't linted or type-checked by Nx. Its logic lives in `apps/web/src/edge/api-proxy.ts`, which the web project lints and tests.

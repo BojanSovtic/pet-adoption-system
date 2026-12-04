@@ -182,7 +182,7 @@ Not supported today:
 - Messaging is basic: in-app notifications only (no email or push), no unread counts per conversation, live updates or attachments, and users can't block each other or report messages. Reading a conversation without replying doesn't mark its notification read.
 - Public profiles show only the name, join date and listed pets; there is no bio or other profile information.
 - An accepted adoption cannot be undone, and a rejected applicant cannot reapply for the same pet.
-- The application lists cannot be searched or filtered.
+- The application lists cannot be searched. The owner's list can only be narrowed to pending applications; the applicant's list has no filter.
 - Search covers pet names only; breed can be entered but isn't searchable, location is a city from a fixed list (no distance or radius search, no maps), and there is no size field.
 - Pets created before ownership was introduced have no owner: they are visible, but nobody can edit, delete or apply for them.
 - A fresh installation starts empty. Optional demo data can be created with `pnpm dev:seed` or `pnpm qa:seed` (see the README).
@@ -193,4 +193,4 @@ Not implemented yet, and required before real users register (see [production-re
 
 - Password reset, unless the first release is limited to a small group of known users.
 
-Later ideas (sign-in with Google or GitHub, notifications, reports) are not planned work until after the first deployment.
+Later ideas (sign-in with Google or GitHub, email notifications, reports) are not planned work; see [progress.md](progress.md) "Optional future ideas".

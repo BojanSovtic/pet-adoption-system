@@ -1,6 +1,6 @@
 # Production readiness
 
-_Re-assessed 2026-11-16 against `develop` (`2e496d7` plus the audit's cleanup); updated 2026-11-17 for the hosting decision and the Mongoose upgrade. The earlier batch-by-batch hardening log is in the Git history of this file._
+_Re-assessed 2026-11-16 against `develop` (`2e496d7` plus the audit's cleanup); updated 2026-11-17 for the hosting decision and the Mongoose upgrade, and 2026-12-04 for B5, D2, D4 and React Router. The earlier batch-by-batch hardening log is in the Git history of this file._
 
 > **2026-11-18, hosting changed:** the site is deployed on managed free tiers (Cloudflare Pages + Render Free + Atlas Free + Cloudinary), not the Oracle VM described below; see [progress.md](progress.md) "Status". For that setup:
 > - **B2 and B4:** verified on the live site, through the smoke test, the cookie flags and a photo upload; the rate-limit check is still pending.
@@ -68,7 +68,7 @@ Not blockers, but cheap and worth doing early:
 
 - Email notifications for new applications and decisions (needs D2).
 - Error tracking (Sentry or similar, D3); central log storage.
-- React Router 7 (two moderate advisories in 6.30.6: one is SSR-only and doesn't apply; the other, a backslash open redirect in `<Link>`/`navigate`, is already guarded for the only user-controlled path, `getReturnPath` in `login-page.tsx`).
+- ~~React Router 7~~: done 2026-12-02 (`react-router-dom` 7.18.7, released in `v1.2.0`; [progress.md](progress.md) "Status").
 - Code splitting (one 716 kB / 218 kB gzipped chunk as of 2026-11-16). Automated accessibility checks exist (`accessibility.spec.ts`, axe, architecture.md §6 "E2E tests"); a manual keyboard and screen-reader review doesn't yet.
 - User reports of listings/accounts; blocking in messaging.
 - A shared rate-limit store and object storage for photos: only needed for several API instances or a host without persistent disk.
@@ -79,7 +79,7 @@ Not blockers, but cheap and worth doing early:
 ## 5. Decisions needed
 
 - **D1, hosting:** **Decided 2026-11-18: managed free tiers** (Cloudflare Pages, Render Free, Atlas Free, Cloudinary), because the Oracle VM needs a card. The earlier recommendation (2026-11-17): Oracle Cloud Always Free VM (existing Docker stack + Caddy) with MongoDB Atlas Free and a free DuckDNS name; fallback a Hetzner CX23 at about €6/month ([deployment.md](deployment.md) §1). Still yours to confirm: the Oracle signup (credit card for verification), the home region, and whether to buy a domain instead of DuckDNS.
-- **D2, email provider** (e.g. Postmark, SES, Resend), for password reset and notifications.
+- **D2, email provider:** **Brevo, provisionally** (chosen during the email-confirmation work), used for confirmation emails since 2026-12-02: Render Free blocks SMTP, so it is called over HTTPS, and `pages.dev` offers no DNS for a sending domain. Real delivery is still unverified ([progress.md](progress.md) "Next steps"). Password reset and email notifications would use the same `emailSender`.
 - **D3, error tracking** or logs only (logs only is fine to start).
 - **D4, legal:** the operator identity and contact for the privacy notice (**decided 2026-12-04**: the owner, as a private individual in Serbia; the contact is in the notice); still open: how long applications, messages, suspended accounts and backups are kept.
 - **D5, conversations about hidden listings:** starting one is refused (404), but replies in an existing conversation still work, because `sendReply` doesn't check the pet. Decide whether they continue, become read-only, or close.

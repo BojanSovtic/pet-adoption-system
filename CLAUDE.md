@@ -2,7 +2,7 @@
 
 Learning/portfolio project: users browse and post pets for adoption, apply to adopt pets posted by others, and owners review the applications. The owner is experienced with Vue + TypeScript and is learning React, Express and MongoDB here.
 
-**Current phase:** the first functional demo is deployed (2026-11-18). The project is now in a maintenance, learning and incremental-development phase. Features can be added, but understanding the code, maintainability, tests and consistent architecture come first. Avoid large feature expansions without a clear reason, and don't add features or polish the owner hasn't asked for.
+**Current phase:** the demo is deployed (2026-11-18), and since 2026-12-02 the scope is frozen: maintenance, learning and job preparation. No new features, refactors or dependency upgrades unless the owner explicitly approves an exception; only small fixes for clear demo, security or usability problems (progress.md, "Phase"). Understanding the code, maintainability, tests and consistent architecture come first.
 
 **Before continuing development, read [docs/progress.md](docs/progress.md)** for the current state, known issues and next steps. Update it when a task is completed.
 
@@ -32,7 +32,7 @@ Before running anything expensive, look at what changed and pick the checks that
 
 ## Architecture
 
-Nx 23 + pnpm monorepo, package scope `@pet-adoption`. Structure and flows are in [docs/architecture.md](docs/architecture.md); the rules below are the ones that are easy to break.
+Nx 23 + pnpm monorepo, package scope `@pet-adoption`. Structure and flows are in [docs/architecture.md](docs/architecture.md) (Nx projects and which boundaries tooling enforces: §7); the rules below are the ones that are easy to break.
 
 **Dependencies.** Third-party dependencies are declared in the root `package.json`; app `package.json` files declare workspace dependencies. Exception: the API's runtime dependencies (everything its bundle `require`s) are also listed in `apps/api/package.json`, with the same version ranges, because the Nx `prune` target (used by the Docker image) builds the production install from it. Add and upgrade them in both places. CI fails on high or critical advisories in production dependencies (`pnpm audit --prod --audit-level high`).
 
@@ -80,6 +80,7 @@ pnpm nx run-many -t lint typecheck test   # full check (CI also runs build: .git
 pnpm nx test @pet-adoption/api            # uses an in-memory replica set
 pnpm nx test @pet-adoption/api -- src/features/pets/pet.controller.spec.ts   # one spec (run from the repo root)
 pnpm nx e2e @pet-adoption/web-e2e         # Playwright; starts its own API (:3334, in-memory DB) and a production build of the web (:4201, dist/e2e/web); failure traces in apps/web-e2e/test-results
+                                          # add --skip-nx-cache after changing apps/web or apps/api: the e2e cache doesn't depend on them (architecture.md §7)
 pnpm nx serve @pet-adoption/api           # http://localhost:3333/api
 pnpm nx dev @pet-adoption/web             # http://localhost:4200
 pnpm dev:seed                             # demo data into the dev database (dev API must run)
