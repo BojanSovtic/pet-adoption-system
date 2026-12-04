@@ -20,7 +20,7 @@ import {
   type User,
 } from '@pet-adoption/models';
 
-import '../../../i18n/config';
+import { i18n } from '../../../i18n/config';
 import { getCurrentUser } from '../../auth/api/get-current-user';
 import { getMyApplications, submitApplication } from '../api/applications';
 import { pageOf } from '../../../lib/testing/page-of';
@@ -154,6 +154,31 @@ describe('PetApplicationSection', () => {
       screen.queryByRole('button', { name: 'Send application' }),
     ).toBeNull();
     expect(getMyApplications).not.toHaveBeenCalled();
+  });
+
+  it('tells applicants before they submit that the owner sees their name and email', async () => {
+    renderSection(visitor);
+
+    const submitButton = await screen.findByRole('button', {
+      name: 'Send application',
+    });
+    const disclosure = screen.getByText(
+      "When you send this application, Milo's owner will see your name, your email address and your message. Site admins can see applications too.",
+    );
+
+    expect(submitButton.getAttribute('aria-describedby')).toBe(disclosure.id);
+    // Before the button in the form, so it is read before submitting.
+    expect(
+      disclosure.compareDocumentPosition(submitButton) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      i18n.getFixedT('sr', 'applications')('form.disclosure', {
+        name: 'Milo',
+      }),
+    ).toBe(
+      'Kada pošalješ zahtev, vlasnik ljubimca Milo videće tvoje ime, imejl adresu i poruku. Administratori sajta takođe mogu da vide zahteve.',
+    );
   });
 
   it('validates and submits an application', async () => {

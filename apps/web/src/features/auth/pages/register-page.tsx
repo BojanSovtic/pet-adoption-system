@@ -151,13 +151,27 @@ const RegisterPage = () => {
           label={t('fields.confirmPassword')}
         />
 
+        <p id="register-privacy" className="text-sm text-muted-foreground">
+          {t('register.privacyNote')}{' '}
+          <Link
+            to="/privacy"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            {t('privacy:link')}
+          </Link>
+        </p>
+
         {errorMessage && (
           <p role="alert" className="text-sm text-destructive">
             {errorMessage}
           </p>
         )}
 
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button
+          type="submit"
+          disabled={mutation.isPending}
+          aria-describedby="register-privacy"
+        >
           {mutation.isPending ? t('register.submitting') : t('register.submit')}
         </Button>
       </form>

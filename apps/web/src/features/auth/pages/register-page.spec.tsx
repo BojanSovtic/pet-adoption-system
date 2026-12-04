@@ -97,6 +97,22 @@ describe('RegisterPage', () => {
     ).toBe(hint.id);
   });
 
+  it('links to the privacy notice before the account is created', async () => {
+    renderRegisterPage();
+    await screen.findByLabelText('Confirm password');
+
+    const link = screen.getByRole('link', { name: 'Privacy notice' });
+    expect(link.getAttribute('href')).toBe('/privacy');
+    expect(link.parentElement?.textContent).toMatch(
+      /Other signed-in members will see your name/,
+    );
+    expect(
+      screen
+        .getByRole('button', { name: 'Create account' })
+        .getAttribute('aria-describedby'),
+    ).toBe(link.parentElement?.id);
+  });
+
   it.each([
     [false, "We're sending a confirmation link to milo@example.com."],
     // E.g. an API that doesn't ask for confirmation.

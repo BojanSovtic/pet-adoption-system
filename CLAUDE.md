@@ -58,7 +58,7 @@ Nx 23 + pnpm monorepo, package scope `@pet-adoption`. Structure and flows are in
 - **Errors:** `lib/api-client.ts` (transport only) turns every failure into `ApiError { status, code, details }`; `app/query-client.ts` holds the policy (retry only network/5xx; global toast for mutation and background-refetch errors, opt out with `meta: { skipGlobalErrorToast: true }`); `lib/get-error-message.ts` maps codes to `common:errors.*` and validation details to `common:validation.*`; pages show inline and field errors.
 - **Current user** = query `['auth', 'me']` (`useCurrentUser`). Every identity change goes through `setCurrentUser`, which clears per-user caches. Ownership and admin UI are display only; the API decides.
 - **Query keys** come from the factories (`petQueryKeys`, `applicationQueryKeys`, `conversationQueryKeys`, `notificationQueryKeys`, `userQueryKeys`, `adminQueryKeys`) and include every request parameter.
-- **i18n:** namespaces `common`, `pets`, `auth`, `applications`, `admin`, `messages`, `profile`. Store translation keys in state and translate on render, so a language change applies.
+- **i18n:** namespaces `common`, `pets`, `auth`, `applications`, `admin`, `messages`, `profile`, `privacy` (the privacy notice: its statements describe implemented behaviour, so change them with it). Store translation keys in state and translate on render, so a language change applies.
 - Tests replace the transport with `http.defaults.adapter` (`lib/testing/mock-http-adapter.ts`).
 
 **Shared library** (`packages/shared/models`, `@pet-adoption/models`): types, constants and state machines used by both apps. Plain TypeScript, no runtime dependencies; zod schemas stay in the apps.

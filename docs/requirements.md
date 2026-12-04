@@ -91,7 +91,7 @@ The same user can be an owner of some pets and an applicant for others.
 
 ### Applying
 
-- A signed-in user applies from the pet's detail page with a short message (up to 2,000 characters).
+- A signed-in user applies from the pet's detail page with a short message (up to 2,000 characters). Above the submit button, the form says that the pet's owner will see the applicant's name, email address and message, and that admins can see applications too.
 - Users cannot apply for their own pet or for a pet that is already adopted.
 - A user can have only one active application per pet. After a rejection they cannot apply again for that pet; after withdrawing, they can.
 
@@ -168,6 +168,7 @@ In-app notifications about another member's action, shown from a bell in the hea
 
 - **Account menu:** signed-in users open a menu from their name in the header with My pets, Add a pet, Applications, Messages, My profile, Admin (admins only) and Sign out. It works with mouse, touch and keyboard, closes on Escape (focus returns to the button), on a click outside, when focus leaves it, and after choosing an item. Visitors see Sign in and Register instead.
 - The interface is available in English and Serbian. A language selector in the header switches it, and the browser remembers the choice. English is the default.
+- **Privacy notice** at `/privacy` (English and Serbian), linked from the footer and from the registration form: who runs the site and how to contact them, what is stored and why, who can see what, the `sid` cookie and the `language` browser storage, the service providers, retention, and how to ask for a copy, a correction or deletion (by email, handled by hand: [account-deletion.md](account-deletion.md)). Its statements describe the implemented behaviour; change them together with it.
 - The server sends error codes, not text; the app turns them into translated messages.
 - **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day (see also the unanswered-message limit); other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications, marking notifications read) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
 
@@ -176,7 +177,7 @@ In-app notifications about another member's action, shown from a bell in the hea
 Not supported today:
 
 - Users can't report listings or accounts to admins; admins act on what they find themselves (see [Administration](#administration)).
-- No password reset, account editing or account deletion.
+- No password reset, account editing or account deletion. Deletion requests are handled by hand ([account-deletion.md](account-deletion.md)).
 - No sign-in with Google, GitHub or other providers.
 - Messaging is basic: in-app notifications only (no email or push), no unread counts per conversation, live updates or attachments, and users can't block each other or report messages. Reading a conversation without replying doesn't mark its notification read.
 - Public profiles show only the name, join date and listed pets; there is no bio or other profile information.
@@ -190,7 +191,6 @@ Not supported today:
 
 Not implemented yet, and required before real users register (see [production-readiness.md](production-readiness.md) §2):
 
-- A privacy notice with the operator's contact, and a note on the apply form that the pet's owner sees the applicant's name and email.
 - Password reset, unless the first release is limited to a small group of known users.
 
 Later ideas (sign-in with Google or GitHub, notifications, reports) are not planned work until after the first deployment.

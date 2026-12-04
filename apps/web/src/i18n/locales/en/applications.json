@@ -48,7 +48,8 @@
     "error": "The application could not be sent. Please try again.",
     "messageRequired": "Please write a short message.",
     "messageTooLong": "The message must be at most 2000 characters.",
-    "hint": "Mention your home, daily routine and any experience with pets."
+    "hint": "Mention your home, daily routine and any experience with pets.",
+    "disclosure": "When you send this application, {{name}}'s owner will see your name, your email address and your message. Site admins can see applications too."
   },
   "pageOutOfRange": "There are no applications on this page.",
   "firstPage": "Go to the first page",
