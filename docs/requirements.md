@@ -37,8 +37,8 @@ The same user can be an owner of some pets and an applicant for others.
 - **Limits:** each admin can make 300 requests to the admin area and 30 changes per 15 minutes; beyond that the server answers "too many attempts" until the window passes.
 - **The administration area** (`/admin`, only for admins; others see "Admins only", and the server refuses them too):
   - **Overview:** numbers of users, admins and suspended users, pets by status and hidden, applications by status, and the latest admin changes.
-  - **Users:** searchable by name or email, filterable by role and by active/suspended, 20 per page. Shows each user's role, suspension, join date, number of pets and applications. Admins give or remove admin access and suspend or reinstate users after a confirmation.
-  - **Pets:** every pet with its owner, filterable by status and by visible/hidden; hide and restore after a confirmation.
+  - **Users:** searchable by name or email, filterable by role and by active/suspended, 20 per page. Shows each user's role, suspension, join date, number of pets and applications; a pet count above 0 opens that user's pets in the admin pet list. Admins give or remove admin access and suspend or reinstate users after a confirmation.
+  - **Pets:** every pet with its owner, filterable by status, by visible/hidden and by one owner (shown as a removable chip, kept in the page address; an owner without pets shows "no pets match"). The owner's name opens the user list searched by their email. Hide and restore after a confirmation.
   - **Applications:** every application with its pet, applicant and owner, filterable by status. Read-only, and the application message is not shown. Adoption decisions stay with the pet's owner.
   - **Audit log:** all entries, newest first, filterable by action.
 

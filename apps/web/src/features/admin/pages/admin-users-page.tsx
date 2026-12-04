@@ -1,7 +1,7 @@
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search, TriangleAlert, Users } from 'lucide-react';
 import {
   ADMIN_LIST_DEFAULT_PAGE_SIZE,
@@ -55,7 +55,19 @@ const UserRow = ({ user, isSelf }: { user: AdminUser; isSelf: boolean }) => {
             t('users.joined', {
               date: formatDate(user.createdAt, i18n.language),
             }),
-            t('users.petCount', { count: user.petCount }),
+            // The count opens this user's pets in the admin pet list (no
+            // link for 0: it would only lead to an empty list).
+            user.petCount > 0 ? (
+              <Link
+                to={`/admin/pets?${new URLSearchParams({ owner: user._id })}`}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t('users.petCount', { count: user.petCount })}
+                <span className="sr-only">: {user.name}</span>
+              </Link>
+            ) : (
+              t('users.petCount', { count: user.petCount })
+            ),
             t('users.applicationCount', { count: user.applicationCount }),
             user.suspendedAt
               ? t('users.suspendedOn', {
@@ -64,7 +76,12 @@ const UserRow = ({ user, isSelf }: { user: AdminUser; isSelf: boolean }) => {
               : null,
           ]
             .filter(Boolean)
-            .join(' · ')}
+            .map((detail, index) => (
+              <Fragment key={index}>
+                {index > 0 && ' · '}
+                {detail}
+              </Fragment>
+            ))}
         </p>
       </div>
 

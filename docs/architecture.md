@@ -553,7 +553,7 @@ Admins see platform-wide counts, users, pets, applications and the audit log; th
 | `GET /api/admin/users?search=&role=&status=&page=&pageSize=` | Users with role, suspension, pet and application counts; search matches name or email (escaped, any case); page size 20 (max 50). **Audited** (`users.viewed`) |
 | `PUT /api/admin/users/:id/role` `{ role }` | Change a role |
 | `POST /api/admin/users/:id/suspend` `{ reason? }` / `…/reinstate` | Suspend / lift a suspension |
-| `GET /api/admin/pets?…&visibility=` | The pet list (public parameters, hidden pets included) with owners and `hiddenAt`. **Audited** (`pets.viewed`) |
+| `GET /api/admin/pets?…&visibility=&owner=` | The pet list (public parameters, hidden pets included) with owners and `hiddenAt`; `owner` (a user id, admin-only, 400 `VALIDATION_FAILED` if malformed) is an exact match on the indexed `owner` field. **Audited** (`pets.viewed`; the filter name, never the id) |
 | `POST /api/admin/pets/:id/hide` `{ reason? }` / `…/restore` | Hide / restore a listing |
 | `GET /api/admin/applications?status=&page=&pageSize=` | All applications with pet, applicant and owner (no message). **Audited** (`applications.viewed`) |
 

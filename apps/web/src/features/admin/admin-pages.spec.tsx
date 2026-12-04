@@ -805,3 +805,143 @@ describe('admin list search', () => {
     ).toHaveLength(0);
   });
 });
+
+describe('moving between a user and their pets', () => {
+  const anaId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const ana: AdminUser = {
+    ...adminUser(makeUser(anaId, 'user')),
+    name: 'Ana',
+    email: 'ana+demo@example.com',
+    petCount: 3,
+  };
+  const anaPet: AdminPet = {
+    _id: 'pet-1',
+    owner: anaId,
+    name: 'Luna',
+    species: 'cat',
+    age: 2,
+    description: 'A cat.',
+    location: 'beograd',
+    status: 'available',
+    ...DEFAULT_PET_PROFILE,
+    hidden: false,
+    hiddenAt: null,
+    imageUrl: null,
+    images: [],
+    ownerDetails: { _id: anaId, name: 'Ana', email: 'ana+demo@example.com' },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    vi.mocked(getAdminUsers).mockReset();
+    vi.mocked(getAdminPets).mockReset();
+  });
+
+  it("opens a user's pets from their pet count", async () => {
+    vi.mocked(getAdminUsers).mockResolvedValue(
+      pageOf([ana, { ...adminUser(member), petCount: 0 }]),
+    );
+    vi.mocked(getAdminPets).mockResolvedValue(pageOf([anaPet]));
+    const router = renderAt('/admin/users', admin);
+
+    const link = await screen.findByRole('link', { name: /^3 pets/ });
+    expect(link.textContent).toBe('3 pets: Ana');
+    // No link for a user without pets.
+    expect(screen.getByText(/0 pets/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /0 pets/ })).toBeNull();
+
+    fireEvent.click(link);
+
+    expect(await screen.findByText('Owner: Ana')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/admin/pets');
+    expect(router.state.location.search).toBe(`?owner=${anaId}`);
+    expect(vi.mocked(getAdminPets).mock.lastCall?.[0]).toMatchObject({
+      owner: anaId,
+      page: 1,
+    });
+  });
+
+  it('keeps the owner filter with the others and removes it from page 1', async () => {
+    vi.mocked(getAdminPets).mockResolvedValue(
+      pageOf([anaPet], { page: 2, totalItems: 25, totalPages: 2 }),
+    );
+    const router = renderAt(
+      `/admin/pets?owner=${anaId}&status=available&search=lu&page=2`,
+      admin,
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove filter: Owner: Ana' }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?status=available&search=lu');
+    });
+    expect(vi.mocked(getAdminPets).mock.calls[0][0]).toMatchObject({
+      owner: anaId,
+      status: 'available',
+      search: 'lu',
+      page: 2,
+    });
+    await waitFor(() => {
+      expect(vi.mocked(getAdminPets).mock.lastCall?.[0]).toMatchObject({
+        owner: undefined,
+        status: 'available',
+        search: 'lu',
+        page: 1,
+      });
+    });
+    expect(screen.queryByText('Owner: Ana')).toBeNull();
+  });
+
+  it('says the filtered owner has no pets, with a generic label', async () => {
+    vi.mocked(getAdminPets).mockResolvedValue(pageOf([]));
+    renderAt(`/admin/pets?owner=${anaId}`, admin);
+
+    expect(
+      await screen.findByText('No pets match these filters.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove filter: Owner: selected user',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('ignores an owner that is not an id', async () => {
+    vi.mocked(getAdminPets).mockResolvedValue(pageOf([anaPet]));
+    renderAt('/admin/pets?owner=not-an-id', admin);
+
+    await screen.findByText('Luna');
+    expect(vi.mocked(getAdminPets).mock.lastCall?.[0]).toMatchObject({
+      owner: undefined,
+    });
+    expect(screen.queryByRole('button', { name: /Remove filter/ })).toBeNull();
+  });
+
+  it("opens the owner's account from a pet, searched by email", async () => {
+    vi.mocked(getAdminPets).mockResolvedValue(pageOf([anaPet]));
+    vi.mocked(getAdminUsers).mockResolvedValue(pageOf([ana]));
+    const router = renderAt('/admin/pets', admin);
+
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Ana (ana+demo@example.com)' }),
+    );
+
+    const searchbox = (await screen.findByRole('searchbox', {
+      name: 'Search by name or email...',
+    })) as HTMLInputElement;
+    expect(searchbox.value).toBe('ana+demo@example.com');
+    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(
+      new URLSearchParams(router.state.location.search).get('search'),
+    ).toBe('ana+demo@example.com');
+    await waitFor(() => {
+      expect(vi.mocked(getAdminUsers).mock.lastCall?.[0]).toMatchObject({
+        search: 'ana+demo@example.com',
+        page: 1,
+      });
+    });
+  });
+});

@@ -86,6 +86,8 @@
     "empty": "Nijedan ljubimac ne odgovara filterima.",
     "pageOutOfRange": "Na ovoj strani nema ljubimaca.",
     "owner": "Vlasnik",
+    "ownerFilter": "Vlasnik: {{name}}",
+    "ownerFilterUnnamed": "Vlasnik: izabrani korisnik",
     "noOwner": "Bez vlasnika",
     "listed": "Objavljen {{date}}",
     "filterByVisibility": "Filtriraj po vidljivosti",

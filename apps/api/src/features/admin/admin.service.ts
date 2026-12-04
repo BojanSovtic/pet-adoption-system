@@ -162,14 +162,16 @@ export const listAdminUsers = async ({
 
 /**
  * The public pet list (same filters and paging), hidden pets included unless
- * `visibility` says otherwise, plus each pet's owner and when it was hidden.
- * Sent as JSON, the result matches `Paginated<AdminPet>`.
+ * `visibility` says otherwise and narrowed to one `owner` if given, plus each
+ * pet's owner and when it was hidden. Sent as JSON, the result matches
+ * `Paginated<AdminPet>`.
  */
 export const listAdminPets = async ({
   visibility,
+  owner,
   ...query
 }: ParsedAdminPetListQuery) => {
-  const page = await listPets(query, visibility ?? 'all');
+  const page = await listPets(query, visibility ?? 'all', owner);
   const ownerIds = page.items.flatMap((pet) => (pet.owner ? [pet.owner] : []));
   const owners = await UserModel.find(
     { _id: { $in: ownerIds } },

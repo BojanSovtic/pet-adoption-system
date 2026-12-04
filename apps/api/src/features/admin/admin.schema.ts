@@ -70,11 +70,22 @@ export const updateUserRoleSchema = z.object({
   role: z.enum(USER_ROLES),
 }) satisfies z.ZodType<UpdateUserRoleInput>;
 
-/** The public pet list parameters plus `visibility` (default: all pets). */
+/**
+ * The public pet list parameters plus `visibility` (default: all pets) and
+ * `owner`, a user id for one owner's pets. `owner` exists only here: the
+ * public schema strips it. An id of nobody simply matches no pets.
+ */
 export const adminPetListQuerySchema = petListQuerySchema.extend({
   visibility: z.preprocess(
     emptyToUndefined,
     z.enum(ADMIN_PET_VISIBILITIES).optional(),
+  ),
+  owner: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .regex(/^[0-9a-f]{24}$/i)
+      .optional(),
   ),
 });
 

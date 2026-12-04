@@ -24,7 +24,9 @@ import { cn } from '@/lib/utils';
 import { formatDate } from '../../../lib/format-date';
 import { getErrorMessage } from '../../../lib/get-error-message';
 import { useDebouncedSearchInput } from '../../../lib/use-debounced-search-input';
+import { ActiveFilterList } from '../../pets/components/pet-list-filters';
 import { PetStatusBadge } from '../../pets/components/pet-status-badge';
+import type { ActiveFilter } from '../../pets/utils/pet-list-params';
 import {
   adminQueryKeys,
   getAdminPets,
@@ -34,6 +36,7 @@ import {
 import { ConfirmAction } from '../components/confirm-action';
 import {
   readEnum,
+  readId,
   readPage,
   withListChanges,
 } from '../utils/admin-list-params';
@@ -89,9 +92,18 @@ const PetRow = ({ pet }: { pet: AdminPet }) => {
         </p>
         <p className="text-sm break-all">
           <span className="text-muted-foreground">{t('pets.owner')}: </span>
-          {pet.ownerDetails
-            ? `${pet.ownerDetails.name} (${pet.ownerDetails.email})`
-            : t('pets.noOwner')}
+          {pet.ownerDetails ? (
+            // The owner's account in the user list, found by the existing
+            // name-or-email search.
+            <Link
+              to={`/admin/users?${new URLSearchParams({ search: pet.ownerDetails.email })}`}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {`${pet.ownerDetails.name} (${pet.ownerDetails.email})`}
+            </Link>
+          ) : (
+            t('pets.noOwner')
+          )}
         </p>
       </div>
       <div className="w-full sm:w-auto">
@@ -132,6 +144,7 @@ const AdminPetsPage = () => {
     'visibility',
     ADMIN_PET_VISIBILITIES,
   );
+  const owner = readId(searchParams, 'owner');
   const page = readPage(searchParams);
 
   const update = (changes: Record<string, string | number | undefined>) =>
@@ -160,6 +173,7 @@ const AdminPetsPage = () => {
     search: search || undefined,
     status,
     visibility,
+    owner,
     page,
     pageSize: ADMIN_LIST_DEFAULT_PAGE_SIZE,
   };
@@ -177,6 +191,23 @@ const AdminPetsPage = () => {
     queryFn: () => getAdminPets(query),
     placeholderData: keepPreviousData,
   });
+
+  // The URL holds only the owner's id; their name comes from a listed pet of
+  // theirs (never from the previous query's rows), else a generic label.
+  const ownerName = data?.items.find((pet) => pet.owner === owner)?.ownerDetails
+    ?.name;
+  const ownerFilters: ActiveFilter<{ owner?: string }>[] = owner
+    ? [
+        {
+          id: 'owner',
+          label: ownerName
+            ? { key: 'admin:pets.ownerFilter', options: { name: ownerName } }
+            : { key: 'admin:pets.ownerFilterUnnamed' },
+          remove: { owner: undefined },
+        },
+      ]
+    : [];
+  const clearOwner = () => update({ owner: undefined });
 
   return (
     <section className="space-y-6">
@@ -225,6 +256,12 @@ const AdminPetsPage = () => {
           ))}
         </NativeSelect>
       </div>
+
+      <ActiveFilterList
+        filters={ownerFilters}
+        onRemove={clearOwner}
+        onClearAll={clearOwner}
+      />
 
       {isPending ? (
         <Card className="gap-4 p-5">

@@ -82,6 +82,8 @@
     "empty": "No pets match these filters.",
     "pageOutOfRange": "There are no pets on this page.",
     "owner": "Owner",
+    "ownerFilter": "Owner: {{name}}",
+    "ownerFilterUnnamed": "Owner: selected user",
     "noOwner": "No owner",
     "listed": "Listed {{date}}",
     "filterByVisibility": "Filter by visibility",

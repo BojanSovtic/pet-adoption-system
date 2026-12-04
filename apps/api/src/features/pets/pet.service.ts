@@ -120,11 +120,14 @@ export type PetVisibility = 'visible' | 'hidden' | 'all';
 
 /**
  * One page of pets. Search and filters apply before paging, and the count uses
- * the same filter, so the metadata matches the results.
+ * the same filter, so the metadata matches the results. `ownerId` (admin list
+ * only) narrows it to one owner's pets with an exact match on the indexed
+ * `owner` field; the public list never passes it.
  */
 export const listPets = async (
   query: ParsedPetListQuery,
   visibility: PetVisibility = 'visible',
+  ownerId?: string,
 ): Promise<Paginated<PetRecord>> => {
   const filter = toPetListFilter(query);
 
@@ -132,6 +135,10 @@ export const listPets = async (
     filter.hiddenAt = null;
   } else if (visibility === 'hidden') {
     filter.hiddenAt = { $ne: null };
+  }
+
+  if (ownerId) {
+    filter.owner = ownerId;
   }
 
   return findPetPage(filter, query);
