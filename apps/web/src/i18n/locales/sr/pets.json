@@ -23,14 +23,20 @@
   },
   "noImage": "Slika nije dostupna",
   "backToPets": "Nazad na ljubimce",
+  "backToPet": "Nazad na ljubimca",
+  "adoptedReadOnly": "Udomljeni ljubimci se ne mogu menjati: oglas ostaje onakav kakav su ga videli podnosioci zahteva.",
+  "ownerActions": {
+    "pending": "Ne može se obrisati dok zahtevi čekaju tvoju odluku.",
+    "adopted": "Udomljen: zahtev je prihvaćen, pa se ovaj oglas ne može menjati ni obrisati."
+  },
   "notFound": "Ljubimac nije pronađen",
   "searchPlaceholder": "Pretraži ljubimce po imenu...",
   "filterBySpecies": "Filtriraj po vrsti",
   "speciesFilter": {
     "all": "Sve vrste"
   },
-  "noMatchingPets": "Nema ljubimaca koji odgovaraju pretrazi.",
-  "noMatchingPetsHint": "Pokušaj sa drugim imenom ili ukloni neke filtere.",
+  "noMatchingPets": "Nema ljubimaca koji odgovaraju pretrazi i filterima.",
+  "noMatchingPetsHint": "Pokušaj sa drugim imenom, ukloni neki filter ili obriši sve.",
   "filterByStatus": "Filtriraj po statusu",
   "statusFilter": {
     "all": "Svi statusi"
@@ -47,12 +53,14 @@
       "sex": "Pol",
       "breed": "Rasa ili vrsta (nije obavezno)",
       "goodWith": "Slaže se sa",
-      "aloneTime": "Može da ostane sam"
+      "aloneTime": "Može da ostane sam",
+      "location": "Grad"
     },
     "placeholders": {
       "name": "npr. Bubi",
       "age": "npr. 3",
-      "description": "Opiši ljubimca potencijalnim udomiteljima..."
+      "description": "Opiši ljubimca potencijalnim udomiteljima...",
+      "location": "Izaberi grad"
     },
     "submit": "Dodaj ljubimca",
     "submitting": "Dodavanje...",
@@ -69,7 +77,8 @@
       "imageType": "Izaberi JPEG, PNG ili WebP sliku.",
       "imageTooLarge": "Fotografija može imati najviše 5 MB.",
       "tooManyImages": "Nije dodato: ljubimac može imati najviše {{max}} fotografija.",
-      "breedTooLong": "Rasa može imati najviše 60 znakova."
+      "breedTooLong": "Rasa može imati najviše 60 znakova.",
+      "locationRequired": "Izaberi grad u kome je ljubimac."
     },
     "editTitle": "Izmeni ljubimca",
     "saveChanges": "Sačuvaj izmene",
@@ -93,7 +102,8 @@
     },
     "hints": {
       "breed": "Na primer „labrador mešanac“ ili „sirijski hrčak“.",
-      "lifestyle": "Izaberi „Ne znam“ ako nisi siguran. Udomitelji pomoću ovih odgovora traže ljubimca koji odgovara njihovom domu."
+      "lifestyle": "Izaberi „Ne znam“ ako nisi siguran. Udomitelji pomoću ovih odgovora traže ljubimca koji odgovara njihovom domu.",
+      "location": "Gde se ljubimac sada nalazi. Ako tvog mesta nema na listi, izaberi najbliži grad."
     },
     "compatibilityOptions": {
       "yes": "Da",
@@ -114,10 +124,62 @@
   },
   "sortBy": "Sortiraj",
   "sort": {
-    "newest": "Najnovije prvo",
-    "oldest": "Najstarije prvo",
-    "name": "Ime (A–Ž)",
-    "age": "Najmlađi prvo"
+    "newest": "Objavljeno: najnovije prvo",
+    "oldest": "Objavljeno: najstarije prvo",
+    "name": "Ime: A–Ž",
+    "name-desc": "Ime: Ž–A",
+    "age": "Starost: najmlađi prvo",
+    "age-desc": "Starost: najstariji prvo"
+  },
+  "listedOn": "Objavljen {{date}}",
+  "filters": {
+    "more": "Još filtera",
+    "moreWithCount": "Još filtera ({{number}})",
+    "any": "Svejedno",
+    "goodWith": "Slaže se sa",
+    "goodWithHint": "Prikazuje samo ljubimce za koje je potvrđeno da se slažu sa svim što označiš.",
+    "sex": "Pol",
+    "age": "Starost",
+    "ageMin": "Najmanja starost",
+    "ageMax": "Najveća starost",
+    "ageMinAny": "Od bilo koje starosti",
+    "ageMaxAny": "Do bilo koje starosti",
+    "ageFrom_one": "Od {{count}} godine",
+    "ageFrom_few": "Od {{count}} godine",
+    "ageFrom_other": "Od {{count}} godina",
+    "ageTo_one": "Do {{count}} godine",
+    "ageTo_few": "Do {{count}} godine",
+    "ageTo_other": "Do {{count}} godina",
+    "underOneYear": "Mlađi od godinu dana",
+    "aloneTime": "Može sam kod kuće",
+    "aloneTimeOption": {
+      "short": "Oko 2 sata ili duže",
+      "part-day": "Oko 5 sati ili duže",
+      "full-day": "Ceo radni dan"
+    },
+    "aloneTimeChip": {
+      "short": "Sam 2+ sata",
+      "part-day": "Sam 5+ sati",
+      "full-day": "Sam ceo dan"
+    },
+    "ageChip": {
+      "range": "Starost {{min}}–{{max}} god.",
+      "exactly_one": "Starost {{count}} godina",
+      "exactly_few": "Starost {{count}} godine",
+      "exactly_other": "Starost {{count}} godina",
+      "atLeast_one": "Starost {{count}}+ god.",
+      "atLeast_few": "Starost {{count}}+ god.",
+      "atLeast_other": "Starost {{count}}+ god.",
+      "upTo_one": "Starost do {{count}} god.",
+      "upTo_few": "Starost do {{count}} god.",
+      "upTo_other": "Starost do {{count}} god."
+    },
+    "searchChip": "Ime: „{{search}}“",
+    "active": "Aktivni filteri:",
+    "remove": "Ukloni filter: {{filter}}",
+    "clearAll": "Obriši sve",
+    "location": "Filtriraj po gradu",
+    "allLocations": "Svi gradovi"
   },
   "resultCount_one": "Pronađen {{count}} ljubimac",
   "resultCount_few": "Pronađena {{count}} ljubimca",
@@ -138,7 +200,8 @@
     "age": "Starost",
     "listed": "Objavljen",
     "sex": "Pol",
-    "breed": "Rasa"
+    "breed": "Rasa",
+    "location": "Mesto"
   },
   "about": "O ljubimcu",
   "steps": {
@@ -204,9 +267,35 @@
     "pagination": "Strane mojih ljubimaca",
     "edit": "Izmeni",
     "hidden": "Sakrili su ga administratori sajta. Drugi ne vide ovaj oglas.",
-    "cannotDelete": {
-      "pending": "Ne može se obrisati dok zahtevi čekaju tvoju odluku.",
-      "adopted": "Ne može se obrisati: zahtev je prihvaćen."
-    }
-  }
+    "noMatches": "Nijedan tvoj ljubimac ne odgovara pretrazi i filterima.",
+    "noMatchesHint": "Probaj drugo ime, izaberi drugi status ili obriši filtere."
+  },
+  "locations": {
+    "beograd": "Beograd",
+    "novi-sad": "Novi Sad",
+    "nis": "Niš",
+    "kragujevac": "Kragujevac",
+    "subotica": "Subotica",
+    "zrenjanin": "Zrenjanin",
+    "pancevo": "Pančevo",
+    "cacak": "Čačak",
+    "kraljevo": "Kraljevo",
+    "novi-pazar": "Novi Pazar",
+    "smederevo": "Smederevo",
+    "leskovac": "Leskovac",
+    "valjevo": "Valjevo",
+    "krusevac": "Kruševac",
+    "vranje": "Vranje",
+    "sabac": "Šabac",
+    "uzice": "Užice",
+    "sombor": "Sombor",
+    "pozarevac": "Požarevac",
+    "pirot": "Pirot",
+    "zajecar": "Zaječar",
+    "kikinda": "Kikinda",
+    "sremska-mitrovica": "Sremska Mitrovica",
+    "jagodina": "Jagodina",
+    "vrsac": "Vršac"
+  },
+  "locationLabel": "Mesto:"
 }

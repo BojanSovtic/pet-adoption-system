@@ -75,13 +75,20 @@ export const registerUser = async (
 /** Creates a pet as the signed-in user of `request`. */
 export const createPet = async (
   request: APIRequestContext,
-  pet: { name: string; species?: string },
+  pet: {
+    name: string;
+    species?: string;
+    age?: number;
+    location?: string;
+    compatibility?: Record<string, string>;
+  },
 ): Promise<TestPet> => {
   const response = await request.post(`${E2E_API_URL}/pets`, {
     data: {
       species: 'dog',
       age: 3,
       description: 'Friendly and house-trained.',
+      location: 'beograd',
       ...pet,
     },
   });

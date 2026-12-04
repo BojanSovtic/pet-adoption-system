@@ -3,10 +3,15 @@ import {
   DEFAULT_PET_PROFILE,
   PET_AGE_MAX,
   PET_ALONE_TIME_VALUES,
+  PET_ALONE_TIMES,
   PET_BREED_MAX_LENGTH,
+  PET_COMPATIBILITY_TARGETS,
   PET_COMPATIBILITY_VALUES,
+  PET_SEX_FILTERS,
   PET_SEXES,
+  MY_PETS_SORT_OPTIONS,
   PET_DESCRIPTION_MAX_LENGTH,
+  PET_LOCATIONS,
   PET_LIST_DEFAULT_PAGE_SIZE,
   PET_LIST_MAX_PAGE_SIZE,
   PET_NAME_MAX_LENGTH,
@@ -15,6 +20,7 @@ import {
   PET_SPECIES,
   PET_STATUSES,
   type CreatePetInput,
+  type MyPetsQuery,
   type PetListQuery,
   type UpdatePetInput,
 } from '@pet-adoption/models';
@@ -33,6 +39,7 @@ export const createPetSchema = z.object({
   species: z.enum(PET_SPECIES),
   age: z.number().int().min(0).max(PET_AGE_MAX),
   description: z.string().trim().min(1).max(PET_DESCRIPTION_MAX_LENGTH),
+  location: z.enum(PET_LOCATIONS),
   sex: z.enum(PET_SEXES).default(DEFAULT_PET_PROFILE.sex),
   breed: z
     .string()
@@ -59,6 +66,8 @@ export const updatePetSchema =
 /** Caps how deep offset pagination can skip (keeps `skip` cheap). */
 const MAX_PAGE = 10_000;
 
+const petAgeBound = z.coerce.number().int().min(0).max(PET_AGE_MAX).optional();
+
 /**
  * `GET /api/pets` query. Defaults guarantee a bounded page even when the
  * client sends nothing. Repeated parameters (`?species=a&species=b`) arrive
@@ -71,6 +80,23 @@ export const petListQuerySchema = z.object({
   ),
   species: z.preprocess(emptyToUndefined, z.enum(PET_SPECIES).optional()),
   status: z.preprocess(emptyToUndefined, z.enum(PET_STATUSES).optional()),
+  location: z.preprocess(emptyToUndefined, z.enum(PET_LOCATIONS).optional()),
+  sex: z.preprocess(emptyToUndefined, z.enum(PET_SEX_FILTERS).optional()),
+  // One comma-separated parameter; a string is required, so a repeated
+  // parameter (an array) is rejected like the others. Duplicates collapse.
+  goodWith: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .transform((value) => value.split(','))
+      .pipe(z.array(z.enum(PET_COMPATIBILITY_TARGETS)))
+      .transform((targets) => [...new Set(targets)])
+      .optional(),
+  ),
+  // An inverted range (ageMin > ageMax) is not an error: it matches nothing.
+  ageMin: z.preprocess(emptyToUndefined, petAgeBound),
+  ageMax: z.preprocess(emptyToUndefined, petAgeBound),
+  aloneTime: z.preprocess(emptyToUndefined, z.enum(PET_ALONE_TIMES).optional()),
   sort: z.preprocess(
     emptyToUndefined,
     z.enum(PET_SORT_OPTIONS).default('newest'),
@@ -99,5 +125,19 @@ export const ownerPetsQuerySchema = petListQuerySchema.pick({
   page: true,
   pageSize: true,
 });
+
+/**
+ * `GET /api/pets/mine`: the owner's own pets with a name search, a status
+ * filter and the listing-date and name sorts. The owner comes from the
+ * session; any other parameter is ignored.
+ */
+export const myPetsQuerySchema = petListQuerySchema
+  .pick({ search: true, status: true, page: true, pageSize: true })
+  .extend({
+    sort: z.preprocess(
+      emptyToUndefined,
+      z.enum(MY_PETS_SORT_OPTIONS).default('newest'),
+    ),
+  }) satisfies z.ZodType<MyPetsQuery>;
 
 export type ParsedPetListQuery = z.output<typeof petListQuerySchema>;

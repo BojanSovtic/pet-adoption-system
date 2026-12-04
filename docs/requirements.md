@@ -37,8 +37,8 @@ The same user can be an owner of some pets and an applicant for others.
 - **Limits:** each admin can make 300 requests to the admin area and 30 changes per 15 minutes; beyond that the server answers "too many attempts" until the window passes.
 - **The administration area** (`/admin`, only for admins; others see "Admins only", and the server refuses them too):
   - **Overview:** numbers of users, admins and suspended users, pets by status and hidden, applications by status, and the latest admin changes.
-  - **Users:** searchable by name or email, filterable by role and by active/suspended, 20 per page. Shows each user's role, suspension, join date, number of pets and applications. Admins give or remove admin access and suspend or reinstate users after a confirmation.
-  - **Pets:** every pet with its owner, filterable by status and by visible/hidden; hide and restore after a confirmation.
+  - **Users:** searchable by name or email, filterable by role and by active/suspended, 20 per page. Shows each user's role, suspension, join date, number of pets and applications; a pet count above 0 opens that user's pets in the admin pet list. Admins give or remove admin access and suspend or reinstate users after a confirmation.
+  - **Pets:** every pet with its owner, filterable by status, by visible/hidden and by one owner (shown as a removable chip, kept in the page address; an owner without pets shows "no pets match"). The owner's name opens the user list searched by their email. Hide and restore after a confirmation.
   - **Applications:** every application with its pet, applicant and owner, filterable by status. Read-only, and the application message is not shown. Adoption decisions stay with the pet's owner.
   - **Audit log:** all entries, newest first, filterable by action.
 
@@ -58,25 +58,31 @@ The same user can be an owner of some pets and an applicant for others.
 ## Browsing and searching pets
 
 - Anyone can see the list of pets and each pet's details, without an account.
-- Each pet has a name, species (dog, cat, rabbit, bird, rodent or other), age in whole years (0 to 100; the limit only catches typos, since some birds and tortoises live for decades), a description, optional photos and an adoption status.
+- Each pet has a name, species (dog, cat, rabbit, bird, rodent or other), age in whole years (0 to 100; the limit only catches typos, since some birds and tortoises live for decades), a description, a location, optional photos and an adoption status.
+- The location is one of 25 larger Serbian cities (Belgrade, Novi Sad, Niš, Kragujevac and others), chosen from a list; owners elsewhere choose the nearest city. It is required when posting or editing a pet. Pets posted before locations existed have none: their cards and pages simply leave it out, and the owner must choose a city the next time they edit the pet.
 - Pets also have profile facts that help adopters judge whether a pet suits their home. Each one may be left as "not sure" (unknown), and pets posted before these facts existed show them as unknown:
   - sex (male, female or unknown) and an optional breed or type (free text, up to 60 characters);
   - whether the pet gets along with children, dogs and cats (yes, no or unknown, for each);
   - how long it is comfortable being left alone (up to about 2 hours, up to about 5 hours, a full working day, or unknown).
-- Pet cards show the sex and the confirmed "good with" answers. The pet page shows all profile facts.
+- Pet cards show the sex, the confirmed "good with" answers, the city and the date the pet was listed. The pet page shows all profile facts, the city and the listing date.
 - The list can be:
   - searched by pet name,
-  - filtered by species and by status,
-  - sorted by newest, oldest, name or age,
-  - paged, 12 pets per page.
-- The current search, filters and page are part of the page address, so the Back button and shared links keep them.
+  - filtered by species, by status and by city (an exact match; pets without a location never match),
+  - under **More filters** (collapsed unless the address already uses them): filtered by sex, by "gets along with" children, dogs and/or cats, by an age range (minimum and/or maximum, in whole years) and by how long the pet can stay home alone (at least about 2 hours, about 5 hours, or a full working day),
+  - sorted by listing date (newest or oldest first, newest is the default), by name (A–Z or Z–A) or by age (youngest or oldest first); pets with the same name or age show the newest listing first,
+  - paged, 12 pets per page. Moving to another page starts at the top of the results.
+- All filters combine: a pet must match every one. Ticking several "gets along with" options shows only pets that get along with **all** of them, and only a confirmed "yes" counts ("no" and "not sure" don't match). The alone-time filter means "at least this long". Pets without an answer (unknown) never match a profile-fact filter.
+- The active search and filters are shown as removable chips above the results, with **Clear all** when there are two or more; clearing keeps the sort order. Any change to the search, filters or sort returns to the first page.
+- The current search, filters, sort and page are part of the page address, so the Back button and shared links keep them.
 
 ## Posting and managing pets
 
 - Any signed-in user can post a pet. They become its owner.
 - Only the owner can edit a pet's details or delete it. Other users do not see the Edit and Delete buttons, and the server refuses such changes anyway.
+- **Adopted pets are read-only.** Once an application is accepted, nobody can change the pet's details or photos: the listing stays as the adopter and the other applicants saw it. Available and pending pets can still be edited. The owner sees Edit disabled with the reason (on My pets and the pet page), the edit page shows the reason instead of the form (also for a direct link), and the server refuses the change ("this pet has been adopted", `PET_ADOPTED`), including a save from a form opened before the adoption. There is no admin exception: admins don't edit pets, but can still hide an adopted listing.
 - The owner can add up to 5 photos per pet (JPEG, PNG or WebP, up to 5 MB each) and remove them one by one. The first photo is the main photo shown on the pet cards, and the owner can choose another photo as the main one; the pet page shows all photos as a gallery.
-- **My pets** (`/my-pets`) lists every pet the signed-in user owns, newest first, 12 per page, including adopted pets and pets hidden by admins (with a notice). The server picks the pets by the signed-in account; nothing in the address or request can show someone else's pets. Each pet shows its status, an Edit button and Delete (with the usual confirmation; the user stays on the page). Delete is disabled, with the reason shown, for pending pets (applications waiting) and adopted pets (an application was accepted); the server refuses those deletions anyway. With no pets, the page invites the user to add their first one.
+- **My pets** (`/my-pets`) lists every pet the signed-in user owns, newest first, 12 per page, including adopted pets and pets hidden by admins (with a notice). The server picks the pets by the signed-in account; nothing in the address or request can show someone else's pets. Each pet shows its status, an Edit button and Delete (with the usual confirmation; the user stays on the page). Delete is disabled, with the reason shown, for pending pets (applications waiting) and adopted pets (an application was accepted; Edit is disabled too), here and on the pet page alike; the server refuses those deletions anyway. With no pets, the page invites the user to add their first one.
+  - **Search, status and sort** work like the public list: a name search (part of the name, ignoring case and outer spaces; sent after a short pause in typing), a status filter (All statuses, Available, Pending, Adopted) and a sort by listing date (newest or oldest first, default newest) or name (A–Z, Z–A). They combine, are kept in the address (so a reload, a shared link or Back from a pet restores them), and any change goes back to page 1; paging keeps them. Active search and status show as removable chips (with "Clear all" for both), and clearing keeps the sort. When nothing matches, the page says so and offers Clear filters; the search controls are hidden for someone without any pets.
 - **Add a pet** is in the account menu, on My pets and on the pet list, and only signed-in users see it (visitors don't; the form still sends them to sign in). It opens the one pet form; after saving, the user lands on the new pet's page.
 - Users cannot set a pet's adoption status by hand; it changes automatically with its applications (see below).
 - A pet cannot be deleted while it has a pending or accepted application. Deleting a pet also deletes its rejected and withdrawn applications and its conversations (with all their messages).
@@ -85,7 +91,7 @@ The same user can be an owner of some pets and an applicant for others.
 
 ### Applying
 
-- A signed-in user applies from the pet's detail page with a short message (up to 2,000 characters).
+- A signed-in user applies from the pet's detail page with a short message (up to 2,000 characters). Above the submit button, the form says that the pet's owner will see the applicant's name, email address and message, and that admins can see applications too.
 - Users cannot apply for their own pet or for a pet that is already adopted.
 - A user can have only one active application per pet. After a rejection they cannot apply again for that pet; after withdrawing, they can.
 
@@ -142,29 +148,42 @@ Text-only conversations between a pet's owner and someone interested in that pet
 - **Messages** are plain text, 1–2,000 characters after trimming spaces, and can't be edited or deleted. Each shows the sender ("You" or the other person's name) and the date and time.
 - **The Messages page** (`/messages`, in the account menu) lists the user's conversations as owner and as interested person, with the most recent activity first, 10 per page; each shows the pet, the other person, the latest message and its time. A conversation page shows the newest 30 messages, older ones on request, and a reply form.
 - Feedback: "Message sent." after sending; on failure the text stays in the form with the reason.
+- **Unanswered-message limit:** at most 5 of a user's messages may wait for a reply at once, counted across all their conversations: in each conversation, the messages they sent after the other person's latest message. A reply from the other person frees that conversation's messages. Answering someone who wrote last is always allowed; past the limit, starting a conversation or writing again before a reply is refused (`UNANSWERED_MESSAGES_LIMIT`) with an explanation, and the text stays in the form. Messages of deleted conversations (deleted with their pet) no longer count.
 - **Privacy:** conversations show names only, never email addresses or other account data.
-- **Not included:** attachments, live updates (new messages appear on the next page load or when the window regains focus), read receipts, unread counts, typing indicators and notifications.
+- **Not included:** attachments, live updates (new messages appear on the next page load or when the window regains focus), read receipts, unread counts per conversation and typing indicators.
 - Deleting a pet deletes its conversations; accounts can't be deleted.
+
+## Notifications
+
+In-app notifications about another member's action, shown from a bell in the header (signed-in users only). No email, push or live delivery.
+
+- **Events:** a new message (to the other participant, never the sender); a new application (to the pet's owner); an application accepted (to the applicant); an application rejected, by the owner or automatically because another application was accepted (to the applicant). Withdrawing an application notifies nobody. A notification is only created when the action succeeds.
+- **One per conversation:** while a message notification is unread, further messages in that conversation move it to the top instead of adding more. Replying in the conversation marks the replier's own notification for it read.
+- **The bell** shows the number of unread notifications (99+ above 99). It opens a panel with the newest 20, unread ones marked with a dot and bold text, the time of each, and **Mark all as read** while any are unread; an empty state otherwise. On small screens the panel spans the header's width and scrolls inside. It works with mouse, touch and keyboard like the account menu (Escape returns focus to the bell).
+- **Read state:** opening the panel marks nothing read. Following a notification marks only that one read and opens: the conversation (message), the applications page (new application), or the pet's page, which shows the applicant their application's status and the owner's reason (accepted or rejected). Those pages check access themselves, so a notification never shows more than the user may see.
+- **Updates:** the list is fetched again when it is older than 30 seconds and the user navigates, opens the panel or returns to the window.
+- **Privacy:** only the recipient can see or mark their notifications (others get "not found"); they show names only. Deleting a pet deletes its notifications.
 
 ## Other behavior
 
 - **Account menu:** signed-in users open a menu from their name in the header with My pets, Add a pet, Applications, Messages, My profile, Admin (admins only) and Sign out. It works with mouse, touch and keyboard, closes on Escape (focus returns to the button), on a click outside, when focus leaves it, and after choosing an item. Visitors see Sign in and Register instead.
 - The interface is available in English and Serbian. A language selector in the header switches it, and the browser remembers the choice. English is the default.
+- **Privacy notice** at `/privacy` (English and Serbian), linked from the footer and from the registration form: who runs the site and how to contact them, what is stored and why, who can see what, the `sid` cookie and the `language` browser storage, the service providers, retention, and how to ask for a copy, a correction or deletion (by email, handled by hand: [account-deletion.md](account-deletion.md)). Its statements describe the implemented behaviour; change them together with it.
 - The server sends error codes, not text; the app turns them into translated messages.
-- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day; other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
+- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day (see also the unanswered-message limit); other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications, marking notifications read) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
 
 ## Known limitations
 
 Not supported today:
 
 - Users can't report listings or accounts to admins; admins act on what they find themselves (see [Administration](#administration)).
-- No password reset, account editing or account deletion.
+- No password reset, account editing or account deletion. Deletion requests are handled by hand ([account-deletion.md](account-deletion.md)).
 - No sign-in with Google, GitHub or other providers.
-- Messaging is basic: no notifications (email or in-app), unread counts, live updates or attachments, and users can't block each other or report messages.
+- Messaging is basic: in-app notifications only (no email or push), no unread counts per conversation, live updates or attachments, and users can't block each other or report messages. Reading a conversation without replying doesn't mark its notification read.
 - Public profiles show only the name, join date and listed pets; there is no bio or other profile information.
 - An accepted adoption cannot be undone, and a rejected applicant cannot reapply for the same pet.
-- The application lists cannot be searched or filtered.
-- Search covers pet names only; breed can be entered but isn't searchable, and there are no location or size fields.
+- The application lists cannot be searched. The owner's list can only be narrowed to pending applications; the applicant's list has no filter.
+- Search covers pet names only; breed can be entered but isn't searchable, location is a city from a fixed list (no distance or radius search, no maps), and there is no size field.
 - Pets created before ownership was introduced have no owner: they are visible, but nobody can edit, delete or apply for them.
 - A fresh installation starts empty. Optional demo data can be created with `pnpm dev:seed` or `pnpm qa:seed` (see the README).
 
@@ -172,7 +191,6 @@ Not supported today:
 
 Not implemented yet, and required before real users register (see [production-readiness.md](production-readiness.md) §2):
 
-- A privacy notice with the operator's contact, and a note on the apply form that the pet's owner sees the applicant's name and email.
 - Password reset, unless the first release is limited to a small group of known users.
 
-Later ideas (sign-in with Google or GitHub, notifications, reports) are not planned work until after the first deployment.
+Later ideas (sign-in with Google or GitHub, email notifications, reports) are not planned work; see [progress.md](progress.md) "Optional future ideas".

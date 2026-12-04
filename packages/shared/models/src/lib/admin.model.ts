@@ -75,9 +75,13 @@ export type AdminPet = Pet & {
 export const ADMIN_PET_VISIBILITIES = ['visible', 'hidden'] as const;
 export type AdminPetVisibility = (typeof ADMIN_PET_VISIBILITIES)[number];
 
-/** The public list parameters, plus hidden/visible. */
+/**
+ * The public list parameters, plus hidden/visible and, for admins only, one
+ * owner's pets (the owner's user id; not part of the public pet list).
+ */
 export type AdminPetListQuery = PetListQuery & {
   visibility?: AdminPetVisibility;
+  owner?: string;
 };
 
 /**

@@ -20,6 +20,7 @@ import {
   MessageModel,
 } from '../conversations/conversation.model';
 import { conversationRouter } from '../conversations/conversation.routes';
+import { notificationRouter } from '../notifications/notification.routes';
 import { PetModel } from '../pets/pet.model';
 import { petRouter } from '../pets/pet.routes';
 import { UserModel } from '../users/user.model';
@@ -30,6 +31,7 @@ import { requireAuth, requireVerifiedEmail } from './require-auth';
 const PET = {
   name: 'Milo',
   species: 'dog',
+  location: 'beograd',
   age: 3,
   description: 'A friendly dog.',
 } as const;
@@ -510,6 +512,7 @@ describe('route inventory', () => {
     ['', conversationRouter],
     ['/users', userRouter],
     ['/admin', adminRouter],
+    ['/notifications', notificationRouter],
   ];
 
   /** Every route that isn't a GET, with its middleware in order. */
@@ -545,6 +548,8 @@ describe('route inventory', () => {
     'POST /applications/:id/accept',
     'POST /applications/:id/reject',
     'POST /applications/:id/withdraw',
+    'POST /notifications/:id/read',
+    'POST /notifications/read-all',
     'POST /pets/:id/images',
     'POST /pets/:id/images/:imageId/main',
     'PUT /admin/users/:id/role',

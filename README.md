@@ -9,6 +9,32 @@ A full-stack web application where people list pets that need a new home, other 
 It is a portfolio and learning project built with React, Express and MongoDB in a TypeScript Nx monorepo. The focus is on doing the fundamentals properly: server-side authorization, consistent state changes under concurrency, safe file uploads, automated tests at several levels and a working deployment.
 
 > The live demo runs on free hosting tiers. Anyone can register an account to try it. Please don't enter real personal data.
+>
+> The live demo runs the latest release (`master`). Features finished on `develop` since then, such as pet locations, notifications and the privacy notice, appear there with the next release. The project is now in maintenance mode: see [docs/progress.md](docs/progress.md) for what is done, pending and deferred.
+
+<!--
+SCREENSHOTS — placeholders, not captured yet. To publish:
+1. Capture each image as described (Docker QA, after `pnpm qa:reset --yes` and `pnpm qa:seed`, browser zoom 100%, English UI unless noted).
+2. Save it under docs/screenshots/ with the file name given.
+3. Move this block's "## Screenshots" section out of the comment and add it to "Contents".
+Only demo data may appear: @demo.example.com and @qa.example.com addresses, demo pets and the seeded demo messages. No real accounts, no live-site data, no DevTools, address-bar tokens or password-manager popups.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Pet list with filters](docs/screenshots/pet-list.png) | ![Pet page with the application form](docs/screenshots/pet-details.png) |
+| ![Owner deciding on applications](docs/screenshots/owner-applications.png) | ![A conversation between owner and adopter](docs/screenshots/conversation.png) |
+| ![Notifications on a phone](docs/screenshots/notifications-mobile.png) | ![Admin user list](docs/screenshots/admin-users.png) |
+
+- pet-list.png — signed out, /pets, 1280×800: "More filters" open, one or two filters set (e.g. species Dog, a city) so the chips show, results visible.
+- pet-details.png — as jelena@demo.example.com, open Bello (Marko's dog), 1280×800: photo gallery, profile facts and the application form with the note that the owner sees your name and email.
+- owner-applications.png — as ana@demo.example.com, /applications, "Applications for my pets" with the pending filter on, 1280×800: Rex's two pending applications with Accept and Reject.
+- conversation.png — as ana@demo.example.com, Messages → the conversation with Jelena about Max, 1280×800.
+- notifications-mobile.png — as ana@demo.example.com, 390×844 (DevTools device mode, screenshot of the page only): the bell panel open with the unread message notification.
+- admin-users.png — as a QA admin (register admin@qa.example.com, then `pnpm admin:grant`, see "Docker QA environment"), /admin/users, 1280×800.
+- Optional: pet-list-sr-mobile.png — signed out, Serbian UI, /pets at 390×844.
+-->
 
 ## Contents
 
@@ -26,21 +52,23 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 
 ### Browsing (no account needed)
 
-- Paginated pet list with name search, species and status filters, and sorting by newest, oldest, name or age. The search state lives in the URL, so the Back button and shared links keep it.
+- Paginated pet list with name search, species, status and city filters, collapsible profile filters (sex, good with children/dogs/cats, age range, time alone) shown as removable chips, and sorting by listing date, name or age in either direction. The search state lives in the URL, so the Back button and shared links keep it.
 - Pet pages with a photo gallery and profile facts: species, age, sex, breed, how the pet gets along with children, dogs and cats, and how long it can be left alone.
 - English and Serbian interface, switchable from the header.
 
 ### Accounts
 
 - Registration and sign-in with email and password. Sessions last 7 days.
+- Email confirmation: new accounts confirm their address through a single-use link before they can list a pet, apply or send messages.
 - An account menu with My pets, Add a pet, Applications, Messages and My profile.
+- A privacy notice (`/privacy`) describing what is stored, who sees it, the one session cookie and how to ask for a copy or deletion.
 - Public member profiles (visible to signed-in users) that show only the name, join date and currently listed pets.
 
 ### Listing pets
 
-- Any signed-in user can list a pet and becomes its owner. Only the owner can edit or delete it.
+- Any signed-in user can list a pet and becomes its owner. Only the owner can edit or delete it, and adopted pets become read-only.
 - Up to 5 photos per pet (JPEG, PNG or WebP). The owner chooses which one is the main photo.
-- A **My pets** page with every pet the user owns and its adoption status.
+- A **My pets** page with every pet the user owns and its adoption status, searchable by name, filterable by status and sortable by date or name.
 
 ### Adoption applications
 
@@ -52,6 +80,8 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 ### Messaging
 
 - Text conversations between a pet's owner and an interested user, one per pet and person, visible only to the two participants.
+- At most 5 messages can wait for a reply at once; answering someone is always possible.
+- In-app notifications behind a bell in the header: new messages, new applications for your pets, and decisions on your applications. Each opens the related conversation, applications page or pet page.
 
 ### Administration
 
@@ -96,7 +126,8 @@ functions/api            Cloudflare Pages Function that forwards /api requests t
 docs/                    Project documentation
 ```
 
-- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `users`, `auth`, `admin`). It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling.
+- **Monorepo.** Both apps depend on `@pet-adoption/models` and on nothing else in the workspace; the web app and the API never import each other. Linting rejects relative imports across projects, the library's `package.json` `exports` allow only its entry point, and pnpm links only declared workspace packages. Nx tags exist but don't restrict anything yet ([architecture.md §7](docs/architecture.md#7-nx-workspace-and-module-boundaries)).
+- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `notifications`, `users`, `auth`, `admin`), each with `api/` (one function per endpoint and its query keys), `pages/`, `components/` and, where needed, `hooks/` and `utils/`. It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling; React Router only chooses the page.
 - **API.** An Express app with routes, controllers, services and Mongoose models per feature. It validates every request with zod, authenticates and authorizes it, applies rate limits, runs adoption changes in transactions, and processes and stores photos. Errors go through one error handler that returns the shared error format.
 - **Database.** MongoDB stores users, sessions, pets, applications, conversations, messages and the admin audit log. It must run as a replica set because adoption decisions use transactions.
 - **Photo storage.** Photos go through a small `FileStorage` interface. Local development and Docker QA store them on disk. The live demo stores them in Cloudinary, because the API host has no persistent disk. MongoDB keeps only the storage keys.
@@ -122,7 +153,7 @@ flowchart LR
   browser -- photo URLs --> photos
 ```
 
-Detailed diagrams of the request pipeline, authentication, roles, data model, adoption workflow and test environments are in [docs/architecture.md](docs/architecture.md).
+Detailed diagrams are in [docs/architecture.md](docs/architecture.md): the frontend layers and a request from form to database (§2), sign-in, sessions and roles (§3), the data model (§4), the adoption state machines and the messaging and notification flow (§5), the Docker QA and E2E environments (§6) and the Nx project graph (§7).
 
 ## Running locally
 
@@ -169,7 +200,7 @@ The development database starts empty. While the API is running, you can load th
 pnpm dev:seed
 ```
 
-This adds 4 users, 14 pets and 13 applications covering every status. It goes through the normal API and only adds what is missing, so it is safe to run again. You can then sign in as `ana@demo.example.com`, `marko@demo.example.com`, `jelena@demo.example.com` or `luka@demo.example.com`. All four accounts use the local demo password `demo-password`.
+This adds 4 users, 14 pets, 13 applications covering every status, and 3 short conversations. It goes through the normal API and only adds what is missing, so it is safe to run again. The accounts are described in [Demo accounts](#demo-accounts); all four use the local demo password `demo-password`. The development database has no reset command: it may hold your own data.
 
 ### 4. Make yourself an admin (optional)
 
@@ -199,37 +230,78 @@ Stop the API and the web app with Ctrl+C. `docker compose stop` stops MongoDB an
 
 ### Docker QA environment (optional)
 
-A separate Docker stack runs the production-style images: the web app served by nginx and the bundled API. It has its own MongoDB server, database and volumes, so it never touches your development data. It is used for manual testing.
+A separate Docker stack runs the production images: the Vite build served by nginx and the bundled API. It has its own MongoDB server, database and volumes, so it never touches your development data. Use it for manual testing and for showing the app with demo data. All `qa:*` scripts always target this stack and refuse options that would delete volumes.
 
-1. Copy `.env.example` to `.env` in the repository root and set `QA_SESSION_SECRET` (32+ random characters).
-2. Use the QA scripts:
+**Prerequisites:** Docker Desktop running, `pnpm install` done, ports 4203, 3336 and 27019 free, and a root `.env` copied from `.env.example` with `QA_SESSION_SECRET` set to 32+ random characters (generate it like `SESSION_SECRET` above; Compose refuses to start without it). Nothing else is needed: the QA settings are in `docker-compose.qa.yml`.
 
-| Command               | What it does                                                               |
-| --------------------- | -------------------------------------------------------------------------- |
-| `pnpm qa:up`          | Builds the images and starts the stack                                     |
-| `pnpm qa:ps`          | Shows container health                                                     |
-| `pnpm qa:logs`        | Follows the logs (`pnpm qa:logs api` for one service)                      |
-| `pnpm qa:seed`        | Loads the same demo data as `dev:seed`                                     |
-| `pnpm qa:reset --yes` | Deletes all QA data (without `--yes`, it only shows what would be deleted) |
-| `pnpm qa:down`        | Stops the stack and keeps its data                                         |
+**Start, check and seed:**
 
-The QA API never sends email. It writes each one to a file in its container (removed by `qa:reset` and when the container is recreated):
+```sh
+pnpm qa:up       # builds both images and starts the stack in the background; rerun after code changes
+pnpm qa:ps       # repeat until mongodb, api and web are all "healthy" (the first build takes a few minutes)
+pnpm qa:seed     # loads the demo data (the API must be healthy)
+```
+
+Then open **http://127.0.0.1:4203** and sign in with a [demo account](#demo-accounts). `pnpm qa:logs` follows the logs (`pnpm qa:logs api` for one service).
+
+**Use `127.0.0.1`, not `localhost`.** The web image calls the API at `http://127.0.0.1:3336/api` (baked in at build time) and the QA API accepts only the origin `http://127.0.0.1:4203`. A page opened at `localhost:4203` is a different origin and site: its requests are refused and the session cookie isn't sent. The different host name also keeps QA cookies apart from the development cookies on `localhost`, since cookies aren't separated by port.
+
+**Seeding again:** `qa:seed` checks what exists before each step and only adds what is missing; it never edits or deletes. Running it twice is safe, but it doesn't undo changes made while testing. If demo data is in a state it can't continue from, it reports the conflict and suggests `pnpm qa:reset --yes`. For a known starting point, reset first.
+
+**Reset and seed again:**
+
+```sh
+pnpm qa:reset          # dry run: shows the document, photo and email counts it would delete
+pnpm qa:reset --yes    # deletes them
+pnpm qa:seed
+```
+
+- **Deletes:** every document in every collection of the `pet-adoption-qa` database (accounts including any QA admin, sessions, pets, applications, conversations, messages, notifications, the audit log and confirmation tokens), every file in the photo volume `pet-adoption-qa_uploads_data`, and the emails written by the QA API. Browsers signed in to QA are signed out.
+- **Keeps:** the collections and indexes, the Docker volumes, containers, images and network, the development database and everything outside the QA stack. The sign-in rate-limit counters are in the API's memory and survive a reset; `pnpm qa:down` then `pnpm qa:up` clears them.
+- **Refuses, changing nothing,** unless both QA containers are running, belong to the `pet-adoption-qa` Compose project, have the QA volumes mounted and the API points at the QA database.
+
+**Stop:** `pnpm qa:down` removes the containers and the network and keeps the volumes (database and photos); `pnpm qa:up` brings everything back. The QA emails are lost, because they live in the container. Deleting the QA volumes themselves is a manual Docker step that the scripts deliberately don't offer.
+
+**An admin in QA** (the seed creates none). Register `admin@qa.example.com` in the QA app, then in PowerShell:
+
+```powershell
+$env:MONGODB_URI = "mongodb://127.0.0.1:27019/pet-adoption-qa?directConnection=true"
+pnpm admin:grant admin@qa.example.com          # dry run: check that it shows 127.0.0.1:27019/pet-adoption-qa
+pnpm admin:grant admin@qa.example.com --yes
+Remove-Item Env:MONGODB_URI                     # later commands use apps/api/.env again
+```
+
+**Emails:** the QA API never sends email. It writes each one as a JSON file in its container:
 
 ```sh
 docker exec pet-adoption-qa-api sh -c "cat /tmp/pet-adoption-outbox/*.json"
 ```
 
-Open the app at **http://127.0.0.1:4203**, using `127.0.0.1` rather than `localhost`. The QA API accepts only that origin, and using a different host name keeps QA cookies separate from development. The API listens on port 3336 and MongoDB on 27019.
+### Demo accounts
 
-### Ports at a glance
+`pnpm dev:seed` and `pnpm qa:seed` create the same four accounts, all with the password `demo-password` and a confirmed email address. All four have the ordinary `user` role; none is an admin. The names in brackets are their roles in the [manual test cases](#manual-testing).
 
-| Environment       | Web app               | API                   | MongoDB                       |
-| ----------------- | --------------------- | --------------------- | ----------------------------- |
-| Local development | http://localhost:4200 | http://localhost:3333 | 27018 (Docker)                |
-| Docker QA         | http://127.0.0.1:4203 | http://127.0.0.1:3336 | 27019 (Docker)                |
-| E2E tests         | http://localhost:4201 | http://localhost:3334 | in memory, started by the run |
+| Account                   | In the demo data                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ana@demo.example.com`    | "Owner": lists 9 of the 14 pets, receives applications in every status, has three conversations                   |
+| `jelena@demo.example.com` | "Adopter": applications in several statuses (one accepted, one withdrawn), a conversation with Ana about Max      |
+| `luka@demo.example.com`   | "Adopter 2": one accepted, one rejected and one automatically rejected application, an unanswered question to Ana |
+| `marko@demo.example.com`  | "Another user": lists the other 5 pets and has two pending applications for Ana's pets                            |
 
-Because each environment uses different ports and data, they can run at the same time.
+### Environments at a glance
+
+|           | Local development                  | Docker QA                             | E2E tests                        | Live demo                             |
+| --------- | ---------------------------------- | ------------------------------------- | -------------------------------- | ------------------------------------- |
+| Web app   | http://localhost:4200 (Vite dev)   | http://127.0.0.1:4203 (nginx)         | http://localhost:4201 (build)    | Cloudflare Pages                      |
+| API       | http://localhost:3333              | http://127.0.0.1:3336                 | http://localhost:3334            | Render, only through the `/api` proxy |
+| MongoDB   | Docker, port 27018, `pet-adoption` | Docker, port 27019, `pet-adoption-qa` | in memory, new on every run      | MongoDB Atlas                         |
+| Code      | source, reloaded on change         | images, rebuilt by `qa:up`            | source API, production web build | released images                       |
+| Photos    | `apps/api/uploads/`                | Docker volume                         | temporary directory              | Cloudinary                            |
+| Emails    | files in `apps/api/outbox/`        | files in the API container            | files in a temporary directory   | sent through Brevo                    |
+| Demo data | `pnpm dev:seed`                    | `pnpm qa:seed`                        | none (tests create their own)    | maintained by the owner               |
+| Reset     | none (by hand)                     | `pnpm qa:reset --yes`                 | automatic                        | none                                  |
+
+Because the local environments use different ports and data, they can run at the same time.
 
 ## Testing
 
@@ -242,9 +314,12 @@ Because each environment uses different ports and data, they can run at the same
 ```sh
 pnpm nx run-many -t lint typecheck test build   # all lint, typecheck, unit/API test and build targets
 pnpm nx test @pet-adoption/api                  # one project's tests
+pnpm exec playwright install chromium           # once, before the first E2E run (and after a Playwright upgrade)
 pnpm nx e2e @pet-adoption/web-e2e               # Playwright E2E (starts its own servers)
 pnpm nx e2e @pet-adoption/web-e2e -- --grep @a11y   # only the accessibility scans
 ```
+
+Nx caches the E2E result and reruns it when the web app, the API, the shared library or the tests change. Add `--skip-nx-cache` to force a rerun anyway.
 
 Every E2E run that includes the accessibility scans writes a readable report with annotated screenshots to `apps/web-e2e/test-results/accessibility-report/report.md` (open it in a Markdown preview).
 
@@ -254,7 +329,7 @@ None of these need a running MongoDB or `.env` files. On the first run, the API 
 
 ### Manual testing
 
-Manual tests run on the [Docker QA environment](#docker-qa-environment-optional) with its seeded demo data. The cases, with preconditions, steps and expected results, are in [docs/manual-qa-test-cases.csv](docs/manual-qa-test-cases.csv) (filterable in Excel). In the cases, "Owner" is `ana@`, "Adopter" `jelena@`, "Adopter 2" `luka@`, "Another user" `marko@` (all `@demo.example.com`) and "Visitor" is signed out. For several users at once, use a normal window, a private window and a second browser.
+Manual tests run on the [Docker QA environment](#docker-qa-environment-optional) with its seeded demo data. The cases, with preconditions, steps and expected results, are in [docs/manual-qa-test-cases.csv](docs/manual-qa-test-cases.csv) (filterable in Excel). The roles in the cases ("Owner", "Adopter", ...) are the [demo accounts](#demo-accounts); "Visitor" is signed out. For several users at once, use a normal window, a private window and a second browser.
 
 | When                                                                    | Run                                                                                                                                                           |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -294,13 +369,16 @@ The repository also contains a self-hosted alternative that was prepared and tes
 | [docs/design-system.md](docs/design-system.md)               | UI tokens, components and form conventions                                                                      |
 | [docs/production-readiness.md](docs/production-readiness.md) | Security controls in place and the gaps before real users                                                       |
 | [docs/deployment.md](docs/deployment.md)                     | Operating the live demo, and the self-hosted deployment plan and configuration reference                        |
+| [docs/account-deletion.md](docs/account-deletion.md)         | How a privacy or deletion request is handled by hand (the app has no self-service deletion)                     |
+| [docs/progress.md](docs/progress.md)                         | Current status: released, done on `develop`, pending verification, open decisions and deferred ideas            |
+| [CLAUDE.md](CLAUDE.md)                                       | Coding conventions, invariants that are easy to break, and the testing policy                                   |
 
 ## Scope and limitations
 
-This is a portfolio project, not a service for real adoptions. It has no organization behind it and no legal or privacy framework, and it is hosted on free tiers. Some features a real service would need are out of scope for now:
+This is a portfolio project, not a service for real adoptions. It has no organization behind it, a privacy notice but no legal review, and it is hosted on free tiers. Some features a real service would need are out of scope for now:
 
-- No email verification, password reset or account deletion.
-- Messaging is basic: text only, with no notifications, unread counts or live updates.
+- No password reset, account editing or self-service account deletion (deletion requests are handled by hand), and no fixed data-retention periods.
+- Messaging is basic: text only, with in-app notifications but no email notifications, per-conversation unread counts or live updates.
 - Users can't report listings or accounts. Admins act on what they find themselves.
 - Rate limits are kept in memory, which suits a single API instance.
 

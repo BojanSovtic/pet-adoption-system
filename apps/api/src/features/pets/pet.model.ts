@@ -6,12 +6,14 @@ import {
   PET_BREED_MAX_LENGTH,
   PET_COMPATIBILITY_VALUES,
   PET_DESCRIPTION_MAX_LENGTH,
+  PET_LOCATIONS,
   PET_NAME_MAX_LENGTH,
   PET_SEXES,
   PET_SPECIES,
   PET_STATUSES,
   type Pet,
   type PetCompatibility,
+  type PetLocation,
   type PetProfile,
 } from '@pet-adoption/models';
 
@@ -41,6 +43,7 @@ export type PetRecord = Omit<
   | 'createdAt'
   | 'updatedAt'
   | 'hidden'
+  | 'location'
   | keyof PetProfile
 > &
   // Pets saved before profile facts existed don't have them; the API reads
@@ -49,6 +52,11 @@ export type PetRecord = Omit<
     compatibility?: Partial<PetCompatibility>;
   } & {
     owner: Types.ObjectId;
+    /**
+     * Required by the create/update input, but missing on pets listed before
+     * locations existed; the API returns those as `null`. No migration.
+     */
+    location?: PetLocation;
     /** At most PET_IMAGE_MAX_COUNT; the first is the primary photo. */
     images?: PetImageRecord[];
     /**
@@ -92,6 +100,11 @@ const petSchema = new Schema<PetRecord>(
       required: true,
       trim: true,
       maxlength: PET_DESCRIPTION_MAX_LENGTH,
+    },
+    // Not `required` here: older documents lack it (see PetRecord).
+    location: {
+      type: String,
+      enum: [...PET_LOCATIONS],
     },
     status: {
       type: String,

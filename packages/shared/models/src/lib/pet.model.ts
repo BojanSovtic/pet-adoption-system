@@ -58,8 +58,51 @@ export type PetProfile = {
   aloneTime: PetAloneTime;
 };
 
+/**
+ * Where the pet is: one of Serbia's larger cities, as a stable ASCII id
+ * (names are translated in the web app). A fixed list keeps the location
+ * filter an exact match; owners elsewhere choose the nearest city. Pets
+ * listed before locations existed have none (`null`).
+ */
+export const PET_LOCATIONS = [
+  'beograd',
+  'novi-sad',
+  'nis',
+  'kragujevac',
+  'subotica',
+  'zrenjanin',
+  'pancevo',
+  'cacak',
+  'kraljevo',
+  'novi-pazar',
+  'smederevo',
+  'leskovac',
+  'valjevo',
+  'krusevac',
+  'vranje',
+  'sabac',
+  'uzice',
+  'sombor',
+  'pozarevac',
+  'pirot',
+  'zajecar',
+  'kikinda',
+  'sremska-mitrovica',
+  'jagodina',
+  'vrsac',
+] as const;
+export type PetLocation = (typeof PET_LOCATIONS)[number];
+
 export const PET_STATUSES = ['available', 'pending', 'adopted'] as const;
 export type PetStatus = (typeof PET_STATUSES)[number];
+
+/**
+ * An adopted pet's listing is a record of a finished adoption (the adopter
+ * and the rejected applicants saw it as it is), so its details and photos
+ * can no longer be changed. The API refuses with 409 PET_ADOPTED.
+ */
+export const isPetEditable = (pet: { status: PetStatus }): boolean =>
+  pet.status !== 'adopted';
 
 export const PET_NAME_MAX_LENGTH = 100;
 export const PET_DESCRIPTION_MAX_LENGTH = 2000;
@@ -101,6 +144,8 @@ export type Pet = PetProfile & {
   species: PetSpecies;
   age: number;
   description: string;
+  /** `null` for pets listed before locations existed. */
+  location: PetLocation | null;
   status: PetStatus;
   /**
    * `true` when an admin hid the listing. Hidden pets are left out of the
@@ -122,13 +167,14 @@ export type Pet = PetProfile & {
 /**
  * The photo is not part of this input; it has its own endpoint. Profile facts
  * are optional (older clients don't send them); omitted ones are stored as
- * their DEFAULT_PET_PROFILE value.
+ * their DEFAULT_PET_PROFILE value. The location is required.
  */
 export type CreatePetInput = {
   name: string;
   species: PetSpecies;
   age: number;
   description: string;
+  location: PetLocation;
   sex?: PetSex;
   breed?: string;
   compatibility?: Partial<PetCompatibility>;
@@ -142,20 +188,73 @@ export type CreatePetInput = {
  */
 export type UpdatePetInput = CreatePetInput;
 
-/** Sort options for the pet list. Named options form the whitelist. */
-export const PET_SORT_OPTIONS = ['newest', 'oldest', 'name', 'age'] as const;
+/**
+ * Sort options for the pet list; the named options form the whitelist.
+ * `newest`/`oldest` are by listing date, `age`/`age-desc` by the pet's age
+ * (youngest/oldest first). The original four names stay for existing links.
+ */
+export const PET_SORT_OPTIONS = [
+  'newest',
+  'oldest',
+  'name',
+  'name-desc',
+  'age',
+  'age-desc',
+] as const;
 export type PetSort = (typeof PET_SORT_OPTIONS)[number];
+
+/** Sex filter values: "unknown" is not something adopters filter for. */
+export const PET_SEX_FILTERS = ['male', 'female'] as const;
+export type PetSexFilter = (typeof PET_SEX_FILTERS)[number];
 
 export const PET_LIST_DEFAULT_PAGE_SIZE = 12;
 export const PET_LIST_MAX_PAGE_SIZE = 50;
 export const PET_SEARCH_MAX_LENGTH = 100;
 
-/** Query parameters of `GET /api/pets`. Omitted values use the defaults. */
+/**
+ * Query parameters of `GET /api/pets`. Omitted values use the defaults.
+ * Different filters combine with AND. `goodWith` (sent as one comma-separated
+ * parameter, e.g. `children,cats`) also uses AND: the pet must get along with
+ * every selected target, and only a confirmed "yes" matches. `aloneTime`
+ * means "at least this long" (PET_ALONE_TIMES order). The age bounds are
+ * inclusive.
+ */
 export type PetListQuery = {
   search?: string;
   species?: PetSpecies;
   status?: PetStatus;
+  /** Exact match; pets without a location never match. */
+  location?: PetLocation;
+  sex?: PetSexFilter;
+  goodWith?: PetCompatibilityTarget[];
+  ageMin?: number;
+  ageMax?: number;
+  aloneTime?: PetAloneTimeKnown;
   sort?: PetSort;
+  page?: number;
+  pageSize?: number;
+};
+
+/**
+ * Sorts offered on "My pets": listing date and name. Owners know their own
+ * pets' ages, so the age sorts of the public list are left out.
+ */
+export const MY_PETS_SORT_OPTIONS = [
+  'newest',
+  'oldest',
+  'name',
+  'name-desc',
+] as const satisfies readonly PetSort[];
+export type MyPetsSort = (typeof MY_PETS_SORT_OPTIONS)[number];
+
+/**
+ * Query parameters of `GET /api/pets/mine`. The owner is always the signed-in
+ * user; search, status, sort and paging work as in PetListQuery.
+ */
+export type MyPetsQuery = {
+  search?: string;
+  status?: PetStatus;
+  sort?: MyPetsSort;
   page?: number;
   pageSize?: number;
 };

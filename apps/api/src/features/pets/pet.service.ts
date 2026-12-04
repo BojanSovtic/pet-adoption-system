@@ -7,6 +7,7 @@ import {
 } from 'mongoose';
 import {
   canTransitionPetStatus,
+  PET_ALONE_TIMES,
   PET_IMAGE_MAX_COUNT,
   type CreatePetInput,
   type Paginated,
@@ -17,6 +18,7 @@ import {
 } from '@pet-adoption/models';
 
 import { ApplicationModel } from '../applications/application.model';
+import { deletePetNotifications } from '../notifications/notification.service';
 import { withTransaction } from '../../core/config/database';
 import {
   ConversationModel,
@@ -30,43 +32,41 @@ import type { ParsedPetListQuery } from './pet.schema';
 
 type StoredPet = PetRecord & { _id: Types.ObjectId };
 
-// The sort whitelist. `_id` breaks ties so the order is stable across pages;
-// without it, pets with equal values could appear on two pages or none.
+// Equal names or ages (common: many pets are 2) show the newest listing first.
+const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
+
+// The sort whitelist. `_id` is the final tie-breaker so the order is stable
+// across pages; without it, pets with equal values could appear on two pages
+// or none. `age` is required, so no pet lacks a value to sort by.
 const SORTS: Record<PetSort, Record<string, SortOrder>> = {
-  newest: { createdAt: -1, _id: -1 },
+  newest: NEWEST_FIRST,
   oldest: { createdAt: 1, _id: 1 },
-  name: { name: 1, _id: 1 },
-  age: { age: 1, _id: 1 },
+  name: { name: 1, ...NEWEST_FIRST },
+  'name-desc': { name: -1, ...NEWEST_FIRST },
+  age: { age: 1, ...NEWEST_FIRST },
+  'age-desc': { age: -1, ...NEWEST_FIRST },
 };
 
 // Case-insensitive ordering for names ("luna" next to "Luna", not after "Z").
 const NAME_COLLATION = { locale: 'en', strength: 2 };
 
-/** User input is matched literally: "a.b" must not match "axb". */
-export const escapeRegex = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
- * Which pets a list may contain: the public list only shows visible pets;
- * the admin list can show hidden ones too.
+ * The public list's filters as a MongoDB filter. Missing profile facts (older
+ * pets) read as "unknown", and a missing field never equals "yes" or a known
+ * value, so those pets are correctly left out.
  */
-export type PetVisibility = 'visible' | 'hidden' | 'all';
-
-/**
- * One page of pets. Search and filters apply before paging, and the count uses
- * the same filter, so the metadata matches the results.
- */
-export const listPets = async (
-  { search, species, status, sort, page, pageSize }: ParsedPetListQuery,
-  visibility: PetVisibility = 'visible',
-): Promise<Paginated<PetRecord>> => {
-  const filter: QueryFilter<PetRecord> = {};
-
-  if (visibility === 'visible') {
-    filter.hiddenAt = null;
-  } else if (visibility === 'hidden') {
-    filter.hiddenAt = { $ne: null };
-  }
+const toPetListFilter = ({
+  search,
+  species,
+  status,
+  location,
+  sex,
+  goodWith,
+  ageMin,
+  ageMax,
+  aloneTime,
+}: Partial<ParsedPetListQuery>): Record<string, unknown> => {
+  const filter: Record<string, unknown> = {};
 
   if (search) {
     filter.name = { $regex: escapeRegex(search), $options: 'i' };
@@ -80,12 +80,82 @@ export const listPets = async (
     filter.status = status;
   }
 
+  if (location) {
+    filter.location = location;
+  }
+
+  if (sex) {
+    filter.sex = sex;
+  }
+
+  for (const target of goodWith ?? []) {
+    filter[`compatibility.${target}`] = 'yes';
+  }
+
+  if (ageMin !== undefined || ageMax !== undefined) {
+    filter.age = {
+      ...(ageMin !== undefined && { $gte: ageMin }),
+      ...(ageMax !== undefined && { $lte: ageMax }),
+    };
+  }
+
+  if (aloneTime) {
+    filter.aloneTime = {
+      $in: PET_ALONE_TIMES.slice(PET_ALONE_TIMES.indexOf(aloneTime)),
+    };
+  }
+
+  return filter;
+};
+
+/** User input is matched literally: "a.b" must not match "axb". */
+export const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Which pets a list may contain: the public list only shows visible pets;
+ * the admin list can show hidden ones too.
+ */
+export type PetVisibility = 'visible' | 'hidden' | 'all';
+
+/**
+ * One page of pets. Search and filters apply before paging, and the count uses
+ * the same filter, so the metadata matches the results. `ownerId` (admin list
+ * only) narrows it to one owner's pets with an exact match on the indexed
+ * `owner` field; the public list never passes it.
+ */
+export const listPets = async (
+  query: ParsedPetListQuery,
+  visibility: PetVisibility = 'visible',
+  ownerId?: string,
+): Promise<Paginated<PetRecord>> => {
+  const filter = toPetListFilter(query);
+
+  if (visibility === 'visible') {
+    filter.hiddenAt = null;
+  } else if (visibility === 'hidden') {
+    filter.hiddenAt = { $ne: null };
+  }
+
+  if (ownerId) {
+    filter.owner = ownerId;
+  }
+
+  return findPetPage(filter, query);
+};
+
+type PageRequest = { sort: PetSort; page: number; pageSize: number };
+
+const findPetPage = async (
+  filter: QueryFilter<PetRecord>,
+  { sort, page, pageSize }: PageRequest,
+): Promise<Paginated<PetRecord>> => {
   const findPage = PetModel.find(filter)
     .sort(SORTS[sort])
     .skip((page - 1) * pageSize)
     .limit(pageSize);
 
-  if (sort === 'name') {
+  if (sort === 'name' || sort === 'name-desc') {
     findPage.collation(NAME_COLLATION);
   }
 
@@ -103,39 +173,31 @@ export const listPets = async (
   };
 };
 
+/** Paging plus the optional name search, status and sort of "My pets". */
+export type OwnerPetsQuery = Pick<
+  ParsedPetListQuery,
+  'search' | 'status' | 'page' | 'pageSize'
+> & { sort?: PetSort };
+
 /**
- * One page of one owner's pets, newest first. `listed` (public profiles):
- * only pets that are not hidden by an admin and not adopted. `all` (the
- * owner's own "My pets" page): every pet they own, including adopted and
- * hidden ones. `ownerId` must come from the route or the session, never from
- * a filter the client controls.
+ * One page of one owner's pets, newest first unless sorted otherwise.
+ * `listed` (public profiles): only pets that are not hidden by an admin and
+ * not adopted. `all` (the owner's own "My pets" page): every pet they own,
+ * including adopted and hidden ones, optionally searched by name and filtered
+ * by status. `ownerId` must come from the route or the session, never from a
+ * filter the client controls; it is set last, so the query can't replace it.
  */
 export const listPetsByOwner = async (
   ownerId: string,
-  { page, pageSize }: { page: number; pageSize: number },
+  { search, status, sort = 'newest', page, pageSize }: OwnerPetsQuery,
   scope: 'listed' | 'all',
 ): Promise<Paginated<PetRecord>> => {
   const filter: QueryFilter<PetRecord> =
     scope === 'listed'
       ? { owner: ownerId, hiddenAt: null, status: { $ne: 'adopted' } }
-      : { owner: ownerId };
+      : { ...toPetListFilter({ search, status }), owner: ownerId };
 
-  const [items, totalItems] = await Promise.all([
-    PetModel.find(filter)
-      .sort(SORTS.newest)
-      .skip((page - 1) * pageSize)
-      .limit(pageSize)
-      .lean(),
-    PetModel.countDocuments(filter),
-  ]);
-
-  return {
-    items,
-    page,
-    pageSize,
-    totalItems,
-    totalPages: Math.ceil(totalItems / pageSize),
-  };
+  return findPetPage(filter, { sort, page, pageSize });
 };
 
 export const getPetById = async (id: string): Promise<PetRecord | null> => {
@@ -153,6 +215,24 @@ export const isPetOwnedBy = async (
   return (await PetModel.exists({ _id: id, owner: ownerId })) !== null;
 };
 
+/**
+ * The filter of every owner change to a pet's details or photos: owned by
+ * `ownerId` and not adopted (see `isPetEditable`). Both conditions are part
+ * of the update query, so neither can race: a pet adopted after the owner
+ * opened the form is refused when they save.
+ */
+const editablePetFilter = (id: string, ownerId: string) => ({
+  _id: id,
+  owner: ownerId,
+  status: { $ne: 'adopted' as const },
+});
+
+export const isPetEditableBy = async (
+  id: string,
+  ownerId: string,
+): Promise<boolean> =>
+  (await PetModel.exists(editablePetFilter(id, ownerId))) !== null;
+
 export const createPet = async (
   input: CreatePetInput,
   ownerId: string,
@@ -164,16 +244,16 @@ export const createPet = async (
 };
 
 /**
- * Updates the pet only if `ownerId` owns it; the ownership check is part of
- * the query, so it cannot race. Returns `null` if no owned pet matched.
- * Status is not part of the input, so this never changes the pet's status.
+ * Updates the pet only if `ownerId` owns it and it isn't adopted. Returns
+ * `null` if no such pet matched. Status is not part of the input, so this
+ * never changes the pet's status.
  */
 export const updateOwnedPet = async (
   id: string,
   ownerId: string,
   input: UpdatePetInput,
 ): Promise<PetRecord | null> => {
-  return PetModel.findOneAndUpdate({ _id: id, owner: ownerId }, input, {
+  return PetModel.findOneAndUpdate(editablePetFilter(id, ownerId), input, {
     returnDocument: 'after',
     runValidators: true,
   }).lean();
@@ -256,6 +336,7 @@ export const deleteOwnedPet = (
       { session },
     );
     await ConversationModel.deleteMany({ pet: pet._id }, { session });
+    await deletePetNotifications(session, pet._id);
     await PetModel.deleteOne({ _id: pet._id }, { session });
 
     return pet;
@@ -334,8 +415,7 @@ export const addPetImages = async (
   const pet = await updateWithNewFiles(keys, () =>
     PetModel.findOneAndUpdate(
       {
-        _id: id,
-        owner: ownerId,
+        ...editablePetFilter(id, ownerId),
         $expr: {
           $lte: [{ $size: { $ifNull: ['$images', []] } }, maxExisting],
         },
@@ -345,7 +425,7 @@ export const addPetImages = async (
     ).lean(),
   );
 
-  if (!pet && (await isPetOwnedBy(id, ownerId))) {
+  if (!pet && (await isPetEditableBy(id, ownerId))) {
     throw tooManyImagesError();
   }
 
@@ -363,13 +443,13 @@ export const removePetImageById = async (
   imageId: string,
 ): Promise<PetRecord | null> => {
   const previous = await PetModel.findOneAndUpdate(
-    { _id: id, owner: ownerId, 'images._id': imageId },
+    { ...editablePetFilter(id, ownerId), 'images._id': imageId },
     { $pull: { images: { _id: imageId } } },
     { returnDocument: 'before' },
   ).lean();
 
   if (!previous) {
-    if (await isPetOwnedBy(id, ownerId)) {
+    if (await isPetEditableBy(id, ownerId)) {
       throw new NotFoundError('IMAGE_NOT_FOUND');
     }
 
@@ -401,7 +481,7 @@ export const setMainPetImage = async (
   const isChosen = { $eq: ['$$this._id', imageObjectId] };
 
   const pet = await PetModel.findOneAndUpdate(
-    { _id: id, owner: ownerId, 'images._id': imageObjectId },
+    { ...editablePetFilter(id, ownerId), 'images._id': imageObjectId },
     [
       {
         $set: {
@@ -417,7 +497,7 @@ export const setMainPetImage = async (
     { returnDocument: 'after', updatePipeline: true },
   ).lean();
 
-  if (!pet && (await isPetOwnedBy(id, ownerId))) {
+  if (!pet && (await isPetEditableBy(id, ownerId))) {
     throw new NotFoundError('IMAGE_NOT_FOUND');
   }
 
@@ -437,7 +517,7 @@ export const setPetImage = async (
   const keys = await storeImageFiles([file]);
   const previous = await updateWithNewFiles(keys, () =>
     PetModel.findOneAndUpdate(
-      { _id: id, owner: ownerId },
+      editablePetFilter(id, ownerId),
       { $set: { images: [{ key: keys[0] }] } },
       { returnDocument: 'before' },
     ).lean(),
@@ -458,7 +538,7 @@ export const removePetImages = async (
   ownerId: string,
 ): Promise<PetRecord | null> => {
   const previous = await PetModel.findOneAndUpdate(
-    { _id: id, owner: ownerId },
+    editablePetFilter(id, ownerId),
     { $set: { images: [] } },
     { returnDocument: 'before' },
   ).lean();

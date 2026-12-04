@@ -1,8 +1,10 @@
 # Architecture
 
-Diagrams of the **current** implementation (last reviewed against the code on 2026-11-16). For user-facing rules, see [requirements.md](requirements.md); for status and open issues, see [progress.md](progress.md); for the hosted demo, see §6 "Hosted demo"; for the self-hosted alternative, see [deployment.md](deployment.md); for conventions, see [../CLAUDE.md](../CLAUDE.md).
+Diagrams of the **current** implementation (reviewed against the code on 2026-11-16; §1, §2a, §2b, §5 "Messages and notifications", §6 "Docker QA stack" and §7 re-checked on 2026-12-04). For user-facing rules, see [requirements.md](requirements.md); for status and open issues, see [progress.md](progress.md); for the hosted demo, see §6 "Hosted demo"; for the self-hosted alternative, see [deployment.md](deployment.md); for conventions, see [../CLAUDE.md](../CLAUDE.md).
 
-Legend: every diagram shows implemented behavior. Dashed arrows in §1 are build-time type imports; in §2b they are error paths.
+Legend: every diagram shows implemented behavior. Dashed arrows in §1 and §7 are build-time imports; in §2b they are error paths.
+
+Reading order for a newcomer: §1 (what runs where), §7 (how the Nx workspace is split), §2a and §2b (one request from the page to the database), §3 (sessions and roles), §5 (the adoption and messaging workflows), §6 (the environments).
 
 ## 1. System architecture
 
@@ -20,7 +22,7 @@ flowchart LR
   browser(["Browser"])
   operator(["Operator with server access"])
   cli["pnpm admin:grant / admin:revoke / users:verify / audit:verify<br/>apps/api/src/scripts/"]
-  mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>adminaudits, auditchainheads,<br/>rolechangeguards")]
+  mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>notifications, emailverificationtokens,<br/>adminaudits, auditchainheads,<br/>rolechangeguards")]
 
   browser -- "loads SPA" --> web
   browser -- "axios /api/*<br/>JSON + sid cookie<br/>(withCredentials, CORS)" --> api
@@ -60,43 +62,65 @@ flowchart LR
 
 ## 2. Request lifecycle
 
-Example: saving the edit form (`PUT /api/pets/:id`). The other pages follow the same path, using `useQuery` for reads.
-
 ### 2a. Frontend
+
+**Layers.** Every page uses the same path to the API. Data is fetched in components with TanStack Query; React Router only chooses the page.
+
+```mermaid
+flowchart LR
+  router["app/router.tsx<br/>URL → page component<br/>(no loaders or actions)"]
+  page["features/*/pages + components<br/>rendering, local state,<br/>forms (useFormValidation + zod)"]
+  tq["TanStack Query<br/>useQuery / useMutation<br/>cache keyed by the query-key factories"]
+  qc["app/query-client.ts<br/>retry only network/5xx,<br/>global error toast,<br/>UNAUTHENTICATED → signed out"]
+  fn["features/*/api<br/>one async function per endpoint<br/>+ the feature's query-key factory"]
+  http["lib/api-client.ts (axios)<br/>baseURL = VITE_API_URL, cookie sent,<br/>every failure → ApiError"]
+  api(["Express API /api/*"])
+  models["@pet-adoption/models<br/>types, limits, state machines"]
+
+  router --> page --> tq --> fn --> http --> api
+  qc -. "policy for every<br/>query and mutation" .-> tq
+  page -. "which actions to show<br/>(state machines, isPetEditable)" .-> models
+  fn -. "request and response types" .-> models
+```
+
+- **Pages and components** call `useQuery` / `useMutation` directly with the feature's API functions; `hooks/` holds only queries several components share (`useCurrentUser`, `usePendingApplicationCount`, ...). Components never import axios; they import `ApiError` only to check error codes.
+- **The current user** is the query `['auth', 'me']`. Every identity change (sign-in, sign-out, a 401, suspension) goes through `setCurrentUser` (`features/auth/utils/set-current-user.ts`), which also removes every per-user cache.
+
+**Example: saving the pet edit form** (`PUT /api/pets/:id`, `features/pets/pages/pet-form-page.tsx`).
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor User
-  participant Page as PetFormPage<br/>(route /pets/:id/edit)
-  participant TQ as TanStack Query<br/>useMutation
-  participant Client as http (axios instance)
+  participant Page as PetFormPage<br/>(/pets/:id/edit)
+  participant V as useFormValidation<br/>(petFormSchema)
+  participant M as useMutation
+  participant Fn as features/pets/api<br/>(updatePet, photo calls)
   participant API as Express API
 
-  User->>Page: submit form
-  Page->>Page: zod petFormSchema.safeParse
-  alt client validation fails
-    Page-->>User: field errors (translated), no request
+  User->>Page: submit
+  Page->>V: validateForSubmit()
+  alt invalid
+    V-->>User: every invalid field shows its error, the first is focused, no request
   else valid
-    Page->>TQ: mutation.mutate(full pet)
-    TQ->>Client: updatePet(id, input)
-    Client->>API: PUT /api/pets/:id (JSON, withCredentials)
-    API-->>Client: 200 Pet  or  4xx/5xx { code, details? }
-    alt success
-      Client-->>TQ: Pet
-      TQ->>TQ: onSuccess: invalidate ['pets'] and ['pets', id]
-      TQ-->>User: toast + navigate to /pets/:id
-    else error
-      Client-->>TQ: throws ApiError { status, code, details }
-      TQ-->>Page: mutation.error
-      Page-->>User: inline message (getErrorMessage) + field errors (getFieldErrors)
+    Page->>M: mutate({ input: full pet, images: photo changes })
+    M->>Fn: updatePet(id, input)
+    Fn->>API: PUT /api/pets/:id (JSON + sid cookie)
+    alt saved
+      M->>Fn: then the photo steps: delete removed, upload new, set main
+      M->>M: invalidate ['pets'] (every list and detail)
+      M-->>User: success toast (or a photo-failure toast), then navigate to /pets/:id
+    else 4xx / 5xx { code, details? }
+      Fn-->>M: throws ApiError { status, code, details }
+      M-->>Page: mutation.error (meta.skipGlobalErrorToast: no global toast)
+      Page-->>User: inline message (getErrorMessage) + server field errors on the fields
     end
   end
 ```
 
 - **React Router only picks the page component.** There are no route loaders or actions; data is fetched inside components with TanStack Query.
-  - **Keys:** `petQueryKeys.list(query)` = `['pets', 'list', { search, species, status, sort, page, pageSize }]`, `petQueryKeys.detail(id)`, `applicationQueryKeys.mine(query)` / `.received(query)` = `['applications', 'mine' | 'received', { page, … }]`, `conversationQueryKeys` (`['conversations', 'list' | 'detail' | 'messages', …]`), `userQueryKeys` (`['users', 'profile' | 'pets', id, …]`) and `['auth', 'me']`. Application, conversation, profile, "My pets" and admin data are removed on every identity change (`setCurrentUser`). Invalidating `['pets']` refreshes every list and detail.
-  - **The pet list keeps its state in the URL** (`?search=&species=&status=&sort=&page=`) through `useSearchParams`, so Back and shared links restore it. Search is debounced by 300 ms, and any change other than the page resets to page 1.
+  - **Keys:** `petQueryKeys.list(query)` = `['pets', 'list', { search, species, status, location, sex, goodWith, ageMin, ageMax, aloneTime, sort, page, pageSize }]`, `petQueryKeys.detail(id)`, `applicationQueryKeys.mine(query)` / `.received(query)` = `['applications', 'mine' | 'received', { page, … }]`, `conversationQueryKeys` (`['conversations', 'list' | 'detail' | 'messages', …]`), `userQueryKeys` (`['users', 'profile' | 'pets', id, …]`), `notificationQueryKeys.all` (`['notifications']`, list and unread count in one response; 30 s stale time, refetched on focus, navigation and opening the panel) and `['auth', 'me']`. Application, conversation, notification, profile, "My pets" and admin data are removed on every identity change (`setCurrentUser`). Invalidating `['pets']` refreshes every list and detail.
+  - **The pet list keeps its state in the URL** (the `GET /api/pets` parameter names, defaults left out) through `useSearchParams`, so Back and shared links restore it. Search is debounced by 300 ms, and any change other than the page resets to page 1. `features/pets/utils/pet-list-params.ts` is the one place that parses (invalid values fall back to defaults), serializes, builds the API query and lists the active filters as chips; a new filter is added there, in `PetListQuery` and `petListQuerySchema`/`toPetListFilter`, plus one control. A page change scrolls to and focuses the result count, so a phone user doesn't land at the bottom of the next page.
 - **Errors are handled in four places:**
   - The Axios response interceptor (`lib/api-client.ts`) turns every failure into an `ApiError`, including network errors (`NETWORK_ERROR`, status 0).
   - The query client (`app/query-client.ts`) applies the cross-cutting rules: no retries on 4xx, a toast for mutation errors and background-refetch errors, and the user reset to `null` on `UNAUTHENTICATED`.
@@ -111,8 +135,9 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   req(["HTTP request"]) --> reqlog["requestLogger<br/>new random request id → X-Request-Id header,<br/>request context for the logger;<br/>one JSON log line when the response ends"]
-  reqlog -- "/uploads/*" --> files["helmet (CORP cross-origin)<br/>static photo files<br/>(nosniff, immutable cache)"]
-  reqlog --> headers["helmet<br/>CSP default-src 'none', DENY framing,<br/>nosniff, CORP same-origin; no X-Powered-By"]
+  reqlog --> proxy["requireProxySecret<br/>(only with PROXY_SECRET: the hosted demo, §6)<br/>no matching X-Proxy-Secret → 403 PROXY_REQUIRED"]
+  proxy -- "/uploads/*<br/>(local storage only)" --> files["helmet (CORP cross-origin)<br/>static photo files<br/>(nosniff, immutable cache)"]
+  proxy --> headers["helmet<br/>CSP default-src 'none', DENY framing,<br/>nosniff, CORP same-origin; no X-Powered-By"]
   headers --> cors["cors<br/>origin = CORS_ORIGIN, credentials"]
   cors --> origin["requireTrustedOrigin<br/>unsafe method + foreign Origin → 403"]
   origin --> ipwrite["writeIpRateLimit (/api, not GET, not /api/auth)<br/>500 per 10 min per IP → 429 RATE_LIMITED"]
@@ -123,7 +148,7 @@ flowchart TB
   router -- "/api/health" --> health["{ status: 'ok' }"]
   router -- "/api/ready" --> ready["MongoDB ping<br/>→ { status: 'ok' } or 503 DATABASE_UNAVAILABLE"]
   router -- "/api/auth/*" --> rate["rate limiters<br/>(login, register, email verification)"]
-  router -- "GET /api/pets/mine<br/>POST/PUT/DELETE /api/pets/*<br/>all /api/applications/*<br/>POST /api/pets/:id/applications<br/>all /api/conversations/*<br/>POST /api/pets/:id/conversations<br/>GET /api/users/:id[/pets]" --> auth["requireAuth<br/>reads the user (role, suspension) now<br/>missing → 401 UNAUTHENTICATED<br/>suspended → session ended,<br/>403 ACCOUNT_SUSPENDED"]
+  router -- "GET /api/pets/mine<br/>POST/PUT/DELETE /api/pets/*<br/>all /api/applications/*<br/>POST /api/pets/:id/applications<br/>all /api/conversations/*<br/>POST /api/pets/:id/conversations<br/>all /api/notifications/*<br/>GET /api/users/:id[/pets]" --> auth["requireAuth<br/>reads the user (role, suspension) now<br/>missing → 401 UNAUTHENTICATED<br/>suspended → session ended,<br/>403 ACCOUNT_SUSPENDED"]
   auth -- "changes" --> userrate["per-user write limits (user id from the session)<br/>applications / new pets / photo uploads / messages / other changes<br/>burst + daily window → 429 RATE_LIMITED"]
   router -- "/api/admin/* (every path,<br/>router-level)" --> admin["requireAdmin<br/>requireAuth, then role = admin<br/>→ 401 / 403 ADMIN_REQUIRED<br/>+ per-admin rate limits<br/>→ 429 RATE_LIMITED"]
   router -- "GET /api/pets, /api/pets/:id (public)<br/>/api/auth/me, /logout" --> controller
@@ -132,6 +157,8 @@ flowchart TB
   rate --> validate["validateBody(zod)<br/>(POST/PUT with a body only)<br/>→ 400 VALIDATION_FAILED"]
   auth -- "reads" --> validate
   userrate --> validate
+  userrate -- "new pet, apply,<br/>start conversation, reply" --> verified["requireVerifiedEmail<br/>unconfirmed → 403 EMAIL_NOT_VERIFIED"]
+  verified --> validate
   admin --> validate
   validate --> controller["asyncHandler(controller)<br/>checks ids, throws AppError<br/>no owned pet matched → 403 / 404"]
   controller --> service["service<br/>pet.service (owner-scoped queries)<br/>application.service (transactions)<br/>conversation.service (participant-scoped)<br/>auth.service / user.service<br/>admin.service / user-role.service<br/>pet-moderation / admin-audit.service"]
@@ -139,7 +166,7 @@ flowchart TB
   model --> db[("MongoDB")]
   controller --> ok(["JSON response / 201 / 204"])
 
-  cors & origin & ipwrite & json & rate & auth & userrate & admin & validate & controller & notfound -. "next(error)" .-> handler["errorHandler<br/>→ { code, details? }<br/>logs only 500s (with stack and request id)"]
+  proxy & cors & origin & ipwrite & json & rate & auth & userrate & verified & admin & validate & controller & notfound -. "next(error)" .-> handler["errorHandler<br/>→ { code, details? }<br/>logs only 500s (with stack and request id)"]
 ```
 
 - **Logging and request ids.** `requestLogger` runs first. It gives every request a server-generated UUID (returned as `X-Request-Id`; a client-sent one is ignored) and runs the rest of the request in an `AsyncLocalStorage` context, so any log line written while handling it (error handler, storage, audit, readiness) carries the same `requestId`. The logger (`core/logging/logger.ts`) writes one JSON object per line to stdout, with explicitly chosen fields only.
@@ -154,10 +181,10 @@ flowchart TB
   - Photo uploads (`POST /pets/:id/images`, `PUT /pets/:id/image`) check the upload rate limit, then ownership (and free slots), before `multer` reads the multipart body. At most 2 images are processed at once per API process. The controller then runs `processPetImage` (magic bytes → `sharp` header check, ≤ 40 MP → re-encode without metadata, EXIF rotation applied, ≤ 2000 px) before anything is stored; the uploaded bytes are never saved.
 - **Ownership is enforced in the query itself:** `findOneAndUpdate` / `findOneAndDelete` with `{ _id, owner: userId }`. When nothing matches, a second `exists` check decides between 403 `NOT_PET_OWNER` and 404 `PET_NOT_FOUND`. Pets are public, so this reveals nothing private.
 - **`GET /api/pets` is paginated.** The query string is validated by `petListQuerySchema` (through `parseInput`), giving the same `VALIDATION_FAILED` errors as bodies.
-  - **Parameters:** a name search (case-insensitive and escaped), `species` and `status` filters, a whitelisted `sort`, `page` (at most 10,000) and `pageSize` (default 12, at most 50).
-  - **How the query runs:** filters apply before `skip`/`limit`, and `countDocuments` uses the same filter.
+  - **Parameters:** a name search (case-insensitive and escaped); `species`, `status`, `location` (one city id, exact match) and `sex` (`male`/`female`) filters; `goodWith` (one comma-separated parameter of `children`, `dogs`, `cats`; every listed target must be `yes`); `ageMin`/`ageMax` (inclusive, 0–100; an inverted range just matches nothing); `aloneTime` (`short`/`part-day`/`full-day`, meaning at least that long); a whitelisted `sort` (`newest` (default), `oldest`, `name`, `name-desc`, `age`, `age-desc`); `page` (at most 10,000) and `pageSize` (default 12, at most 50). Like the others, a repeated `goodWith` is rejected.
+  - **How the query runs:** `toPetListFilter` (`pet.service.ts`) builds one filter (AND between parameters) that applies before `skip`/`limit`, and `countDocuments` uses the same filter. Name and age sorts break ties by newest listing, then `_id`. The admin pet list shares the schema and service, so it accepts the same parameters.
   - **Response:** `{ items, page, pageSize, totalItems, totalPages }`.
-- **`GET /api/pets/mine`** (signed in) returns the session user's pets, every status and hidden ones included, newest first, paged like the profile list (`ownerPetsQuerySchema`: `page`, `pageSize`; any other parameter, such as `owner`, is ignored). It shares `listPetsByOwner` with `GET /api/users/:id/pets` (scope `all` vs. `listed`). The route is registered before `/:id`. Web: `petQueryKeys.minePage(query)` = `['pets', 'list', 'mine', query]`, under `lists()` so the delete button's list update covers it; removed on identity changes.
+- **`GET /api/pets/mine`** (signed in) returns the session user's pets, every status and hidden ones included, paged like the profile list (`myPetsQuerySchema`: `search`, `status`, `sort` from `MY_PETS_SORT_OPTIONS` = newest/oldest/name/name-desc, default newest, `page`, `pageSize`; any other parameter, such as `owner` or the public list's filters, is ignored). Search and status reuse the public list's filter builder; the owner is set after it, from the session. It shares `listPetsByOwner` with `GET /api/users/:id/pets` (scope `all` vs. `listed`). The route is registered before `/:id`. Web: `petQueryKeys.minePage(query)` = `['pets', 'list', 'mine', query]`, under `lists()` so the delete button's list update covers it; removed on identity changes.
 - **The application lists are paginated the same way** (`page`, `pageSize` default 10, at most 50; newest first with `_id` as tie-breaker). `/applications/mine` is scoped to the session user as applicant; `/applications/received` to the session user as `petOwner`. `/mine` also takes `pet=<id>`, which the pet page uses to fetch only that pet's newest application. `/received` also takes `status=<status>`: the owner's pending count is `totalItems` of `?status=pending&pageSize=1` (query key `applicationQueryKeys.pendingCount`, refreshed by invalidating `applicationQueryKeys.all` after every action), so no counter is stored. `POST /applications/:id/reject` takes `{ reason }`, written in the same conditional `pending → rejected` update; `accept` and `withdraw` take no body.
 
 ### 2c. API code organisation
@@ -170,6 +197,7 @@ apps/api/src/
     applications/              adoption applications (state machine use, transactions)
     auth/                      password sign-in, sessions, requireAuth / requireAdmin, Argon2
     conversations/             conversations and messages
+    notifications/             in-app notifications (written by the other features' services)
     pets/                      listings and photos (pet-image.ts: upload processing; pet-view.ts: response shape)
     users/                     identity (UserModel, toPublicUser) and public profiles
   core/                        infrastructure with no business rules
@@ -264,7 +292,7 @@ sequenceDiagram
       C->>DB: endUserSession: delete session document
       C-->>UI: 401 UNAUTHENTICATED (cookie cleared)
     else user exists
-      C-->>UI: 200 public User incl. role (toPublicUser: no passwordHash; missing role → user)
+      C-->>UI: 200 public User incl. role (toPublicUser: no passwordHash, missing role → user)
     end
   end
 
@@ -375,6 +403,7 @@ erDiagram
     string species "dog | cat | rabbit | bird | rodent | other"
     number age "integer >= 0"
     string description "max 2000"
+    string location "city id from PET_LOCATIONS, e.g. novi-sad; required in the input, missing on older pets"
     string status "available | pending | adopted, default available"
     string sex "male | female | unknown, default unknown"
     string breed "optional, max 60, default empty"
@@ -417,6 +446,17 @@ erDiagram
     string body "1-2000 chars, trimmed"
     date createdAt "no updatedAt: messages never change"
   }
+  NOTIFICATION {
+    ObjectId _id PK
+    ObjectId recipient FK "ref User"
+    string type "message | applicationReceived | applicationAccepted | applicationRejected"
+    ObjectId pet FK "ref Pet"
+    ObjectId actor FK "ref User, who caused it"
+    ObjectId conversation FK "optional, for message"
+    ObjectId application FK "optional, for the application types"
+    boolean read
+    date createdAt "moved forward when a message notification is reused"
+  }
   USER ||--o| EMAIL_VERIFICATION_TOKEN : "confirms with (user)"
   USER ||--o{ PET : "owns (owner)"
   USER ||--o{ ADOPTION_APPLICATION : "submits (applicant)"
@@ -426,13 +466,15 @@ erDiagram
   USER ||--o{ CONVERSATION : "starts (adopter) / receives (petOwner)"
   CONVERSATION ||--o{ MESSAGE : "contains"
   USER ||--o{ MESSAGE : "sends (sender)"
+  USER ||--o{ NOTIFICATION : "receives (recipient)"
+  PET ||--o{ NOTIFICATION : "is about"
   SESSION }o--|| USER : "userId (plain string, not a Mongoose ref)"
   USER ||--o{ ADMIN_AUDIT : "acts (actor)"
   USER ||--o{ ADMIN_AUDIT : "is affected (targetUser)"
   PET ||--o{ ADMIN_AUDIT : "is moderated (targetPet)"
 ```
 
-- **Mongoose models:** `USER`, `PET`, `ADOPTION_APPLICATION`, `CONVERSATION`, `MESSAGE`, `ADMIN_AUDIT`, `AUDIT_CHAIN_HEAD` and `ROLE_CHANGE_GUARD` (`features/users/`, `features/pets/`, `features/applications/`, `features/conversations/`, `features/admin/`). `SESSION` is the `sessions` collection, managed by `connect-mongo`; it has no Mongoose model.
+- **Mongoose models:** `USER`, `PET`, `ADOPTION_APPLICATION`, `CONVERSATION`, `MESSAGE`, `NOTIFICATION`, `ADMIN_AUDIT`, `AUDIT_CHAIN_HEAD` and `ROLE_CHANGE_GUARD` (`features/users/`, `features/pets/`, `features/applications/`, `features/conversations/`, `features/notifications/`, `features/admin/`). `SESSION` is the `sessions` collection, managed by `connect-mongo`; it has no Mongoose model.
 - **Admin audit log:** written in the same transaction as each change, so a change never exists without its record; refused attempts and list views get their own entry. No update or delete path exists in the app (model hooks refuse them). See §5b for the hash chain and its limits.
 - **Hidden pets** (`hiddenAt` set) are left out of `GET /api/pets` and return 404 from `GET /api/pets/:id` except to their owner and admins. The API returns only a `hidden` flag, never who hid it.
 - **`owner`, `applicant`, `adopter` and message `sender` come only from the session.** Pets expose the owner as an id only. Applicant name and email are returned only to the owner of the pet.
@@ -441,12 +483,17 @@ erDiagram
   - **Access:** every query is scoped by `{ $or: [{ adopter: me }, { petOwner: me }] }`, so a foreign or guessed id finds nothing (404 `CONVERSATION_NOT_FOUND`, the same as a missing one). Message pages are scoped by conversation too, so a cursor from another conversation reveals nothing.
   - **Views:** `role` (`owner` | `adopter`), the other participant's `{ _id, name }`, a pet summary, and messages as `{ _id, body, fromMe, createdAt }`: no emails and no sender ids.
   - **Writes:** starting (`POST /api/pets/:petId/conversations`) runs in a transaction that starts with `lockPet` and applies the application rules (hidden/missing pet → 404, own pet → 403 `CANNOT_MESSAGE_OWN_PET`, adopted pet → 409 `PET_NOT_AVAILABLE` for a new conversation); replying first updates the participant-scoped conversation (access check and lock in one write), then inserts the message, in one transaction. Both pass the per-user `messageSend` rate limit.
+  - **Unanswered-message limit** (`UNANSWERED_MESSAGES_LIMIT` = 5, requirements "Messaging"): derived from the messages, nothing is stored. `countUnansweredMessages` reads the user's conversations whose `lastMessage.sender` is the user (at most 5: each holds at least one unanswered message) and counts their messages after the other person's newest one. A message that answers the other person is never checked. Otherwise, inside the send transaction, `lockUser` first writes to the sender's user document (`updatedAt`), so concurrent sends by the same user conflict and the retried one counts again: parallel requests can't pass the limit (`unanswered-messages.spec.ts`). Refused with 409 `UNANSWERED_MESSAGES_LIMIT`.
   - **Lists:** `GET /api/conversations` is paginated (default 10, at most 50) by latest activity (`lastMessage.createdAt`, `_id`), with an optional `pet` filter (used by the pet page); indexes `{ adopter | petOwner, lastMessage.createdAt: -1, _id: -1 }`. `GET /api/conversations/:id/messages?before=<id>` returns 30 messages, oldest first, plus `hasOlder` (index `{ conversation, _id: -1 }`).
-  - **Deleting a pet** deletes its conversations and messages in the same transaction (`deleteOwnedPet`).
-- **Pet profile facts** (`sex`, `breed`, `compatibility`, `aloneTime`) are optional in the API input. Pets stored before they existed lack them; `withProfileDefaults` fills `unknown`/empty in every response, so no migration is needed.
+  - **Deleting a pet** deletes its conversations, messages and notifications in the same transaction (`deleteOwnedPet`).
+- **Notifications** (`features/notifications/`, requirements "Notifications"): written by `conversation.service` and `application.service` through `notification.service`, inside the transaction of the change they report, so a refused or rolled-back change leaves none. No real-time delivery: the web app fetches `GET /api/notifications` (the newest 20 plus the unread count) with TanStack Query.
+  - **Access:** every read and write is scoped to `recipient` from the session; `POST /api/notifications/:id/read` answers 404 `NOTIFICATION_NOT_FOUND` for anyone else's; `POST /api/notifications/read-all`. Both pass the `otherWrite` rate limit and need no confirmed email. Views carry the pet's and the actor's `{ _id, name }` only.
+  - **Duplicates:** a unique partial index `{ conversation, recipient }` where `{ type: 'message', read: false }` keeps one unread message notification per conversation (further messages upsert it and move `createdAt` forward); `{ application, type }` (unique where `application` exists) notifies each application event once. Replying marks the sender's own message notification for that conversation read. Accepting also notifies the applicants whose pending applications it auto-rejects.
+  - **Destinations** are chosen by the web app (`notification-target.ts`) and are existing pages that check access themselves: the conversation, `/applications`, or the pet page.
+- **Pet profile facts** (`sex`, `breed`, `compatibility`, `aloneTime`) are optional in the API input. Pets stored before they existed lack them; `withProfileDefaults` fills `unknown`/empty in every response, so no migration is needed. `location` is required in the create/update input but not in the Mongoose schema, because older pets lack it; `toPetView` returns those as `location: null` and the web leaves it out. City ids are ASCII (`PET_LOCATIONS` in the shared library); their names are translations (`pets:locations.*`).
 - **Pets created before ownership** have no `owner`. They stay visible, but nobody can edit, delete or apply for them until they are removed. Only early development data can be affected; `owner` has been required since 2026-10-20, before the first deployment.
 - **Statuses are server-managed** and stripped from request bodies; they change only through the state machines below.
-- **Pet list index:** `{ createdAt: -1, _id: -1 }` serves the default "newest" order (and "oldest", read backwards) without an in-memory sort. Name search (a case-insensitive "contains" match) and species/status filters are not indexed: a contains-regex can't use an index efficiently, and the filters have only three values each.
+- **Pet list index:** `{ createdAt: -1, _id: -1 }` serves the default "newest" order (and "oldest", read backwards) without an in-memory sort. Name search (a case-insensitive "contains" match) and the other filters are not indexed: a contains-regex can't use an index efficiently, and the filters have only a few values each. Name and age sorts sort the matching pets in memory; at demo scale (tens of pets) that is cheap. Revisit with an index per sort if the list grows to thousands.
 - **`petOwner` is a copy of the pet's owner,** set when the application is submitted, so `GET /applications/received` can filter, sort and page one collection instead of first loading all of the owner's pet ids. Pets never change owner, so the copy can't go stale.
 - **Application list indexes:** `{ applicant, createdAt: -1, _id: -1 }` and `{ petOwner, createdAt: -1, _id: -1 }` match the newest-first order of the two paginated lists.
 - **Unique partial indexes on applications:**
@@ -489,6 +536,7 @@ stateDiagram-v2
   - A final state → 409 `INVALID_STATUS_TRANSITION`.
   - An adopted pet → 409 `PET_NOT_AVAILABLE`.
 - **Deleting a pet** is blocked by pending or accepted applications (409 `PET_HAS_ACTIVE_APPLICATIONS`). Otherwise its rejected and withdrawn applications are deleted with it, in one transaction.
+- **Adopted pets are read-only** (`isPetEditable` in the shared lib). Every owner write to details or photos (`PUT /api/pets/:id` and the five photo routes) filters on `{ _id, owner, status: { $ne: 'adopted' } }` in the same atomic update, so a pet adopted after the form was loaded can't be changed; the photo routes also check it in `requirePetOwner`, before the upload is read. When nothing matched, the controller answers 404 `PET_NOT_FOUND`, then 403 `NOT_PET_OWNER`, then 409 `PET_ADOPTED`, in that order, so only the owner learns the reason. Status changes (`transitionPetStatus`) and admin moderation (`hiddenAt`) are separate paths and unaffected.
 
 ### Accepting an application (one transaction)
 
@@ -521,6 +569,43 @@ sequenceDiagram
 - **Concurrency:** the first write locks the pet, so two simultaneous acceptances (or a withdraw racing a reject) can't both act on stale data. MongoDB raises a write conflict, `connection.transaction()` retries the losing transaction, and the retry sees the committed result (409). The unique "one accepted per pet" index is the final guarantee.
 - **The same pattern** (lock the pet, check, write, adjust the pet status) is used for submit, reject and withdraw, so the pet status stays consistent even when the last two pending applications end at the same moment.
 
+### Messages and notifications
+
+Replying in a conversation (`POST /api/conversations/:id/messages`, `sendReply` in `conversation.service.ts`). Starting one from the pet page (`POST /api/pets/:petId/conversations`, `sendMessageAboutPet`) is the same, except that it locks the pet first and applies the pet rules (hidden or missing → 404, own pet → 403, adopted → 409 for a new conversation).
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as Sender (browser)
+  participant API as requireAuth → messageSend limit<br/>→ requireVerifiedEmail → validateBody
+  participant CS as conversation.service
+  participant NS as notification.service
+  participant DB as MongoDB (one transaction)
+  actor R as Recipient (browser)
+
+  S->>API: POST /api/conversations/:id/messages { body }
+  API->>CS: sendReply(id, userId from session, body)
+  CS->>DB: update lastMessage where _id and the sender is a participant
+  alt no match (foreign, guessed or missing id)
+    CS-->>S: 404 CONVERSATION_NOT_FOUND
+  else matched (this write also locks the conversation)
+    opt the sender also wrote the previous message (not an answer)
+      CS->>DB: lockUser(sender), count unanswered messages
+      CS-->>S: 409 UNANSWERED_MESSAGES_LIMIT if 5 already wait
+    end
+    CS->>DB: insert the message
+    CS->>NS: mark the sender's own notification for this conversation read
+    CS->>NS: notifyMessage: upsert one unread notification for the recipient
+    DB-->>CS: commit (or abort: no message, no notification)
+    CS-->>S: 201 message view
+  end
+  Note over R: No push: the bell refetches GET /api/notifications<br/>(30 s stale time, on focus, navigation and opening the panel)
+  R->>R: open the notification → the conversation page
+```
+
+- **Application events** use the same mechanism: `application.service.ts` calls `notifyApplicationEvents` inside the submit, accept and reject transactions (including the automatic rejections when another application is accepted), so a rolled-back change leaves no notification.
+- **What notifications are not:** no email, push or WebSocket delivery, and no per-conversation unread marker; reading a conversation without replying leaves its notification unread (requirements "Known limitations").
+
 ### 5b. Administration
 
 Admins see platform-wide counts, users, pets, applications and the audit log; they change roles, suspend and reinstate users, and hide and restore listings. Applications stay **read-only**: adoption decisions stay with owners and applicants (§5), so admins can't create a second accepted application or skip the pet lock. The application list leaves out the applicant's message.
@@ -532,7 +617,7 @@ Admins see platform-wide counts, users, pets, applications and the audit log; th
 | `GET /api/admin/users?search=&role=&status=&page=&pageSize=` | Users with role, suspension, pet and application counts; search matches name or email (escaped, any case); page size 20 (max 50). **Audited** (`users.viewed`) |
 | `PUT /api/admin/users/:id/role` `{ role }` | Change a role |
 | `POST /api/admin/users/:id/suspend` `{ reason? }` / `…/reinstate` | Suspend / lift a suspension |
-| `GET /api/admin/pets?…&visibility=` | The pet list (public parameters, hidden pets included) with owners and `hiddenAt`. **Audited** (`pets.viewed`) |
+| `GET /api/admin/pets?…&visibility=&owner=` | The pet list (public parameters, hidden pets included) with owners and `hiddenAt`; `owner` (a user id, admin-only, 400 `VALIDATION_FAILED` if malformed) is an exact match on the indexed `owner` field. **Audited** (`pets.viewed`; the filter name, never the id) |
 | `POST /api/admin/pets/:id/hide` `{ reason? }` / `…/restore` | Hide / restore a listing |
 | `GET /api/admin/applications?status=&page=&pageSize=` | All applications with pet, applicant and owner (no message). **Audited** (`applications.viewed`) |
 
@@ -561,7 +646,7 @@ sequenceDiagram
   A->>API: role / suspend / reinstate / hide / restore + sid cookie
   API->>API: requireAdmin (role + suspension read now) → rate limit (30 changes / 15 min / admin) → validateBody
   API->>S: { target from URL, actor from session, source: admin-ui }
-  S->>DB: user changes: write the role-change guard first; listings: lock the pet first
+  S->>DB: user changes: write the role-change guard first, listings: lock the pet first
   S->>DB: actor still an active admin? else 403 ADMIN_REQUIRED
   S->>DB: rules (own account, last admin, admin/suspended, target exists)
   S->>DB: apply the change + append the audit entry (same transaction)
@@ -636,21 +721,27 @@ The self-hosted alternative (the same images behind Caddy on one VM, local photo
 ```mermaid
 flowchart LR
   browser(["Browser<br/>http://127.0.0.1:4203"])
+  scripts["pnpm qa:up / ps / logs / down<br/>(qa-compose.ts, never -v)<br/>pnpm qa:seed · pnpm qa:reset"]
 
   subgraph qa["docker-compose.qa.yml (project pet-adoption-qa, network pet-adoption-qa)"]
     direction TB
-    qweb["web: nginx + Vite build<br/>127.0.0.1:4203 → 80"]
-    qapi["api<br/>127.0.0.1:3336 → 3333"]
-    qmongo[("mongodb: own server<br/>database pet-adoption-qa<br/>127.0.0.1:27019 → 27017")]
+    qweb["web: nginx + Vite build<br/>127.0.0.1:4203 → 80<br/>healthy: GET /"]
+    qapi["api (bundle, NODE_ENV=development)<br/>127.0.0.1:3336 → 3333<br/>healthy: GET /api/health<br/>emails → /tmp/pet-adoption-outbox"]
+    qmongo[("mongodb: own server, replica set rs0<br/>database pet-adoption-qa<br/>127.0.0.1:27019 → 27017<br/>healthy: writable primary")]
     qdb[("volumes pet-adoption-qa_mongodb_data,<br/>pet-adoption-qa_mongodb_config")]
     qup[("volume pet-adoption-qa_uploads_data")]
   end
 
   browser -- "loads SPA" --> qweb
-  browser -- "/api/* + /uploads/*" --> qapi
+  browser -- "/api/* + /uploads/*<br/>(VITE_API_URL baked in at build)" --> qapi
   qapi -- "mongodb://mongodb:27017/pet-adoption-qa" --> qmongo
   qmongo --- qdb
   qapi --- qup
+  qweb -. "starts after api is healthy" .-> qapi
+  qapi -. "starts after mongodb is healthy" .-> qmongo
+  scripts -- "docker compose -f … -p pet-adoption-qa" --> qa
+  scripts -- "qa:seed: HTTP to 127.0.0.1:3336/api" --> qapi
+  scripts -- "qa:seed confirms the demo accounts<br/>(users:verify, 127.0.0.1:27019);<br/>qa:reset: docker exec" --> qmongo
 ```
 
 - **Isolation by storage:** a separate MongoDB server and separate volumes, not just a different database name.
@@ -660,7 +751,8 @@ flowchart LR
 - **Bound to `127.0.0.1`:** all three ports. The API's CORS origin is `http://127.0.0.1:4203`, so the QA session cookie (on `127.0.0.1`) never collides with the other environments' cookies on `localhost`.
 - **Scripts:** `pnpm qa:up|ps|logs|down` always pass the QA file and project and refuse options such as `-v`.
   - **`pnpm qa:seed`** seeds exactly `http://127.0.0.1:3336/api`.
-  - **`pnpm qa:reset`** checks the containers' project, volumes and database before emptying the QA data; it never deletes volumes. See `apps/api/src/scripts/qa/qa-config.ts`.
+  - **`pnpm qa:reset`** checks the containers' project, volumes and database before emptying the QA data; it never deletes volumes. See `apps/api/src/scripts/qa/qa-config.ts`. Exactly what it deletes and keeps: README, "Docker QA environment".
+- **`qa:up` doesn't wait for health:** it runs `up -d --build` and returns; `pnpm qa:ps` shows when all three are `healthy`. Compose starts them in order (MongoDB, then the API, then the web), each only after the previous one is healthy.
 
 ### E2E tests
 
@@ -692,3 +784,44 @@ flowchart LR
 - **Sign-in limit:** every test registers or signs in from the same address, so the E2E API raises the per-IP limits on login and register (20 per 15 minutes), new accounts and email confirmations with `AUTH_ATTEMPTS_PER_IP` (`E2E_API_ENV` in `support/config.ts`; read by `core/config/auth-rate-limit.ts`). The API refuses to start with it set when `NODE_ENV=production`; the API tests run with the real limit.
 - **Accessibility scans:** `accessibility.spec.ts` runs axe (`@axe-core/playwright`) on representative pages and states (signed out, signed in, admin; forms with errors, the account menu, a confirmation dialog) with the WCAG 2.0–2.2 A/AA rule tags, and fails on any violation. `support/accessibility.ts` holds the tags and the failure message (one entry per rule, with the elements and a help link). Automated rules cover only part of WCAG; keyboard, screen-reader and zoom checks stay manual.
 - **Accessibility report:** every scan also attaches its results (and, when it found something, full-page screenshots) to the test. Whenever a run includes tests tagged `@a11y`, `support/accessibility-reporter.ts`, added beside the normal reporters, turns them into `apps/web-e2e/test-results/accessibility-report/report.md` with `images/`: a summary, violations and needs-review items per state with WCAG criteria, elements, HTML and fixes, and one screenshot per rule with its elements outlined. The outline is CSS that Playwright applies only while taking the screenshot (`screenshot({ style })`), after the scan. Elements without a visible box, or filling the whole page, are listed but not outlined. `test-results/` is gitignored, emptied by each run, restored by the Nx cache and uploaded by CI on failure.
+
+## 7. Nx workspace and module boundaries
+
+Four Nx projects, found from the pnpm workspace (`pnpm-workspace.yaml`); targets are mostly inferred by the plugins in `nx.json` (`@nx/js/typescript`, `@nx/vite`, `@nx/vitest`, `@nx/eslint`, `@nx/playwright`). The API's build, serve and prune targets are written out in `apps/api/package.json` (`nx` field). `pnpm nx show project <name>` lists a project's final targets; `pnpm nx graph` draws the graph.
+
+```mermaid
+flowchart TB
+  web["@pet-adoption/web · apps/web<br/>tags: none<br/>lint · typecheck · test · build · dev · preview"]
+  api["@pet-adoption/api · apps/api<br/>tags: scope:api<br/>lint · typecheck · test · build · serve · prune"]
+  e2e["@pet-adoption/web-e2e · apps/web-e2e<br/>tags: none<br/>lint · typecheck · e2e"]
+  models["@pet-adoption/models · packages/shared/models<br/>tags: scope:shared, type:data<br/>lint · typecheck"]
+  fn["functions/api/[[path]].ts<br/>Cloudflare Pages Function<br/>(not an Nx project)"]
+
+  web -- "import (workspace:*)" --> models
+  api -- "import (workspace:*), bundled inline" --> models
+  e2e == "implicitDependencies<br/>(runs vite build apps/web by file path)" ==> web
+  e2e == "implicitDependencies<br/>(runs tsx apps/api/src/main.ts, admin-role.ts)" ==> api
+  fn -. "relative import of<br/>apps/web/src/edge/api-proxy.ts" .-> web
+```
+
+The Nx graph has four edges. `web → models` and `api → models` come from imports. The E2E project imports neither app; it starts them by file path, so its two edges are declared by hand (`implicitDependencies` in the `nx` field of `apps/web-e2e/package.json`, 2026-12-04). Because of them, a change to the web app, the API or the shared library invalidates the cached E2E result and makes `nx affected` select E2E. The dotted arrow is a dependency Nx can't see.
+
+### What is enforced, and by what
+
+| Rule | Enforced by | Checked 2026-12-04 |
+|---|---|---|
+| No relative or absolute path into another project (`../../api/src/...`, `../../../packages/shared/models/src/...`) | `@nx/enforce-module-boundaries` (root `eslint.config.mjs`), run by every project's `lint` target, which CI runs | Probed with ESLint on virtual files: both fail with "Projects cannot be imported by a relative or absolute path" |
+| Only the shared library's entry point (`@pet-adoption/models`), never `@pet-adoption/models/src/...` | The `exports` field in `packages/shared/models/package.json`, which Node, TypeScript (`moduleResolution` bundler/nodenext) and Vite follow; **not** the lint rule | Node's resolver: `ERR_PACKAGE_PATH_NOT_EXPORTED`; ESLint reports nothing |
+| A project imports only the workspace packages it declares (`workspace:*`), so `web` can't import `@pet-adoption/api` | pnpm links only declared workspace packages into each project's `node_modules`; **not** the lint rule | Node's resolver: `MODULE_NOT_FOUND`; ESLint reports nothing |
+| No circular dependencies between projects | The boundary rule | Nothing to find: the graph has no cycle |
+| Constraints by tag (e.g. "shared may not depend on api") | **Nothing.** `depConstraints` is `{ sourceTag: '*', onlyDependOnLibsWithTags: ['*'] }`, and `web` and `web-e2e` have no tags | Config read |
+| The shared library stays free of runtime and framework dependencies | Convention. Its `package.json` declares none, but every package in the root `node_modules` is still resolvable from it | Not enforced |
+| The web app doesn't import server-only packages (`mongoose`, `express`, ...) | Convention, for the same reason | Not enforced |
+| Inside an app: features don't reach into each other's internals; API `core/` imports no feature; `features/<area>/{api,components,hooks,pages,utils}` | Convention (CLAUDE.md, §2c). The boundary rule works between projects, not between folders | A `features/pets` → `features/admin/api` import passes lint |
+
+### Known gaps
+
+- **E2E caching (fixed 2026-12-04).** The `e2e` target's inputs are the `web-e2e` files plus its dependencies' production files. Until the implicit dependencies were added, it had no dependencies, so a change only in `apps/web` or `apps/api` could replay an earlier result. Now production changes in either app (or the shared library) invalidate it; changes to their `*.spec.ts` files don't, which is intended. `--skip-nx-cache` is only needed to force a rerun. `nx affected` works per project, so even a spec-only change in an app selects E2E, and the cache then decides whether Playwright reruns. CI isn't affected either way: it uses `run-many` and starts with an empty cache.
+- **Tags don't constrain anything.** With one shared library the rules that matter are covered by `exports` and pnpm, as shown above.
+- **Generated leftovers:** `docker:build` on the API is an `nx:noop` (the images are built by the Dockerfiles, which run `nx run @pet-adoption/api:prune` and `nx build @pet-adoption/web`), `nx-release-publish` on the API is unused, `@nx/react/router-plugin` in `nx.json` adds nothing (the web app is a Vite SPA, not React Router framework mode), and `customConditions: ["@pet-adoption"]` in `tsconfig.base.json` matches no condition in the library's `exports`. All are harmless.
+- **`functions/`** is outside every Nx project: it isn't linted or type-checked by Nx. Its logic lives in `apps/web/src/edge/api-proxy.ts`, which the web project lints and tests.

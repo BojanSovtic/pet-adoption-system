@@ -16,6 +16,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    /*
+     * Keep room for a classic (non-overlay) scrollbar even when the page is
+     * short, so the page doesn't shift sideways when a scrollbar appears,
+     * e.g. when a language change makes the page a few lines taller.
+     */
+    scrollbar-gutter: stable;
   }
 
   html,

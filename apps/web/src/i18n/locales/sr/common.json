@@ -39,11 +39,17 @@
     "ALREADY_APPLIED": "Zahtev za ovog ljubimca je već poslat.",
     "INVALID_STATUS_TRANSITION": "O ovom zahtevu je već odlučeno ili je povučen.",
     "PET_HAS_ACTIVE_APPLICATIONS": "Ovaj ljubimac ima otvorene ili prihvaćene zahteve i ne može se obrisati.",
+    "PET_ADOPTED": "Ovaj ljubimac je udomljen, pa se njegov oglas više ne može menjati.",
     "APPLICATION_NOT_FOUND": "Zahtev nije pronađen.",
     "INVALID_APPLICATION_ID": "ID zahteva nije ispravan.",
     "NOT_APPLICANT": "To može samo podnosilac zahteva.",
     "CANNOT_MESSAGE_OWN_PET": "Ne možeš poslati poruku o svom ljubimcu.",
     "CONVERSATION_NOT_FOUND": "Razgovor nije pronađen.",
+    "UNANSWERED_MESSAGES_LIMIT_one": "Imaš {{count}} poruku koja još čeka odgovor. Moći ćeš ponovo da pišeš kada ti neko odgovori. Na primljene poruke uvek možeš da odgovoriš.",
+    "UNANSWERED_MESSAGES_LIMIT_few": "Imaš {{count}} poruke koje još čekaju odgovor. Moći ćeš ponovo da pišeš kada ti neko odgovori. Na primljene poruke uvek možeš da odgovoriš.",
+    "UNANSWERED_MESSAGES_LIMIT_other": "Imaš {{count}} poruka koje još čekaju odgovor. Moći ćeš ponovo da pišeš kada ti neko odgovori. Na primljene poruke uvek možeš da odgovoriš.",
+    "NOTIFICATION_NOT_FOUND": "Ovo obaveštenje više ne postoji.",
+    "INVALID_NOTIFICATION_ID": "ID obaveštenja nije ispravan.",
     "DATABASE_UNAVAILABLE": "Usluga je trenutno nedostupna. Pokušaj ponovo kasnije.",
     "SERVICE_UNAVAILABLE": "Usluga je trenutno nedostupna. Pokušaj ponovo kasnije.",
     "INVALID_CONVERSATION_ID": "ID razgovora nije ispravan.",
@@ -97,5 +103,24 @@
   },
   "form": {
     "requiredNote": "Polja označena sa * su obavezna."
+  },
+  "notifications": {
+    "title": "Obaveštenja",
+    "button": "Obaveštenja",
+    "unreadCount_one": "{{count}} nepročitano",
+    "unreadCount_few": "{{count}} nepročitana",
+    "unreadCount_other": "{{count}} nepročitanih",
+    "markAllRead": "Označi sve kao pročitano",
+    "loading": "Učitavanje obaveštenja…",
+    "error": "Obaveštenja nije moguće učitati.",
+    "empty": "Još nema obaveštenja",
+    "emptyHint": "Ovde će se pojaviti nove poruke i promene na tvojim zahtevima.",
+    "unread": "Nepročitano",
+    "types": {
+      "message": "{{name}}: nova poruka o ljubimcu {{pet}}.",
+      "applicationReceived": "{{name}}: novi zahtev za udomljavanje ljubimca {{pet}}.",
+      "applicationAccepted": "{{name}}: tvoj zahtev za ljubimca {{pet}} je prihvaćen.",
+      "applicationRejected": "Tvoj zahtev za ljubimca {{pet}} nije prihvaćen."
+    }
   }
 }

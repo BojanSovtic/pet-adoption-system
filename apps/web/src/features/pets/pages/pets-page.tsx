@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -6,12 +6,21 @@ import {
   PET_SORT_OPTIONS,
   PET_SPECIES,
   PET_STATUSES,
+  type PetLocation,
   type PetSort,
   type PetSpecies,
   type PetStatus,
 } from '@pet-adoption/models';
 
-import { PawPrint, Plus, Search, SearchX, TriangleAlert } from 'lucide-react';
+import {
+  ChevronDown,
+  PawPrint,
+  Plus,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+  TriangleAlert,
+} from 'lucide-react';
 
 import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
@@ -22,21 +31,27 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { cn } from '@/lib/utils';
 
 import { getErrorMessage } from '../../../lib/get-error-message';
-import { useDebouncedValue } from '../../../lib/use-debounced-value';
+import { useDebouncedSearchInput } from '../../../lib/use-debounced-search-input';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { getPets } from '../api/get-pets';
 import { petQueryKeys } from '../api/pet-query-keys';
+import { useLocationOptions } from '../hooks/use-location-options';
 import { PetCard, PetCardSkeleton } from '../components/pet-card';
+import {
+  ActiveFilterList,
+  PetMoreFilters,
+} from '../components/pet-list-filters';
 import { isPetOwner } from '../utils/is-pet-owner';
 import {
-  hasActiveFilters,
+  countMoreFilters,
+  DEFAULT_PET_LIST_FILTERS,
+  getActiveFilters,
   parsePetListParams,
   toPetListQuery,
   toPetListSearchParams,
+  type ActiveFilter,
   type PetListParams,
 } from '../utils/pet-list-params';
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 const SKELETON_COUNT = 8;
 
@@ -48,6 +63,7 @@ const PetsPage = () => {
   // One cached query for the whole list; undefined while loading, so no
   // card is marked as yours until the session is known.
   const { data: currentUser } = useCurrentUser();
+  const locationOptions = useLocationOptions();
 
   // The URL holds the list state, so back/forward and shared links restore
   // the same search, filters and page.
@@ -62,19 +78,10 @@ const PetsPage = () => {
 
   // The input updates on every keystroke; the URL (and the request) only
   // after the user pauses typing.
-  const [searchInput, setSearchInput] = useState(params.search);
-  const debouncedSearch = useDebouncedValue(
-    searchInput.trim(),
-    SEARCH_DEBOUNCE_MS,
+  const [searchInput, setSearchInput] = useDebouncedSearchInput(
+    params.search,
+    (search) => updateParams({ search }),
   );
-
-  useEffect(() => {
-    if (debouncedSearch !== params.search) {
-      updateParams({ search: debouncedSearch });
-    }
-    // Only react to the debounced text, not to every URL change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch]);
 
   const query = toPetListQuery(params);
 
@@ -92,15 +99,47 @@ const PetsPage = () => {
     placeholderData: keepPreviousData,
   });
 
+  // Clearing keeps the sort order: it isn't a filter.
   const clearFilters = () => {
     setSearchInput('');
     setSearchParams(
-      toPetListSearchParams({ search: '', sort: params.sort, page: 1 }),
+      toPetListSearchParams({
+        ...DEFAULT_PET_LIST_FILTERS,
+        sort: params.sort,
+        page: 1,
+      }),
       { replace: true },
     );
   };
 
-  const filtersActive = hasActiveFilters(params);
+  const removeFilter = ({ id, remove }: ActiveFilter) => {
+    if (id === 'search') {
+      setSearchInput('');
+    }
+    updateParams(remove);
+  };
+
+  const activeFilters = getActiveFilters(params);
+  const filtersActive = activeFilters.length > 0;
+  const moreFilterCount = countMoreFilters(params);
+  // Open when a shared link already uses these filters; closed otherwise.
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(
+    () => moreFilterCount > 0,
+  );
+  const moreFiltersId = useId();
+
+  // A new page starts at the top of the results, not where "Next" was
+  // (on a phone that is the bottom of a long list). Focus goes there too,
+  // so keyboard and screen-reader users continue from the first result.
+  const resultsTopRef = useRef<HTMLParagraphElement>(null);
+  const changePage = (page: number) => {
+    updateParams({ page });
+    resultsTopRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: 'instant',
+    });
+    resultsTopRef.current?.focus({ preventScroll: true });
+  };
 
   return (
     <section className="space-y-8">
@@ -123,9 +162,9 @@ const PetsPage = () => {
 
       <div
         role="search"
-        className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3 shadow-card md:grid-cols-[minmax(0,1fr)_repeat(3,minmax(10rem,auto))]"
+        className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3 shadow-card md:grid-cols-4 lg:grid-cols-[minmax(0,1fr)_repeat(4,minmax(9rem,auto))]"
       >
-        <div className="relative col-span-2 md:col-span-1">
+        <div className="relative col-span-2 md:col-span-4 lg:col-span-1">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -177,12 +216,29 @@ const PetsPage = () => {
         </NativeSelect>
 
         <NativeSelect
+          value={params.location ?? ''}
+          onChange={(event) =>
+            updateParams({
+              location: (event.target.value || undefined) as
+                PetLocation | undefined,
+            })
+          }
+          aria-label={t('filters.location')}
+        >
+          <option value="">{t('filters.allLocations')}</option>
+          {locationOptions.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </NativeSelect>
+
+        <NativeSelect
           value={params.sort}
           onChange={(event) =>
             updateParams({ sort: event.target.value as PetSort })
           }
           aria-label={t('sortBy')}
-          containerClassName="col-span-2 md:col-span-1"
         >
           {PET_SORT_OPTIONS.map((value) => (
             <option key={value} value={value}>
@@ -190,7 +246,45 @@ const PetsPage = () => {
             </option>
           ))}
         </NativeSelect>
+
+        <div className="col-span-2 md:col-span-4 lg:col-span-5">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-1"
+            aria-expanded={moreFiltersOpen}
+            aria-controls={moreFiltersId}
+            onClick={() => setMoreFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            {moreFilterCount > 0
+              ? t('filters.moreWithCount', { number: moreFilterCount })
+              : t('filters.more')}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'transition-transform',
+                moreFiltersOpen && 'rotate-180',
+              )}
+            />
+          </Button>
+        </div>
+
+        {moreFiltersOpen && (
+          <div
+            id={moreFiltersId}
+            className="col-span-2 border-t pt-4 md:col-span-4 lg:col-span-5"
+          >
+            <PetMoreFilters params={params} onChange={updateParams} />
+          </div>
+        )}
       </div>
+
+      <ActiveFilterList
+        filters={activeFilters}
+        onRemove={removeFilter}
+        onClearAll={clearFilters}
+      />
 
       {isPending ? (
         <div>
@@ -238,6 +332,8 @@ const PetsPage = () => {
           aria-busy={isFetching}
         >
           <p
+            ref={resultsTopRef}
+            tabIndex={-1}
             className="text-sm font-medium text-muted-foreground"
             aria-live="polite"
           >
@@ -270,7 +366,7 @@ const PetsPage = () => {
           <Pagination
             page={params.page}
             totalPages={data.totalPages}
-            onPageChange={(page) => updateParams({ page })}
+            onPageChange={changePage}
           />
         </div>
       )}

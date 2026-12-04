@@ -15,6 +15,7 @@ const validPet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
+  location: 'novi-sad',
 };
 
 const missingPetId = '507f1f77bcf86cd799439011';
@@ -33,6 +34,10 @@ type SeedPet = {
   species?: string;
   status?: string;
   age?: number;
+  location?: string;
+  sex?: string;
+  compatibility?: Record<string, string>;
+  aloneTime?: string;
   createdAt?: Date;
 };
 
@@ -40,8 +45,10 @@ type SeedPet = {
  * Inserts pets directly (much faster than the API) with predictable
  * `createdAt` values: each pet is one minute newer than the previous one.
  */
-const seedPets = async (pets: SeedPet[]): Promise<void> => {
-  const owner = new mongoose.Types.ObjectId();
+const seedPets = async (
+  pets: SeedPet[],
+  owner: mongoose.Types.ObjectId | string = new mongoose.Types.ObjectId(),
+): Promise<void> => {
   const start = Date.UTC(2026, 0, 1);
 
   await PetModel.collection.insertMany(
@@ -165,7 +172,7 @@ describe('GET /api/pets', () => {
       await seedPets([{}]);
 
       const response = await request(app).get(
-        '/api/pets?page=&pageSize=&species=&status=&sort=&search=',
+        '/api/pets?page=&pageSize=&species=&status=&sort=&search=&location=&sex=&goodWith=&ageMin=&ageMax=&aloneTime=',
       );
 
       expect(response.status).toBe(200);
@@ -186,6 +193,17 @@ describe('GET /api/pets', () => {
       ['status=lost', 'status', 'invalid_value'],
       ['sort=price', 'sort', 'invalid_value'],
       [`search=${'a'.repeat(101)}`, 'search', 'too_big'],
+      ['location=atlantis', 'location', 'invalid_value'],
+      ['location=Beograd', 'location', 'invalid_value'],
+      ['location=nis&location=beograd', 'location', 'invalid_value'],
+      ['sex=unknown', 'sex', 'invalid_value'],
+      ['goodWith=children,lizards', 'goodWith.1', 'invalid_value'],
+      ['goodWith=children&goodWith=dogs', 'goodWith', 'invalid_type'],
+      ['ageMin=-1', 'ageMin', 'too_small'],
+      ['ageMin=abc', 'ageMin', 'invalid_type'],
+      ['ageMax=101', 'ageMax', 'too_big'],
+      ['ageMax=2.5', 'ageMax', 'invalid_type'],
+      ['aloneTime=unknown', 'aloneTime', 'invalid_value'],
     ])('rejects %s', async (query, field, code) => {
       const response = await request(app).get(`/api/pets?${query}`);
 
@@ -261,24 +279,211 @@ describe('GET /api/pets', () => {
     });
   });
 
+  describe('advanced filters', () => {
+    const yes = { children: 'yes', dogs: 'yes', cats: 'yes' };
+
+    it('filters by exact location, leaving out pets without one', async () => {
+      await seedPets([
+        { name: 'Rex', location: 'beograd' },
+        { name: 'Luna', location: 'novi-sad' },
+        { name: 'Max', location: 'beograd' },
+        // Listed before locations existed.
+        { name: 'Legacy' },
+      ]);
+
+      const beograd = await request(app).get('/api/pets?location=beograd');
+      const all = await request(app).get('/api/pets');
+
+      expect(names(beograd)).toEqual(['Max', 'Rex']);
+      expect(beograd.body.totalItems).toBe(2);
+      expect(all.body.totalItems).toBe(4);
+    });
+
+    it('combines the location with other filters, sorting and paging', async () => {
+      await seedPets([
+        { name: 'Ada', location: 'nis', species: 'cat', age: 5 },
+        { name: 'Bea', location: 'nis', species: 'cat', age: 1 },
+        { name: 'Cleo', location: 'nis', species: 'cat', age: 3 },
+        { name: 'Dog', location: 'nis', species: 'dog', age: 4 },
+        { name: 'Elsewhere', location: 'beograd', species: 'cat', age: 2 },
+      ]);
+
+      const response = await request(app).get(
+        '/api/pets?location=nis&species=cat&sort=age&pageSize=2&page=2',
+      );
+
+      expect(response.body).toMatchObject({ totalItems: 3, totalPages: 2 });
+      expect(names(response)).toEqual(['Ada']);
+    });
+
+    it('filters by sex', async () => {
+      await seedPets([
+        { name: 'Rex', sex: 'male' },
+        { name: 'Luna', sex: 'female' },
+        { name: 'Pip', sex: 'unknown' },
+      ]);
+
+      const response = await request(app).get('/api/pets?sex=female');
+
+      expect(names(response)).toEqual(['Luna']);
+    });
+
+    it('requires a confirmed "yes" for every selected "good with" target', async () => {
+      await seedPets([
+        { name: 'All', compatibility: yes },
+        { name: 'Kids only', compatibility: { ...yes, cats: 'no' } },
+        {
+          name: 'Kids, cats unknown',
+          compatibility: { ...yes, cats: 'unknown' },
+        },
+        { name: 'No kids', compatibility: { ...yes, children: 'no' } },
+        // Stored before the profile facts existed: reads as unknown.
+        { name: 'Legacy' },
+      ]);
+
+      const children = await request(app).get('/api/pets?goodWith=children');
+      const both = await request(app).get(
+        '/api/pets?goodWith=children,cats,children',
+      );
+
+      expect(names(children)).toEqual([
+        'Kids, cats unknown',
+        'Kids only',
+        'All',
+      ]);
+      expect(names(both)).toEqual(['All']);
+    });
+
+    it('filters by an inclusive age range or a single bound', async () => {
+      await seedPets(
+        [0, 1, 3, 5, 8].map((age) => ({ name: `Age ${age}`, age })),
+      );
+
+      const range = await request(app).get('/api/pets?ageMin=1&ageMax=5');
+      const atLeast = await request(app).get('/api/pets?ageMin=5');
+      const upTo = await request(app).get('/api/pets?ageMax=0');
+      const inverted = await request(app).get('/api/pets?ageMin=5&ageMax=1');
+
+      expect(names(range)).toEqual(['Age 5', 'Age 3', 'Age 1']);
+      expect(names(atLeast)).toEqual(['Age 8', 'Age 5']);
+      expect(names(upTo)).toEqual(['Age 0']);
+      // An inverted range is not an error; it just matches nothing.
+      expect(inverted.status).toBe(200);
+      expect(inverted.body.totalItems).toBe(0);
+    });
+
+    it('treats the alone-time filter as "at least this long"', async () => {
+      await seedPets([
+        { name: 'Short', aloneTime: 'short' },
+        { name: 'Part', aloneTime: 'part-day' },
+        { name: 'Full', aloneTime: 'full-day' },
+        { name: 'Unknown', aloneTime: 'unknown' },
+        { name: 'Legacy' },
+      ]);
+
+      const partDay = await request(app).get('/api/pets?aloneTime=part-day');
+      const short = await request(app).get('/api/pets?aloneTime=short');
+
+      expect(names(partDay)).toEqual(['Full', 'Part']);
+      expect(names(short)).toEqual(['Full', 'Part', 'Short']);
+    });
+
+    it('combines every filter with sorting and paging, counting only matches', async () => {
+      const match = {
+        species: 'dog',
+        sex: 'female',
+        compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
+        aloneTime: 'full-day',
+      };
+      await seedPets([
+        { ...match, name: 'Ada', age: 4 },
+        { ...match, name: 'Bea', age: 2 },
+        { ...match, name: 'Cleo', age: 3 },
+        { ...match, name: 'Too old', age: 9 },
+        { ...match, name: 'Male', sex: 'male', age: 3 },
+        { ...match, name: 'Cat', species: 'cat', age: 3 },
+        { ...match, name: 'Alone less', aloneTime: 'short', age: 3 },
+        {
+          ...match,
+          name: 'Not with dogs',
+          compatibility: { ...match.compatibility, dogs: 'no' },
+          age: 3,
+        },
+      ]);
+
+      const response = await request(app).get(
+        '/api/pets?species=dog&sex=female&goodWith=children,dogs&ageMin=2&ageMax=4&aloneTime=part-day&sort=age-desc&pageSize=2&page=2',
+      );
+
+      expect(response.body).toMatchObject({
+        page: 2,
+        pageSize: 2,
+        totalItems: 3,
+        totalPages: 2,
+      });
+      expect(names(response)).toEqual(['Bea']);
+    });
+
+    it('returns an empty page when nothing matches', async () => {
+      await seedPets([{ name: 'Rex', sex: 'male' }]);
+
+      const response = await request(app).get(
+        '/api/pets?sex=female&goodWith=cats',
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        items: [],
+        totalItems: 0,
+        totalPages: 0,
+      });
+    });
+  });
+
   describe('sorting', () => {
     beforeEach(async () => {
+      // Listed in this order, so Daisy is the newest listing. Bella and Daisy
+      // share an age; charlie and Charlie share a name (ignoring case).
       await seedPets([
         { name: 'charlie', age: 2 },
         { name: 'Bella', age: 7 },
         { name: 'alfie', age: 1 },
+        { name: 'Charlie', age: 4 },
+        { name: 'Daisy', age: 7 },
       ]);
     });
 
     it.each([
-      ['newest', ['alfie', 'Bella', 'charlie']],
-      ['oldest', ['charlie', 'Bella', 'alfie']],
-      ['name', ['alfie', 'Bella', 'charlie']],
-      ['age', ['alfie', 'charlie', 'Bella']],
-    ])('sorts by %s', async (sort, expected) => {
-      const response = await request(app).get(`/api/pets?sort=${sort}`);
+      ['newest', ['Daisy', 'Charlie', 'alfie', 'Bella', 'charlie']],
+      ['oldest', ['charlie', 'Bella', 'alfie', 'Charlie', 'Daisy']],
+      ['name', ['alfie', 'Bella', 'Charlie', 'charlie', 'Daisy']],
+      ['name-desc', ['Daisy', 'Charlie', 'charlie', 'Bella', 'alfie']],
+      ['age', ['alfie', 'charlie', 'Charlie', 'Daisy', 'Bella']],
+      ['age-desc', ['Daisy', 'Bella', 'Charlie', 'charlie', 'alfie']],
+    ])(
+      'sorts by %s, newest listing first among equal values',
+      async (sort, expected) => {
+        const response = await request(app).get(`/api/pets?sort=${sort}`);
 
-      expect(names(response)).toEqual(expected);
+        expect(names(response)).toEqual(expected);
+      },
+    );
+
+    it('keeps the order across pages with a filter applied', async () => {
+      const pages = await Promise.all(
+        [1, 2].map((page) =>
+          request(app).get(
+            `/api/pets?sort=age-desc&ageMin=2&pageSize=2&page=${page}`,
+          ),
+        ),
+      );
+
+      expect(pages.flatMap(names)).toEqual([
+        'Daisy',
+        'Bella',
+        'Charlie',
+        'charlie',
+      ]);
     });
   });
 });
@@ -389,6 +594,103 @@ describe('GET /api/pets/mine', { timeout: 20_000 }, () => {
     expect(invalid.body.code).toBe('VALIDATION_FAILED');
   });
 
+  describe('search, status filter and sorting', () => {
+    let owner: SignedInAgent;
+
+    beforeEach(async () => {
+      owner = await createSignedInAgent('owner@example.com');
+      // Listed in this order, so Daisy is the newest listing.
+      await seedPets(
+        [
+          { name: 'charlie', status: 'available' },
+          { name: 'Bella', status: 'adopted' },
+          { name: 'alfie', status: 'pending' },
+          { name: 'Charlie Brown', status: 'adopted' },
+          { name: 'Daisy', status: 'available' },
+        ],
+        new mongoose.Types.ObjectId(owner.userId),
+      );
+      // Another owner's matching pet never appears.
+      await seedPets([{ name: 'Charlie', status: 'adopted' }]);
+    });
+
+    const mine = (query: string) => owner.agent.get(`/api/pets/mine?${query}`);
+
+    it('searches names case-insensitively, anywhere in the name, ignoring outer spaces', async () => {
+      const response = await mine(`search=${encodeURIComponent('  CHAR ')}`);
+
+      expect(response.status).toBe(200);
+      expect(names(response)).toEqual(['Charlie Brown', 'charlie']);
+      expect(response.body).toMatchObject({ totalItems: 2, totalPages: 1 });
+    });
+
+    it('treats an empty search as no search', async () => {
+      const response = await mine('search=&status=');
+
+      expect(response.body.totalItems).toBe(5);
+    });
+
+    it('filters by each status', async () => {
+      const available = await mine('status=available');
+      const pending = await mine('status=pending');
+      const adopted = await mine('status=adopted');
+
+      expect(names(available)).toEqual(['Daisy', 'charlie']);
+      expect(names(pending)).toEqual(['alfie']);
+      expect(names(adopted)).toEqual(['Charlie Brown', 'Bella']);
+    });
+
+    it.each([
+      ['newest', ['Daisy', 'Charlie Brown', 'alfie', 'Bella', 'charlie']],
+      ['oldest', ['charlie', 'Bella', 'alfie', 'Charlie Brown', 'Daisy']],
+      ['name', ['alfie', 'Bella', 'charlie', 'Charlie Brown', 'Daisy']],
+      ['name-desc', ['Daisy', 'Charlie Brown', 'charlie', 'Bella', 'alfie']],
+    ])('sorts by %s', async (sort, expected) => {
+      expect(names(await mine(`sort=${sort}`))).toEqual(expected);
+    });
+
+    it('combines search, status, sorting and paging, counting only matches', async () => {
+      const pages = await Promise.all(
+        [1, 2].map((page) =>
+          mine(`search=a&status=adopted&sort=name&pageSize=1&page=${page}`),
+        ),
+      );
+
+      expect(pages.flatMap(names)).toEqual(['Bella', 'Charlie Brown']);
+      expect(pages[1].body).toMatchObject({
+        page: 2,
+        totalItems: 2,
+        totalPages: 2,
+      });
+    });
+
+    it('returns an empty page when nothing matches', async () => {
+      const response = await mine('search=zzz&status=pending');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        items: [],
+        totalItems: 0,
+        totalPages: 0,
+      });
+    });
+
+    it('rejects an unknown status or sort, including the public age sorts', async () => {
+      for (const query of ['status=lost', 'sort=age', 'sort=random']) {
+        const response = await mine(query);
+
+        expect(response.status).toBe(400);
+        expect(response.body.code).toBe('VALIDATION_FAILED');
+      }
+    });
+
+    it('ignores the public list filters', async () => {
+      const response = await mine('species=cat&location=nis');
+
+      expect(response.body.totalItems).toBe(5);
+    });
+  });
+
   it('keeps the deletion rule: a pet with a pending application stays', async () => {
     const owner = await createSignedInAgent('owner@example.com');
     const applicant = await createSignedInAgent('applicant@example.com');
@@ -471,8 +773,42 @@ describe('POST /api/pets', () => {
         { field: 'species', code: 'invalid_value' },
         { field: 'age', code: 'too_small' },
         { field: 'description', code: 'too_small' },
+        { field: 'location', code: 'invalid_value' },
       ],
     });
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['unknown', 'atlantis'],
+    ['a display name instead of the id', 'Novi Sad'],
+  ])('rejects a %s location', async (_case, location) => {
+    const owner = await createSignedInAgent();
+
+    const response = await owner.agent
+      .post('/api/pets')
+      .send({ ...validPet, location });
+
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual([
+      { field: 'location', code: 'invalid_value' },
+    ]);
+    expect(await PetModel.countDocuments()).toBe(0);
+  });
+
+  it('stores and returns the location', async () => {
+    const owner = await createSignedInAgent();
+
+    const response = await owner.agent
+      .post('/api/pets')
+      .send({ ...validPet, location: 'nis' });
+
+    expect(response.status).toBe(201);
+    expect(response.body.location).toBe('nis');
+    expect(
+      (await request(app).get(`/api/pets/${response.body._id}`)).body.location,
+    ).toBe('nis');
   });
 
   it.each([0, 1, PET_AGE_MAX])('accepts age %s', async (age) => {
@@ -591,12 +927,13 @@ describe('pet profile facts', () => {
     expect(list.body.items[0]).toMatchObject({
       name: 'Old timer',
       ...defaults,
+      location: null,
     });
 
     const details = await request(app).get(
       `/api/pets/${list.body.items[0]._id}`,
     );
-    expect(details.body).toMatchObject(defaults);
+    expect(details.body).toMatchObject({ ...defaults, location: null });
   });
 
   it('rejects invalid facts', async () => {
@@ -656,6 +993,7 @@ describe('PUT /api/pets/:id', () => {
       species: 'other',
       age: 4,
       description: 'An even friendlier dog.',
+      location: 'subotica',
     });
 
     expect(response.status).toBe(200);
@@ -666,6 +1004,7 @@ describe('PUT /api/pets/:id', () => {
       species: 'other',
       age: 4,
       description: 'An even friendlier dog.',
+      location: 'subotica',
       status: 'available',
       imageUrl: null,
       images: [],
@@ -732,7 +1071,7 @@ describe('PUT /api/pets/:id', () => {
     expect(response.body.code).toBe('VALIDATION_FAILED');
     expect(
       response.body.details.map((issue: { field: string }) => issue.field),
-    ).toEqual(['species', 'age', 'description']);
+    ).toEqual(['species', 'age', 'description', 'location']);
   });
 
   it('does not allow status to be updated', async () => {
@@ -767,6 +1106,27 @@ describe('PUT /api/pets/:id', () => {
     expect(response.body).toEqual({ code: 'INVALID_PET_ID' });
   });
 
+  it('requires a location, also to update a pet listed before locations existed', async () => {
+    const owner = await createSignedInAgent();
+    const petId = await createPetAs(owner);
+    await PetModel.updateOne({ _id: petId }, { $unset: { location: 1 } });
+    const { location: _omitted, ...withoutLocation } = validPet;
+
+    const rejected = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send(withoutLocation);
+    const accepted = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send({ ...validPet, location: 'cacak' });
+
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.details).toEqual([
+      { field: 'location', code: 'invalid_value' },
+    ]);
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.location).toBe('cacak');
+  });
+
   it('rejects invalid update data', async () => {
     const owner = await createSignedInAgent();
     const petId = await createPetAs(owner);
@@ -799,6 +1159,103 @@ describe('PUT /api/pets/:id', () => {
       details: [{ field: 'age', code: 'too_big' }],
     });
     expect((await PetModel.findById(petId).lean())?.age).toBe(validPet.age);
+  });
+});
+
+// Several users are registered per test, each with a slow Argon2id hash.
+describe('adopted pets are read-only', { timeout: 20_000 }, () => {
+  const renamed = { ...validPet, name: 'Renamed' };
+
+  const adoptThroughWorkflow = async () => {
+    const owner = await createSignedInAgent('owner@example.com');
+    const applicant = await createSignedInAgent('applicant@example.com');
+    const petId = await createPetAs(owner);
+    const application = await applicant.agent
+      .post(`/api/pets/${petId}/applications`)
+      .send({ message: 'We have a garden and lots of time.' });
+
+    return { owner, applicant, petId, applicationId: application.body._id };
+  };
+
+  it('lets the owner edit while applications are pending, then refuses once one is accepted', async () => {
+    const { owner, petId, applicationId } = await adoptThroughWorkflow();
+
+    const whilePending = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send({ ...validPet, name: 'Milo (pending)' });
+    expect(whilePending.status).toBe(200);
+    expect(whilePending.body.status).toBe('pending');
+
+    const accept = await owner.agent.post(
+      `/api/applications/${applicationId}/accept`,
+    );
+    expect(accept.status).toBe(200);
+
+    const afterAdoption = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send(renamed);
+    expect(afterAdoption.status).toBe(409);
+    expect(afterAdoption.body).toEqual({ code: 'PET_ADOPTED' });
+
+    const stored = await PetModel.findById(petId).lean();
+    expect(stored).toMatchObject({ name: 'Milo (pending)', status: 'adopted' });
+  });
+
+  it('refuses a save from a form opened before the adoption', async () => {
+    const owner = await createSignedInAgent();
+    const petId = await createPetAs(owner);
+    const loaded = await owner.agent.get(`/api/pets/${petId}`);
+    expect(loaded.body.status).toBe('available');
+
+    // An application is accepted while the owner is still editing.
+    await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+
+    const response = await owner.agent.put(`/api/pets/${petId}`).send(renamed);
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ code: 'PET_ADOPTED' });
+    expect((await PetModel.findById(petId).lean())?.name).toBe('Milo');
+  });
+
+  it('checks ownership first: other users and admins get 403, with no admin exception', async () => {
+    const owner = await createSignedInAgent('owner@example.com');
+    const other = await createSignedInAgent('other@example.com');
+    const admin = await createSignedInAgent('admin@example.com');
+    await UserModel.updateOne({ _id: admin.userId }, { role: 'admin' });
+    const petId = await createPetAs(owner);
+    await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+
+    for (const user of [other, admin]) {
+      const response = await user.agent.put(`/api/pets/${petId}`).send(renamed);
+
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({ code: 'NOT_PET_OWNER' });
+    }
+    expect((await PetModel.findById(petId).lean())?.name).toBe('Milo');
+  });
+
+  it('keeps admin moderation of adopted listings', async () => {
+    const owner = await createSignedInAgent('owner@example.com');
+    const admin = await createSignedInAgent('admin@example.com');
+    await UserModel.updateOne({ _id: admin.userId }, { role: 'admin' });
+    const petId = await createPetAs(owner);
+    await PetModel.updateOne({ _id: petId }, { status: 'adopted' });
+
+    const hide = await admin.agent
+      .post(`/api/admin/pets/${petId}/hide`)
+      .send({ reason: 'Contains contact details.' });
+
+    expect(hide.status).toBe(200);
+    expect((await PetModel.findById(petId).lean())?.hiddenAt).toBeTruthy();
+  });
+
+  it('still refuses deleting an adopted pet', async () => {
+    const { owner, petId, applicationId } = await adoptThroughWorkflow();
+    await owner.agent.post(`/api/applications/${applicationId}/accept`);
+
+    const response = await owner.agent.delete(`/api/pets/${petId}`);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ code: 'PET_HAS_ACTIVE_APPLICATIONS' });
   });
 });
 

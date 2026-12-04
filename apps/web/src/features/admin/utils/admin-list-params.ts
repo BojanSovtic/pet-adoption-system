@@ -18,6 +18,16 @@ export const readPage = (searchParams: URLSearchParams): number => {
   return Number.isInteger(page) && page > 0 ? page : 1;
 };
 
+/** A database id (24 hex characters), or undefined like other invalid values. */
+export const readId = (
+  searchParams: URLSearchParams,
+  name: string,
+): string | undefined => {
+  const value = searchParams.get(name);
+
+  return value && /^[0-9a-f]{24}$/i.test(value) ? value : undefined;
+};
+
 /**
  * Applies changes to the URL. Any change other than the page itself starts
  * again at page 1; empty values and page 1 are left out.

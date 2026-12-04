@@ -61,7 +61,7 @@ Use tokens, never raw colours (`bg-[#b64c1b]`, `text-orange-700`). To add one, a
 - **Input / Textarea / NativeSelect / Label**: same height, border, hover, focus and `aria-invalid` styles through `fieldControlClassName`. `NativeSelect` is a real `<select>` with a custom arrow. Its `className` styles the select and `containerClassName` styles the wrapper (width, grid span). Every control needs a label: a visible `<label>`, or `aria-label` when the context is clear (search, filters).
 - **Card**: the one surface style (white, border, `rounded-lg`, `shadow-card`). Override padding/gap with `className` instead of creating a new surface.
 - **Badge**: `success`, `warning`, `neutral`, `destructive` for statuses, mapped per domain in `PetStatusBadge` and `ApplicationStatusBadge`. Don't pick colours ad hoc.
-- **Account menu** (`features/auth/components/user-menu.tsx`): the header's signed-in navigation. A disclosure (a `Button` with `aria-expanded`/`aria-controls` that shows a `<nav>` list of `NavLink`s plus Sign out), not an ARIA `menu`, so links behave as links and no menu library is needed. Closes on Escape (focus back to the button), outside pointer-down, focus leaving it, and any navigation; the chevron turns when open; the current page is marked with `aria-current`. Add new account destinations here instead of as header buttons.
+- **Account menu** (`features/auth/components/user-menu.tsx`): the header's signed-in navigation. A disclosure (a `Button` with `aria-expanded`/`aria-controls` that shows a `<nav>` list of `NavLink`s plus Sign out), not an ARIA `menu`, so links behave as links and no menu library is needed. Closes on Escape (focus back to the button), outside pointer-down, focus leaving it, and any navigation; the chevron turns when open; the current page is marked with `aria-current`. Below `sm` the button shows only an icon (the name stays in its accessible name and heads the panel) and the panel spans the header's width; from `sm` it is a dropdown right-aligned under the button. Add new account destinations here instead of as header buttons.
 - **PageHeader**: the page `<h1>`, an optional description, and the main actions. New pages start with it.
 - **StateMessage**: empty and error states (icon, title, hint, one action). `tone="error"` adds `role="alert"`.
 - **Skeleton**: loading placeholders shaped like the real content. Pair them with a visually hidden `role="status"` text (see `PetsPage`).
@@ -86,9 +86,10 @@ Use tokens, never raw colours (`bg-[#b64c1b]`, `text-orange-700`). To add one, a
 Every form uses `useFormValidation` (`lib/use-form-validation.ts`) with its zod schema, so they all behave the same:
 
 - **Submit stays enabled** while the form is invalid. It's disabled only while the request runs, with the "…ing" label; that also prevents double submits. The API validates everything again; client checks only give faster feedback.
-- **No field errors before the first submit attempt**, even when a field is left.
+- **Untouched fields stay clean.** Empty required fields show nothing on load or while typing for the first time. **Leaving a field (blur) checks it** and shows its error. A linked field (`dependentFields`, e.g. confirm password) is re-checked on blur only once it has been left itself, or after a submit.
+- **A blur during a mouse or touch press is checked after the click** (`useFormValidation` tracks the pointer). Otherwise the new message would push the pressed button down before release and the click on Submit or Cancel would be lost.
 - **A failed submit** shows every field error, then focuses the first invalid control in page order (`focusFirstInvalidField`). It scrolls only when that control isn't fully visible, centres it so the label and message show, and never scrolls smoothly. Focus goes to the control, not the message: screen readers read its label, "invalid" and the message (through `aria-describedby`).
-- **After the first attempt:** an error clears on change as soon as the field is valid; a new or different error shows only on blur or the next submit, never while typing. Linked fields are re-checked together (`dependentFields`, e.g. password → confirm password).
+- **A shown error** (from blur or submit) clears on change as soon as the field is valid; a new or different error shows only on blur or the next submit, never while typing. Linked fields are re-checked together (`dependentFields`, e.g. password → confirm password).
 - **Server `VALIDATION_FAILED` with field details:** shown on those fields and focused the same way. Each stays until its own field is edited or the form is submitted again; editing another field doesn't clear it. Other API errors stay as a `role="alert"` message above the submit button and don't move focus.
 - **Actions that need a confirmed email address** show their API error with `FormApiError` (`features/auth/components/`), which adds "Send a new link" when that is the reason.
 - **No live regions on field errors** (they would announce while typing). Only the form-level API error uses `role="alert"`.
@@ -101,7 +102,7 @@ Tailwind's mobile-first breakpoints: base styles are for phones, and `sm` (640px
 
 - Page width: `page-container` (16 → 24 → 32px side padding). The app shell already applies it to `<main>`, so pages don't add their own `max-w-*` unless they're narrower forms (`max-w-md`, `max-w-2xl`).
 - Grids: `sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4` for pet cards (the page size of 12 divides evenly).
-- Header: the logo, the account menu and the language selector; they wrap onto a second row on narrow screens. Signed-in navigation lives in the account menu.
+- Header: the logo, the account menu and the language selector. The controls stay on the right: the title wraps first (the Serbian one is much longer), and the controls move to a second row only when the title's longest word no longer fits beside them. Signed-in navigation lives in the account menu. `html` reserves the scrollbar gutter, so pages don't shift sideways when a scrollbar appears.
 - Form controls use `text-base` below `sm`, which stops iOS from zooming into them.
 
 ## Redesigning a page: checklist

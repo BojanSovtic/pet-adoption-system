@@ -7,6 +7,7 @@ import {
 
 import { AppShell } from './app-shell';
 import { NotFoundPage } from './not-found-page';
+import { PrivacyPage } from './privacy-page';
 import { RouteErrorPage } from './route-error-page';
 import { AdminLayout } from '../features/admin/components/admin-layout';
 import { AdminApplicationsPage } from '../features/admin/pages/admin-applications-page';
@@ -83,6 +84,7 @@ export const routes: RouteObject[] = [
           { path: '/register', element: <RegisterPage /> },
           // The link in the confirmation email (the API builds it).
           { path: '/verify-email', element: <VerifyEmailPage /> },
+          { path: '/privacy', element: <PrivacyPage /> },
           {
             path: '*',
             element: <NotFoundPage />,

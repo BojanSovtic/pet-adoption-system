@@ -1,5 +1,11 @@
 {
   "name": "@pet-adoption/web-e2e",
   "version": "0.0.1",
-  "private": true
+  "private": true,
+  "nx": {
+    "implicitDependencies": [
+      "@pet-adoption/web",
+      "@pet-adoption/api"
+    ]
+  }
 }

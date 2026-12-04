@@ -7,6 +7,7 @@ import { applicationRouter } from './features/applications/application.routes';
 import { authRouter } from './features/auth/auth.routes';
 import { sessionMiddleware } from './features/auth/session';
 import { conversationRouter } from './features/conversations/conversation.routes';
+import { notificationRouter } from './features/notifications/notification.routes';
 import { petRouter } from './features/pets/pet.routes';
 import { userRouter } from './features/users/user.routes';
 import { isDatabaseReady } from './core/config/database';
@@ -116,6 +117,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/pets', petRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/users', userRouter);
+app.use('/api/notifications', notificationRouter);
 app.use('/api', applicationRouter);
 app.use('/api', conversationRouter);
 

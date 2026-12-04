@@ -1,13 +1,16 @@
 import type {
+  AppNotification,
   ApplicationStatus,
   Pet,
   ReceivedApplication,
 } from '@pet-adoption/models';
 
 import {
+  demoNotificationsToMarkRead,
   findSeedPet,
   isAllowedSeedRequest,
   isRepeatSafeRequest,
+  missingDemoMessages,
   pendingApplicationsOutsideSeed,
 } from './seed-guards';
 
@@ -49,6 +52,12 @@ describe('isAllowedSeedRequest', () => {
     ['POST', `/applications/${APPLICATION_ID}/accept`],
     ['POST', `/applications/${APPLICATION_ID}/reject`],
     ['POST', `/applications/${APPLICATION_ID}/withdraw`],
+    ['GET', `/conversations?pet=${PET_ID}&pageSize=1`],
+    ['GET', `/conversations/${APPLICATION_ID}/messages`],
+    ['POST', `/pets/${PET_ID}/conversations`],
+    ['POST', `/conversations/${APPLICATION_ID}/messages`],
+    ['GET', '/notifications'],
+    ['POST', `/notifications/${APPLICATION_ID}/read`],
   ])('allows %s %s', (method, apiPath) => {
     expect(isAllowedSeedRequest(method, apiPath)).toBe(true);
   });
@@ -71,6 +80,9 @@ describe('isAllowedSeedRequest', () => {
     ['POST', '/pets/mine/applications'],
     ['POST', `/applications/${APPLICATION_ID}/accept/extra`],
     ['GET', '/pets'],
+    // Notifications: only one at a time, never all of them.
+    ['POST', '/notifications/read-all'],
+    ['GET', `/conversations/${APPLICATION_ID}`],
   ])('refuses %s %s', (method, apiPath) => {
     expect(isAllowedSeedRequest(method, apiPath)).toBe(false);
   });
@@ -176,5 +188,66 @@ describe('pendingApplicationsOutsideSeed', () => {
         seedUserIds,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('missingDemoMessages', () => {
+  const wanted = [
+    { from: 'adopter', body: 'Is Max good with dogs?' },
+    { from: 'owner', body: 'Yes, he is.' },
+    { from: 'adopter', body: 'Can I visit?' },
+  ] as const;
+  const seen = (count: number) =>
+    wanted
+      .slice(0, count)
+      .map(({ from, body }) => ({ body, fromMe: from === 'adopter' }));
+
+  it('sends everything to a new conversation', () => {
+    expect(missingDemoMessages([], wanted)).toEqual(wanted);
+  });
+
+  it('sends only what an earlier run left out', () => {
+    expect(missingDemoMessages(seen(2), wanted)).toEqual([wanted[2]]);
+  });
+
+  it('sends nothing again once the conversation is complete', () => {
+    expect(missingDemoMessages(seen(3), wanted)).toEqual([]);
+  });
+
+  it('leaves a conversation alone when someone else wrote in it', () => {
+    expect(
+      missingDemoMessages([...seen(1), { body: 'Hi!', fromMe: false }], wanted),
+    ).toBeNull();
+    expect(
+      missingDemoMessages([...seen(3), { body: 'More', fromMe: true }], wanted),
+    ).toBeNull();
+    // Same text from the wrong side.
+    expect(
+      missingDemoMessages([{ body: wanted[0].body, fromMe: false }], wanted),
+    ).toBeNull();
+  });
+});
+
+describe('demoNotificationsToMarkRead', () => {
+  const notification = (
+    _id: string,
+    type: AppNotification['type'],
+    actor: string,
+    read = false,
+  ) => ({ _id, type, actor: { _id: actor }, read }) as AppNotification;
+
+  it('marks only unread application notifications caused by demo accounts', () => {
+    const seedUsers = new Set([ANA, JELENA]);
+    const list = [
+      notification('1', 'applicationReceived', JELENA),
+      notification('2', 'applicationReceived', JELENA, true),
+      notification('3', 'applicationReceived', VISITOR),
+      notification('4', 'message', JELENA),
+      notification('5', 'applicationAccepted', ANA),
+    ];
+
+    expect(
+      demoNotificationsToMarkRead(list, seedUsers).map(({ _id }) => _id),
+    ).toEqual(['1']);
   });
 });

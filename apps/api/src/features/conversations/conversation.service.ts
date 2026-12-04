@@ -1,6 +1,7 @@
-import type { QueryFilter, Types } from 'mongoose';
+import type { ClientSession, QueryFilter, Types } from 'mongoose';
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
+  UNANSWERED_MESSAGES_LIMIT,
   type Conversation,
   type ConversationMessage,
   type ConversationMessagesPage,
@@ -13,8 +14,13 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../../core/errors/app-error';
+import {
+  markConversationRead,
+  notifyMessage,
+} from '../notifications/notification.service';
 import type { PetRecord } from '../pets/pet.model';
 import { lockPet } from '../pets/pet.service';
+import { lockUser } from '../users/user.service';
 import { storage } from '../../core/storage';
 import {
   ConversationModel,
@@ -209,11 +215,87 @@ export const listMessages = async (
 };
 
 /**
+ * The user's messages still waiting for a reply, across their conversations:
+ * in each conversation, those sent after the other person's newest message.
+ * Counting stops at the limit. Deleted conversations (deleted with their
+ * pet) and their messages no longer count.
+ */
+export const countUnansweredMessages = async (
+  userId: string,
+  session: ClientSession | null = null,
+): Promise<number> => {
+  // Only a conversation the user wrote last can hold unanswered messages, and
+  // each such conversation holds at least one, so the first LIMIT of them
+  // are enough to decide.
+  const conversations = await ConversationModel.find(
+    { ...participantFilter(userId), 'lastMessage.sender': userId },
+    '_id',
+  )
+    .limit(UNANSWERED_MESSAGES_LIMIT)
+    .session(session)
+    .lean();
+  let count = 0;
+
+  for (const { _id: conversation } of conversations) {
+    const lastReply = await MessageModel.findOne(
+      { conversation, sender: { $ne: userId } },
+      '_id',
+    )
+      .sort({ _id: -1 })
+      .session(session)
+      .lean();
+
+    count += await MessageModel.countDocuments({
+      conversation,
+      sender: userId,
+      ...(lastReply ? { _id: { $gt: lastReply._id } } : {}),
+    }).session(session);
+
+    if (count >= UNANSWERED_MESSAGES_LIMIT) {
+      break;
+    }
+  }
+
+  return count;
+};
+
+/**
+ * Refuses a message that would wait for a reply when the sender already has
+ * UNANSWERED_MESSAGES_LIMIT of those. Answering someone who wrote last is
+ * always allowed, so nobody is kept from replying.
+ *
+ * Called inside the send transaction. Locking the sender first makes
+ * concurrent sends by the same user conflict: the retried one counts again
+ * and sees the other's message, so parallel requests can't pass the limit.
+ */
+const enforceUnansweredLimit = async (
+  session: ClientSession,
+  senderId: string,
+  previousSender: Types.ObjectId | undefined,
+): Promise<void> => {
+  const isAnswer = previousSender && !previousSender.equals(senderId);
+
+  if (isAnswer) {
+    return;
+  }
+
+  await lockUser(session, senderId);
+
+  if (
+    (await countUnansweredMessages(senderId, session)) >=
+    UNANSWERED_MESSAGES_LIMIT
+  ) {
+    throw new ConflictError('UNANSWERED_MESSAGES_LIMIT');
+  }
+};
+
+/**
  * Sends a message about a pet to its owner, starting the conversation or
  * continuing the existing one. In one transaction that starts by locking the
  * pet, so it can't race with deleting or hiding the pet. Rules match
  * applications: hidden or missing pet → 404, own pet → 403, adopted pet → 409
- * for a new conversation (an existing one continues).
+ * for a new conversation (an existing one continues). The unanswered-message
+ * limit applies (409), and the owner is notified.
  */
 export const sendMessageAboutPet = async (
   petId: string,
@@ -240,24 +322,43 @@ export const sendMessageAboutPet = async (
       { session },
     ).lean();
     let conversationId = existing?._id;
+    let petOwner = existing?.petOwner;
 
     if (!conversationId) {
       // Pets created before ownership existed have nobody to contact.
       if (!pet.owner || pet.status === 'adopted') {
         throw new ConflictError('PET_NOT_AVAILABLE');
       }
+    }
 
+    // `existing` is the conversation as it was before this message.
+    await enforceUnansweredLimit(
+      session,
+      senderId,
+      existing?.lastMessage.sender,
+    );
+
+    if (!conversationId || !petOwner) {
       const [conversation] = await ConversationModel.create(
         [{ pet: pet._id, petOwner: pet.owner, adopter: senderId, lastMessage }],
         { session },
       );
       conversationId = conversation._id;
+      petOwner = conversation.petOwner;
     }
 
     await MessageModel.create(
       [{ conversation: conversationId, sender: senderId, body, createdAt }],
       { session },
     );
+    await markConversationRead(session, senderId, conversationId);
+    await notifyMessage(session, {
+      recipient: petOwner,
+      actor: senderId,
+      pet: pet._id,
+      conversation: conversationId,
+      createdAt,
+    });
 
     return { conversationId: conversationId.toString(), created: !existing };
   });
@@ -289,10 +390,27 @@ export const sendReply = async (
       throw new NotFoundError('CONVERSATION_NOT_FOUND');
     }
 
+    // `conversation` is as it was before this message.
+    await enforceUnansweredLimit(
+      session,
+      senderId,
+      conversation.lastMessage.sender,
+    );
+
     const [message] = await MessageModel.create(
       [{ conversation: conversation._id, sender: senderId, body, createdAt }],
       { session },
     );
+    await markConversationRead(session, senderId, conversation._id);
+    await notifyMessage(session, {
+      recipient: conversation.adopter.equals(senderId)
+        ? conversation.petOwner
+        : conversation.adopter,
+      actor: senderId,
+      pet: conversation.pet,
+      conversation: conversation._id,
+      createdAt,
+    });
 
     return toMessageView(senderId)(message);
   });

@@ -1,0 +1,172 @@
+{
+  "title": "Privacy notice",
+  "updated": "Last updated: 4 December 2026",
+  "intro": "This page explains what personal data this site stores, why, who can see it and how to contact the person who runs it. It describes how the application actually works; it is not a legal certification.",
+  "link": "Privacy notice",
+  "sections": {
+    "operator": {
+      "title": "Who runs this site",
+      "paragraphs": [
+        "This site is run by Bojan Sovtić, a private individual in Serbia, as a portfolio project."
+      ],
+      "contact": "Contact for privacy questions and requests:"
+    },
+    "demo": {
+      "title": "A demo, not a real adoption service",
+      "paragraphs": [
+        "Pet Adoption is a demo. No real adoptions are arranged through it.",
+        "To try it, you need an email address where you can receive the confirmation link; the name can be any name you like. Please don't enter any other real personal data, and never enter sensitive information (such as health or financial details, or your home address) in listings, applications or messages."
+      ]
+    },
+    "data": {
+      "title": "What the site stores and why",
+      "paragraphs": ["The site stores what its features need:"],
+      "items": [
+        {
+          "term": "Account",
+          "text": "your name, your email address and your password in hashed form (the password itself is never stored), plus the account's role, whether your email address is confirmed, whether an admin has suspended the account, and when it was created. Used to sign you in, to show your name to other members and to protect the site."
+        },
+        {
+          "term": "Email confirmation",
+          "text": "when you register, the site emails you a confirmation link, and you can ask for a new one. The link expires after 24 hours, and the site stores only a fingerprint (hash) of it. These are the only emails the site sends."
+        },
+        {
+          "term": "Pets you list",
+          "text": "the details you enter (name, species, age, description, breed, sex, city, compatibility and time alone) and photos. Photos are re-encoded when you upload them, which removes embedded information such as the camera's location (GPS)."
+        },
+        {
+          "term": "Adoption applications",
+          "text": "your message, the application's status and, if the owner rejects it, the reason they give."
+        },
+        {
+          "term": "Messages",
+          "text": "what you and another member write to each other about a pet."
+        },
+        {
+          "term": "Notifications",
+          "text": "in-app notices about messages and applications: what happened, about which pet, who caused it and whether you have read it."
+        },
+        {
+          "term": "Admin actions",
+          "text": "when an admin changes a role, suspends or reinstates an account, or hides or restores a listing, an audit log records the admin, the affected account or pet and the reason given. It also records when admins view lists that contain personal data."
+        },
+        {
+          "term": "Server logs",
+          "text": "for each request to the server: the time, the type of request, the address requested (without search terms), the result, how long it took and, if you are signed in, your account's internal ID. IP addresses, email addresses, message content, passwords and cookies are not logged."
+        },
+        {
+          "term": "IP address",
+          "text": "used to limit how many requests one address can make, as protection against abuse. The site keeps it only in the server's memory, for at most a day, and doesn't save it to the database or the logs."
+        }
+      ]
+    },
+    "access": {
+      "title": "Who can see what",
+      "items": [
+        {
+          "term": "Everyone, including visitors who aren't signed in",
+          "text": "pet listings with their details and photos."
+        },
+        {
+          "term": "Signed-in members",
+          "text": "your profile (your name, the date you joined and the pets you list) and your name as the owner on your pets' pages."
+        },
+        {
+          "term": "The owner of a pet you apply for",
+          "text": "your name, your email address and your application message."
+        },
+        {
+          "term": "An applicant whose application you reject",
+          "text": "the reason you give."
+        },
+        {
+          "term": "The other member of a conversation",
+          "text": "your name and the messages. Your email address is not shown in conversations."
+        },
+        {
+          "term": "Admins",
+          "text": "members who have been given the admin role. They can see all accounts (names, email addresses and account status), all listings including hidden ones, and all applications with the applicants' names and email addresses. They can't read conversations in the app."
+        },
+        {
+          "term": "The operator",
+          "text": "has technical access to the database and to the service providers' dashboards, so can technically see all stored data, including messages."
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Cookies and browser storage",
+      "paragraphs": ["The site itself stores two things in your browser:"],
+      "items": [
+        {
+          "term": "sid (cookie)",
+          "text": "set when you register or sign in, to keep you signed in. Page scripts can't read it, it is sent only over HTTPS and only to this site, and it expires 7 days after you sign in. Signing out deletes it. Visitors who don't sign in don't get it."
+        },
+        {
+          "term": "language (browser storage)",
+          "text": "remembers whether the site is shown in English or Serbian. It stays in your browser and is never sent to the server."
+        }
+      ],
+      "after": [
+        "The site doesn't use analytics, advertising or tracking cookies or scripts, and doesn't load scripts from other websites. Pet photos are loaded from Cloudinary, so your browser connects to Cloudinary's servers to show them."
+      ]
+    },
+    "providers": {
+      "title": "Service providers",
+      "paragraphs": [
+        "The site runs on these services, which process data for it:"
+      ],
+      "items": [
+        {
+          "term": "Cloudflare",
+          "text": "delivers the website and passes requests on to the server, so it handles your IP address and your browser's requests."
+        },
+        {
+          "term": "Render",
+          "text": "runs the server, in its Frankfurt (Germany) region, and keeps its logs."
+        },
+        {
+          "term": "MongoDB Atlas",
+          "text": "the database that holds the data described above, in its Frankfurt (Germany) region."
+        },
+        {
+          "term": "Cloudinary",
+          "text": "stores and delivers pet photos."
+        },
+        {
+          "term": "Brevo",
+          "text": "sends the confirmation emails, so it receives your email address and the email's content."
+        }
+      ],
+      "after": [
+        "Cloudflare, Cloudinary and Brevo may process data in other countries, including countries outside Serbia and the European Union. Each provider may also keep its own technical records, such as request logs, under its own terms and privacy policy."
+      ]
+    },
+    "retention": {
+      "title": "How long data is kept",
+      "items": [
+        "There is no fixed retention period yet. Your account and the data linked to it are kept until the account is deleted on request. Nothing is deleted automatically after a period of time, including accounts whose email address was never confirmed.",
+        "Deleting a pet also deletes its photos, its conversations and their messages, its notifications, and its rejected or withdrawn applications. A pet with a pending or accepted application can't be deleted, so adopted pets and their applications are kept.",
+        "Withdrawn applications are kept, marked as withdrawn.",
+        "A sign-in session ends when you sign out or 7 days after you sign in. Expired sessions are deleted from the server automatically.",
+        "The fingerprints of confirmation links are deleted automatically about a week after the link expires.",
+        "Audit log entries are kept permanently and can't be changed or deleted in the app.",
+        "How long server logs are kept is decided by Render, not by this site.",
+        "The operator occasionally makes backup copies of the database and keeps them privately, outside the site. They include account data. No retention period has been set for them yet, and deleting data from the site doesn't remove it from backups that already exist."
+      ]
+    },
+    "requests": {
+      "title": "Your data: copies, corrections and deletion",
+      "paragraphs": [
+        "You can ask for a copy of the data the site stores about you, for a correction, or for your account to be deleted. The site doesn't yet let you do this yourself, so requests are handled by hand: email the address above, preferably from your account's email address, so the operator can check that the request comes from the account's owner.",
+        "Deleting an account removes the account and the data that belongs to it: your pets with their photos, your applications, the conversations you took part in (including the other member's messages in them) and your notifications. Applications other members made for your pets are removed with your pets. Audit log entries stay, but are no longer linked to your name or email address; a reason an admin wrote in an entry may still describe the account. Copies in existing backups remain until those backups are deleted.",
+        "You can also contact the data protection authority in your country. In Serbia, this is the Commissioner for Information of Public Importance and Personal Data Protection (poverenik.rs)."
+      ]
+    },
+    "changes": {
+      "title": "Changes to this notice",
+      "paragraphs": [
+        "If this notice changes, the date at the top of the page changes with it."
+      ]
+    }
+  }
+}

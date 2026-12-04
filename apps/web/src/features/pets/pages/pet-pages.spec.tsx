@@ -72,6 +72,7 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
+  location: 'beograd',
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -161,11 +162,58 @@ describe('PetDetailsPage', () => {
     expect(screen.queryByText(/You can still apply/)).toBeNull();
   });
 
-  it('shows edit and delete to the owner', async () => {
+  it('shows edit and delete to the owner of an available pet', async () => {
     renderAt('/pets/pet-1', owner);
 
     expect(await screen.findByRole('link', { name: 'Edit pet' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    const remove = screen.getByRole('button', {
+      name: 'Delete',
+    }) as HTMLButtonElement;
+    expect(remove.disabled).toBe(false);
+    expect(remove.hasAttribute('aria-describedby')).toBe(false);
+
+    // The existing confirmation still opens.
+    fireEvent.click(remove);
+    expect(
+      await screen.findByRole('button', { name: 'Yes, delete' }),
+    ).toBeTruthy();
+  });
+
+  const describedBy = (element: HTMLElement) =>
+    document.getElementById(element.getAttribute('aria-describedby') ?? '')
+      ?.textContent;
+
+  it('disables Delete for a pending pet and says why, keeping Edit', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, status: 'pending' });
+    renderAt('/pets/pet-1', owner);
+
+    expect(await screen.findByRole('link', { name: 'Edit pet' })).toBeTruthy();
+    const remove = screen.getByRole('button', {
+      name: 'Delete',
+    }) as HTMLButtonElement;
+    expect(remove.disabled).toBe(true);
+    expect(describedBy(remove)).toBe(
+      "Can't be deleted while applications are waiting for your decision.",
+    );
+  });
+
+  it('disables Edit and Delete for an adopted pet and says why', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, status: 'adopted' });
+    renderAt('/pets/pet-1', owner);
+
+    const edit = (await screen.findByRole('button', {
+      name: 'Edit pet',
+    })) as HTMLButtonElement;
+    const remove = screen.getByRole('button', {
+      name: 'Delete',
+    }) as HTMLButtonElement;
+    expect(edit.disabled).toBe(true);
+    expect(remove.disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Edit pet' })).toBeNull();
+    expect(describedBy(edit)).toBe(
+      "Adopted: an application was accepted, so this listing can't be edited or deleted.",
+    );
+    expect(describedBy(remove)).toBe(describedBy(edit));
   });
 
   it.each([
@@ -257,6 +305,21 @@ describe('PetDetailsPage', () => {
     expect(screen.queryByText('Sex')).toBeNull();
     expect(screen.queryByText('Breed')).toBeNull();
   });
+
+  it('shows the location as a fact, translated', async () => {
+    renderAt('/pets/pet-1', null);
+
+    const label = await screen.findByText('Location');
+    expect(label.nextElementSibling?.textContent).toBe('Belgrade');
+  });
+
+  it('leaves out the location of a pet listed before locations existed', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, location: null });
+    renderAt('/pets/pet-1', null);
+
+    await screen.findByRole('heading', { name: 'Milo' });
+    expect(screen.queryByText('Location')).toBeNull();
+  });
 });
 
 describe('PetFormPage', () => {
@@ -288,6 +351,40 @@ describe('PetFormPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Save changes' }),
     ).toBeTruthy();
+  });
+
+  it('shows no form for an adopted pet opened by a direct link', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, status: 'adopted' });
+    renderAt('/pets/pet-1/edit', owner);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Adopted pets can't be edited: the listing stays as the applicants saw it.",
+    );
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Back to the pet' })
+        .getAttribute('href'),
+    ).toBe('/pets/pet-1');
+  });
+
+  it('switches to the read-only message when the pet was adopted before saving', async () => {
+    vi.mocked(getPet)
+      .mockResolvedValueOnce(pet)
+      .mockResolvedValue({ ...pet, status: 'adopted' });
+    vi.mocked(updatePet).mockRejectedValue(new ApiError(409, 'PET_ADOPTED'));
+    renderAt('/pets/pet-1/edit', owner);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save changes' }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Adopted pets can't be edited: the listing stays as the applicants saw it.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 
   it.each([
@@ -350,12 +447,76 @@ describe('PetFormPage', () => {
         species: 'dog',
         age: 3,
         description: 'A friendly dog.',
+        location: 'beograd',
         sex: 'female',
         breed: 'Collie mix',
         compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
         aloneTime: 'part-day',
       });
     });
+  });
+
+  it('loads the location and lets the owner change it', async () => {
+    vi.mocked(updatePet).mockClear();
+    vi.mocked(updatePet).mockResolvedValue(pet);
+    renderAt('/pets/pet-1/edit', owner);
+
+    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
+    await waitFor(() => expect(city.value).toBe('beograd'));
+
+    fireEvent.change(city, { target: { value: 'nis' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updatePet).toHaveBeenCalledWith(
+        'pet-1',
+        expect.objectContaining({ location: 'nis' }),
+      );
+    });
+  });
+
+  it('asks for a city when editing a pet listed before locations existed', async () => {
+    vi.mocked(updatePet).mockClear();
+    vi.mocked(getPet).mockResolvedValue({ ...pet, location: null });
+    renderAt('/pets/pet-1/edit', owner);
+
+    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
+    await screen.findByDisplayValue('A friendly dog.');
+    expect(city.value).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(
+      await screen.findByText('Choose the city where the pet is.'),
+    ).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(city));
+    expect(updatePet).not.toHaveBeenCalled();
+  });
+
+  it('requires a city for a new pet and lists the cities alphabetically', async () => {
+    renderAt('/pets/new', owner);
+
+    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
+    const names = Array.from(city.options, (option) => option.text);
+    expect(names[0]).toBe('Choose a city');
+    expect(names.slice(1, 4)).toEqual(['Belgrade', 'Čačak', 'Jagodina']);
+    expect(city.required).toBe(true);
+
+    fireEvent.change(await screen.findByLabelText('Name'), {
+      target: { value: 'Rex' },
+    });
+    fireEvent.change(screen.getByLabelText('Age (years)'), {
+      target: { value: '2' },
+    });
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'Calm.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create pet' }));
+
+    expect(
+      await screen.findByText('Choose the city where the pet is.'),
+    ).toBeTruthy();
+    expect(city.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('focuses the first invalid field when saving fails validation', async () => {

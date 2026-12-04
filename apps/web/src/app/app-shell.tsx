@@ -5,6 +5,7 @@ import { PawPrint } from 'lucide-react';
 
 import { EmailVerificationNotice } from '../features/auth/components/email-verification-notice';
 import { UserMenu } from '../features/auth/components/user-menu';
+import { NotificationMenu } from '../features/notifications/components/notification-menu';
 import { AppFooter } from './app-footer';
 import { LanguageSelect } from './language-select';
 
@@ -25,18 +26,28 @@ const AppShell = ({ children }: AppShellProps) => {
       </a>
 
       <header className="border-b bg-card">
-        <div className="page-container flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
-          <Link
-            to="/pets"
-            className="flex items-center gap-2 rounded-md text-lg font-bold tracking-tight"
-          >
-            <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <PawPrint aria-hidden="true" className="size-5" />
-            </span>
-            {t('appTitle')}
-          </Link>
+        {/*
+         * `relative`: the account menu opens below this row on small screens.
+         * The logo's flex basis is 0, so the row wraps only when the title's
+         * longest word no longer fits beside the controls; until then the
+         * title wraps instead (Serbian is much longer than English). If the
+         * controls do wrap, `ml-auto` keeps them on the right.
+         */}
+        <div className="page-container relative flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:gap-x-6">
+          <div className="flex flex-1 basis-0">
+            <Link
+              to="/pets"
+              className="flex items-center gap-2 rounded-md text-lg font-bold leading-tight tracking-tight"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <PawPrint aria-hidden="true" className="size-5" />
+              </span>
+              <span>{t('appTitle')}</span>
+            </Link>
+          </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+            <NotificationMenu />
             <UserMenu />
             <LanguageSelect />
           </div>

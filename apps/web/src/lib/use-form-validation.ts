@@ -53,12 +53,13 @@ const getIssueKeys = <TField extends string>(
 };
 
 /**
- * Shared validation timing for forms (see "Forms" in docs/design-system.md):
+ * Shared validation timing for forms (see "Form validation and errors" in
+ * docs/design-system.md):
  *
- * - No field errors before the first submit attempt.
+ * - Untouched fields show no errors. Leaving a field (blur) checks it.
  * - Submit validates every field and focuses the first invalid one.
- * - After that, an error clears as soon as its field is valid (on change),
- *   and a new error shows on blur or on the next submit, never while typing.
+ * - A shown error clears as soon as its field is valid (on change); a new
+ *   error shows on blur or on submit, never while typing.
  * - A server field error stays until its own field is edited or the form is
  *   submitted again; a server `VALIDATION_FAILED` also focuses the field.
  *
@@ -78,7 +79,15 @@ export const useFormValidation = <TValues extends FormValues, TOutput>({
 
   const formRef = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
-  const [hasSubmitted, setHasSubmitted] = useState(false);
+  // Refs, not state: they only decide what the handlers check, never what
+  // renders, and the deferred blur check below reads them outside a render.
+  const hasSubmitted = useRef(false);
+  /** Fields the user has left at least once. */
+  const touched = useRef(new Set<Field>());
+  const latestValues = useRef(values);
+  /** Fields left while a pointer was pressed, checked once it is released. */
+  const pendingBlurs = useRef(new Set<Field>());
+  const isPointerDown = useRef(false);
   // Bumped whenever the first invalid field should get focus. The effect
   // below runs after the render that shows the errors, so they are in the
   // DOM when it looks for them.
@@ -114,6 +123,10 @@ export const useFormValidation = <TValues extends FormValues, TOutput>({
     }
   }, [focusRequest]);
 
+  useEffect(() => {
+    latestValues.current = values;
+  });
+
   const getIssues = (candidate: TValues): Partial<Record<Field, string>> => {
     const result = schema.safeParse(candidate);
 
@@ -125,45 +138,24 @@ export const useFormValidation = <TValues extends FormValues, TOutput>({
     ...(dependentFields?.[field] ?? []),
   ];
 
-  /** Call on every change, with the values after the change. */
-  const fieldChanged = (field: Field, nextValues: TValues) => {
-    setServer((current) =>
-      current.dismissed.includes(field)
-        ? current
-        : { ...current, dismissed: [...current.dismissed, field] },
+  /**
+   * Shows or clears the error of a field the user has left, and of its
+   * dependent fields once those are touched too (or the form was submitted),
+   * so an untouched confirmation stays clean.
+   */
+  const checkLeftField = (field: Field) => {
+    touched.current.add(field);
+
+    const fields = withDependents(field).filter(
+      (name) =>
+        name === field || hasSubmitted.current || touched.current.has(name),
     );
-
-    if (!hasSubmitted) {
-      return;
-    }
-
-    // Only clear errors here; new ones wait for blur or submit.
-    const issues = getIssues(nextValues);
+    const issues = getIssues(latestValues.current);
 
     setErrors((current) => {
       const next = { ...current };
 
-      for (const name of withDependents(field)) {
-        if (!issues[name]) {
-          delete next[name];
-        }
-      }
-
-      return next;
-    });
-  };
-
-  const fieldBlurred = (field: Field) => {
-    if (!hasSubmitted) {
-      return;
-    }
-
-    const issues = getIssues(values);
-
-    setErrors((current) => {
-      const next = { ...current };
-
-      for (const name of withDependents(field)) {
+      for (const name of fields) {
         if (issues[name]) {
           next[name] = issues[name];
         } else {
@@ -175,12 +167,96 @@ export const useFormValidation = <TValues extends FormValues, TOutput>({
     });
   };
 
+  // Pressing a button or link right after leaving an invalid field: an error
+  // shown on that blur (which fires on press) moves the layout under the
+  // pointer, the release misses the target and the click is lost. So a blur
+  // during a press is checked only after the click has run.
+  const latestCheckLeftField = useRef(checkLeftField);
+
+  useEffect(() => {
+    latestCheckLeftField.current = checkLeftField;
+  });
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const pressed = () => {
+      isPointerDown.current = true;
+    };
+
+    const released = () => {
+      isPointerDown.current = false;
+
+      if (pendingBlurs.current.size === 0) {
+        return;
+      }
+
+      // The click follows the release in the same task.
+      timer = setTimeout(() => {
+        const fields = [...pendingBlurs.current];
+        pendingBlurs.current.clear();
+        fields.forEach((field) => latestCheckLeftField.current(field));
+      });
+    };
+
+    document.addEventListener('pointerdown', pressed, true);
+    document.addEventListener('pointerup', released, true);
+    document.addEventListener('pointercancel', released, true);
+
+    return () => {
+      document.removeEventListener('pointerdown', pressed, true);
+      document.removeEventListener('pointerup', released, true);
+      document.removeEventListener('pointercancel', released, true);
+      clearTimeout(timer);
+    };
+  }, []);
+
+  /** Call on every change, with the values after the change. */
+  const fieldChanged = (field: Field, nextValues: TValues) => {
+    setServer((current) =>
+      current.dismissed.includes(field)
+        ? current
+        : { ...current, dismissed: [...current.dismissed, field] },
+    );
+
+    // Only shown errors are re-checked, and only cleared: a new or different
+    // message waits for blur or submit, never appears while typing.
+    const shown = withDependents(field).filter((name) => errors[name]);
+
+    if (shown.length === 0) {
+      return;
+    }
+
+    const issues = getIssues(nextValues);
+
+    setErrors((current) => {
+      const next = { ...current };
+
+      for (const name of shown) {
+        if (!issues[name]) {
+          delete next[name];
+        }
+      }
+
+      return next;
+    });
+  };
+
+  const fieldBlurred = (field: Field) => {
+    if (isPointerDown.current) {
+      pendingBlurs.current.add(field);
+      return;
+    }
+
+    checkLeftField(field);
+  };
+
   /**
    * Validates every field. Returns the parsed values, or `null` after showing
    * the errors and focusing the first invalid field.
    */
   const validateForSubmit = (): TOutput | null => {
-    setHasSubmitted(true);
+    hasSubmitted.current = true;
     setServer((current) => ({ ...current, error: null, dismissed: [] }));
 
     const result = schema.safeParse(values);
@@ -198,7 +274,9 @@ export const useFormValidation = <TValues extends FormValues, TOutput>({
   /** Back to the untouched state, e.g. after new values are loaded or sent. */
   const reset = useCallback(() => {
     setErrors({});
-    setHasSubmitted(false);
+    hasSubmitted.current = false;
+    touched.current.clear();
+    pendingBlurs.current.clear();
     setServer((current) => ({ ...current, error: null, dismissed: [] }));
   }, []);
 

@@ -1,0 +1,172 @@
+{
+  "title": "Obaveštenje o privatnosti",
+  "updated": "Poslednja izmena: 4. decembar 2026.",
+  "intro": "Ova stranica objašnjava koje lične podatke sajt čuva, zašto, ko može da ih vidi i kako da kontaktiraš osobu koja vodi sajt. Opisuje kako aplikacija zaista radi; nije pravna potvrda usklađenosti.",
+  "link": "Obaveštenje o privatnosti",
+  "sections": {
+    "operator": {
+      "title": "Ko vodi ovaj sajt",
+      "paragraphs": [
+        "Ovaj sajt vodi Bojan Sovtić, fizičko lice iz Srbije, kao portfolio projekat."
+      ],
+      "contact": "Kontakt za pitanja i zahteve u vezi sa privatnošću:"
+    },
+    "demo": {
+      "title": "Demo, a ne prava služba za udomljavanje",
+      "paragraphs": [
+        "Udomljavanje ljubimaca je demo. Preko njega se ne dogovaraju prava udomljavanja.",
+        "Da bi ga isprobao, potrebna ti je imejl adresa na koju možeš da primiš link za potvrdu; ime može biti bilo koje. Ne unosi druge stvarne lične podatke i nikada ne unosi osetljive informacije (na primer o zdravlju, finansijama ili adresu stanovanja) u oglase, zahteve ili poruke."
+      ]
+    },
+    "data": {
+      "title": "Šta sajt čuva i zašto",
+      "paragraphs": ["Sajt čuva ono što je potrebno za njegove funkcije:"],
+      "items": [
+        {
+          "term": "Nalog",
+          "text": "tvoje ime, imejl adresu i lozinku u heširanom obliku (sama lozinka se nikada ne čuva), kao i ulogu naloga, da li je imejl adresa potvrđena, da li je administrator suspendovao nalog i kada je nalog napravljen. Koristi se za prijavu, za prikaz tvog imena drugim članovima i za zaštitu sajta."
+        },
+        {
+          "term": "Potvrda imejl adrese",
+          "text": "kada se registruješ, sajt ti šalje imejl sa linkom za potvrdu, a možeš da tražiš i novi. Link ističe posle 24 sata, a sajt čuva samo njegov otisak (heš). To su jedini imejlovi koje sajt šalje."
+        },
+        {
+          "term": "Ljubimci koje oglašavaš",
+          "text": "podaci koje uneseš (ime, vrsta, starost, opis, rasa, pol, grad, slaganje sa drugima i vreme koje može da provede sam) i fotografije. Fotografije se pri otpremanju ponovo kodiraju, čime se uklanjaju ugrađene informacije kao što je lokacija fotoaparata (GPS)."
+        },
+        {
+          "term": "Zahtevi za udomljavanje",
+          "text": "tvoja poruka, status zahteva i, ako ga vlasnik odbije, razlog koji navede."
+        },
+        {
+          "term": "Poruke",
+          "text": "ono što ti i drugi član pišete jedan drugom o ljubimcu."
+        },
+        {
+          "term": "Obaveštenja",
+          "text": "obaveštenja u aplikaciji o porukama i zahtevima: šta se desilo, o kom ljubimcu, ko je to uradio i da li si ga pročitao."
+        },
+        {
+          "term": "Radnje administratora",
+          "text": "kada administrator promeni ulogu, suspenduje ili vrati nalog, ili sakrije ili vrati oglas, dnevnik revizije beleži administratora, nalog ili ljubimca na koje se radnja odnosi i navedeni razlog. Beleži i kada administratori pregledaju spiskove sa ličnim podacima."
+        },
+        {
+          "term": "Serverski logovi",
+          "text": "za svaki zahtev serveru: vreme, vrsta zahteva, tražena adresa (bez pojmova pretrage), rezultat, trajanje i, ako si prijavljen, interni ID tvog naloga. IP adrese, imejl adrese, sadržaj poruka, lozinke i kolačići se ne beleže."
+        },
+        {
+          "term": "IP adresa",
+          "text": "koristi se da se ograniči broj zahteva sa jedne adrese, kao zaštita od zloupotrebe. Sajt je čuva samo u memoriji servera, najduže jedan dan, i ne upisuje je u bazu podataka ni u logove."
+        }
+      ]
+    },
+    "access": {
+      "title": "Ko šta može da vidi",
+      "items": [
+        {
+          "term": "Svi, uključujući posetioce koji nisu prijavljeni",
+          "text": "oglase za ljubimce sa podacima i fotografijama."
+        },
+        {
+          "term": "Prijavljeni članovi",
+          "text": "tvoj profil (ime, datum pridruživanja i ljubimce koje oglašavaš) i tvoje ime kao vlasnika na stranicama tvojih ljubimaca."
+        },
+        {
+          "term": "Vlasnik ljubimca za koga pošalješ zahtev",
+          "text": "tvoje ime, tvoju imejl adresu i poruku iz zahteva."
+        },
+        {
+          "term": "Podnosilac zahteva koji odbiješ",
+          "text": "razlog koji navedeš."
+        },
+        {
+          "term": "Drugi član u razgovoru",
+          "text": "tvoje ime i poruke. Tvoja imejl adresa se ne prikazuje u razgovorima."
+        },
+        {
+          "term": "Administratori",
+          "text": "članovi kojima je dodeljena uloga administratora. Mogu da vide sve naloge (imena, imejl adrese i status naloga), sve oglase, uključujući skrivene, i sve zahteve sa imenima i imejl adresama podnosilaca. U aplikaciji ne mogu da čitaju razgovore."
+        },
+        {
+          "term": "Osoba koja vodi sajt",
+          "text": "ima tehnički pristup bazi podataka i kontrolnim tablama pružalaca usluga, pa tehnički može da vidi sve sačuvane podatke, uključujući poruke."
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Kolačići i skladište pregledača",
+      "paragraphs": ["Sam sajt čuva dve stvari u tvom pregledaču:"],
+      "items": [
+        {
+          "term": "sid (kolačić)",
+          "text": "postavlja se kada se registruješ ili prijaviš, da bi ostao prijavljen. Skripte na stranici ne mogu da ga pročitaju, šalje se samo preko HTTPS-a i samo ovom sajtu, i ističe 7 dana posle prijave. Odjava ga briše. Posetioci koji se ne prijave ga ne dobijaju."
+        },
+        {
+          "term": "language (skladište pregledača)",
+          "text": "pamti da li se sajt prikazuje na engleskom ili srpskom. Ostaje u tvom pregledaču i nikada se ne šalje serveru."
+        }
+      ],
+      "after": [
+        "Sajt ne koristi kolačiće ni skripte za analitiku, oglašavanje ili praćenje i ne učitava skripte sa drugih sajtova. Fotografije ljubimaca se učitavaju sa Cloudinary-ja, pa se tvoj pregledač povezuje sa Cloudinary serverima da bi ih prikazao."
+      ]
+    },
+    "providers": {
+      "title": "Pružaoci usluga",
+      "paragraphs": [
+        "Sajt radi na ovim uslugama, koje za njega obrađuju podatke:"
+      ],
+      "items": [
+        {
+          "term": "Cloudflare",
+          "text": "isporučuje sajt i prosleđuje zahteve serveru, pa obrađuje tvoju IP adresu i zahteve tvog pregledača."
+        },
+        {
+          "term": "Render",
+          "text": "pokreće server, u svom regionu Frankfurt (Nemačka), i čuva njegove logove."
+        },
+        {
+          "term": "MongoDB Atlas",
+          "text": "baza podataka sa podacima opisanim gore, u regionu Frankfurt (Nemačka)."
+        },
+        {
+          "term": "Cloudinary",
+          "text": "čuva i isporučuje fotografije ljubimaca."
+        },
+        {
+          "term": "Brevo",
+          "text": "šalje imejlove za potvrdu, pa dobija tvoju imejl adresu i sadržaj imejla."
+        }
+      ],
+      "after": [
+        "Cloudflare, Cloudinary i Brevo mogu da obrađuju podatke i u drugim zemljama, uključujući zemlje van Srbije i Evropske unije. Svaki pružalac može da vodi i sopstvene tehničke zapise, na primer logove zahteva, prema svojim uslovima i politici privatnosti."
+      ]
+    },
+    "retention": {
+      "title": "Koliko dugo se podaci čuvaju",
+      "items": [
+        "Još nije određen rok čuvanja. Tvoj nalog i podaci vezani za njega čuvaju se dok se nalog ne obriše na zahtev. Ništa se ne briše automatski posle određenog vremena, pa ni nalozi čija imejl adresa nikada nije potvrđena.",
+        "Brisanje ljubimca briše i njegove fotografije, razgovore o njemu i njihove poruke, obaveštenja i odbijene ili povučene zahteve. Ljubimac sa zahtevom na čekanju ili prihvaćenim zahtevom ne može da se obriše, pa se udomljeni ljubimci i njihovi zahtevi čuvaju.",
+        "Povučeni zahtevi se čuvaju, označeni kao povučeni.",
+        "Sesija prijave se završava kada se odjaviš ili 7 dana posle prijave. Istekle sesije se automatski brišu sa servera.",
+        "Otisci linkova za potvrdu brišu se automatski oko nedelju dana pošto link istekne.",
+        "Zapisi u dnevniku revizije čuvaju se trajno i ne mogu se izmeniti ni obrisati u aplikaciji.",
+        "Koliko dugo se čuvaju serverski logovi određuje Render, a ne ovaj sajt.",
+        "Osoba koja vodi sajt povremeno pravi rezervne kopije baze podataka i čuva ih privatno, van sajta. One sadrže podatke o nalozima. Rok njihovog čuvanja još nije određen, a brisanje podataka sa sajta ne uklanja ih iz već postojećih rezervnih kopija."
+      ]
+    },
+    "requests": {
+      "title": "Tvoji podaci: kopija, ispravka i brisanje",
+      "paragraphs": [
+        "Možeš da tražiš kopiju podataka koje sajt čuva o tebi, ispravku ili brisanje naloga. Sajt još ne omogućava da to uradiš sam, pa se zahtevi obrađuju ručno: piši na adresu iznad, po mogućstvu sa imejl adrese svog naloga, da bi se proverilo da zahtev šalje vlasnik naloga.",
+        "Brisanje naloga uklanja nalog i podatke koji mu pripadaju: tvoje ljubimce sa fotografijama, tvoje zahteve, razgovore u kojima si učestvovao (uključujući poruke drugog člana u njima) i tvoja obaveštenja. Zahtevi koje su drugi članovi poslali za tvoje ljubimce uklanjaju se zajedno sa ljubimcima. Zapisi u dnevniku revizije ostaju, ali više nisu povezani sa tvojim imenom ni imejl adresom; razlog koji je administrator upisao u zapis i dalje može da opisuje nalog. Kopije u postojećim rezervnim kopijama ostaju dok se te rezervne kopije ne obrišu.",
+        "Možeš da se obratiš i organu za zaštitu podataka u svojoj zemlji. U Srbiji je to Poverenik za informacije od javnog značaja i zaštitu podataka o ličnosti (poverenik.rs)."
+      ]
+    },
+    "changes": {
+      "title": "Izmene ovog obaveštenja",
+      "paragraphs": [
+        "Ako se ovo obaveštenje promeni, menja se i datum na vrhu stranice."
+      ]
+    }
+  }
+}

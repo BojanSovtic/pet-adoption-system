@@ -12,12 +12,14 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   DEFAULT_PET_PROFILE,
+  isPetEditable,
   PET_AGE_MAX,
   PET_ALONE_TIME_VALUES,
   PET_BREED_MAX_LENGTH,
   PET_COMPATIBILITY_TARGETS,
   PET_COMPATIBILITY_VALUES,
   PET_DESCRIPTION_MAX_LENGTH,
+  PET_LOCATIONS,
   PET_NAME_MAX_LENGTH,
   PET_SEXES,
   PET_SPECIES,
@@ -48,6 +50,7 @@ import {
 } from '../api/pet-image';
 import { petQueryKeys } from '../api/pet-query-keys';
 import { updatePet } from '../api/update-pet';
+import { useLocationOptions } from '../hooks/use-location-options';
 import {
   NO_IMAGE_CHANGE,
   PetImagesField,
@@ -87,6 +90,10 @@ const petFormSchema = z.object({
     .trim()
     .min(1, 'form.validation.descriptionRequired')
     .max(PET_DESCRIPTION_MAX_LENGTH, 'form.validation.descriptionTooLong'),
+  // A string in the form ('' until chosen); the API needs one of the ids.
+  location: z
+    .string()
+    .pipe(z.enum(PET_LOCATIONS, 'form.validation.locationRequired')),
   sex: z.enum(PET_SEXES),
   breed: z
     .string()
@@ -106,6 +113,7 @@ const initialValues: FormValues = {
   species: 'dog',
   age: '',
   description: '',
+  location: '',
   sex: DEFAULT_PET_PROFILE.sex,
   breed: DEFAULT_PET_PROFILE.breed,
   ...DEFAULT_PET_PROFILE.compatibility,
@@ -156,6 +164,7 @@ const PetFormPage = () => {
   const { id } = useParams();
   const isEditing = Boolean(id);
   const { data: currentUser, isPending: isUserPending } = useCurrentUser();
+  const locationOptions = useLocationOptions();
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [imageChange, setImageChange] =
@@ -219,6 +228,14 @@ const PetFormPage = () => {
       return { pet, imageError: null };
     },
 
+    onError: async (error) => {
+      // The pet was adopted after the form opened: refresh it, which swaps
+      // the form for the read-only message.
+      if (error instanceof ApiError && error.code === 'PET_ADOPTED') {
+        await queryClient.invalidateQueries({ queryKey: petQueryKeys.all });
+      }
+    },
+
     onSuccess: async ({ pet, imageError }) => {
       // Every list page and this pet's detail may have changed.
       await queryClient.invalidateQueries({ queryKey: petQueryKeys.all });
@@ -258,6 +275,8 @@ const PetFormPage = () => {
       species: existingPet.species,
       age: String(existingPet.age),
       description: existingPet.description,
+      // Pets listed before locations existed: the owner must choose one.
+      location: existingPet.location ?? '',
       sex: existingPet.sex,
       breed: existingPet.breed,
       ...existingPet.compatibility,
@@ -359,6 +378,22 @@ const PetFormPage = () => {
     );
   }
 
+  // A direct link or an old tab: adopted pets are read-only. Also shown after
+  // a save refused with PET_ADOPTED, which refreshes the pet (see onError).
+  if (existingPet && !isPetEditable(existingPet)) {
+    return (
+      <section className="space-y-4">
+        <p role="alert">{t('adoptedReadOnly')}</p>
+
+        <Button asChild variant="outline">
+          <Link to={`/pets/${existingPet._id}`} state={location.state}>
+            {t('backToPet')}
+          </Link>
+        </Button>
+      </section>
+    );
+  }
+
   const compatibilityOptions = PET_COMPATIBILITY_VALUES.map((value) => (
     <option key={value} value={value}>
       {t(`form.compatibilityOptions.${value}`)}
@@ -398,6 +433,36 @@ const PetFormPage = () => {
                 placeholder={t('form.placeholders.name')}
               />
               <FieldError id="name-error" message={getFieldError('name')} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="location" required>
+                {t('form.fields.location')}
+              </Label>
+              <NativeSelect
+                {...controlProps('location', 'location-hint')}
+                required
+                onChange={(event) =>
+                  updateField('location', event.target.value)
+                }
+                containerClassName="sm:max-w-xs"
+              >
+                <option value="" disabled>
+                  {t('form.placeholders.location')}
+                </option>
+                {locationOptions.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+              <p id="location-hint" className="text-sm text-muted-foreground">
+                {t('form.hints.location')}
+              </p>
+              <FieldError
+                id="location-error"
+                message={getFieldError('location')}
+              />
             </div>
 
             <div className="grid gap-6 sm:grid-cols-3">

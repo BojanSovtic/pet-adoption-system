@@ -38,6 +38,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Pip',
+    location: 'nis',
     species: 'rodent',
     age: 0,
     description: 'Young hamster, active in the evenings.',
@@ -49,6 +50,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Coco',
+    location: 'nis',
     species: 'rabbit',
     age: 1,
     description: 'Gentle rabbit who likes fresh greens.',
@@ -60,6 +62,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Kiki',
+    location: 'beograd',
     species: 'bird',
     age: 2,
     description: 'Talkative budgie who whistles in the morning.',
@@ -71,6 +74,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Maxi',
+    location: 'beograd',
     species: 'dog',
     age: 0,
     description:
@@ -83,6 +87,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Toby',
+    location: 'novi-sad',
     species: 'dog',
     age: 10,
     description:
@@ -95,6 +100,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Nala',
+    location: 'beograd',
     species: 'cat',
     age: 0,
     description:
@@ -107,6 +113,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Max',
+    location: 'novi-sad',
     species: 'dog',
     age: 3,
     description:
@@ -119,6 +126,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Luna',
+    location: 'beograd',
     species: 'cat',
     age: 1,
     description:
@@ -130,6 +138,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Rex',
+    location: 'pancevo',
     species: 'dog',
     age: 7,
     description:
@@ -142,6 +151,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Bella',
+    location: 'beograd',
     species: 'cat',
     age: 2,
     description:
@@ -154,6 +164,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Oscar',
+    location: 'kragujevac',
     species: 'cat',
     age: 12,
     description:
@@ -166,6 +177,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Mila',
+    location: 'novi-sad',
     species: 'cat',
     age: 0,
     description:
@@ -177,6 +189,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Daisy',
+    location: 'nis',
     species: 'dog',
     age: 0,
     description:
@@ -189,6 +202,7 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Bello',
+    location: 'kragujevac',
     species: 'dog',
     age: 0,
     description:
@@ -236,3 +250,60 @@ export const applicationMessage = (petName: string): string =>
 /** The owner's reason for every demo rejection (a reason is required). */
 export const rejectionReason = (petName: string): string =>
   `Thank you for your interest in ${petName}. We are looking for a home with more experience with this kind of pet.`;
+
+/** A demo conversation: who writes to whom about which pet, in order. */
+export type ConversationSpec = {
+  pet: string;
+  /** Starts the conversation (only an adopter can), so writes first. */
+  adopter: UserKey;
+  messages: ReadonlyArray<{ from: 'adopter' | 'owner'; body: string }>;
+};
+
+// Few on purpose: each shows one state of the messaging workflow without
+// making the inbox look busy. Seen as Ana: a back-and-forth (Max, her answer
+// last), a question waiting for her answer (Rex) and her own question
+// waiting for Marko's (Daisy). None of these pets ends adopted.
+export const CONVERSATIONS: ConversationSpec[] = [
+  {
+    pet: 'Max',
+    adopter: 'jelena',
+    messages: [
+      {
+        from: 'adopter',
+        body: 'Hi Ana! I have applied for Max. Is he used to other dogs? My parents have a calm older retriever we visit often.',
+      },
+      {
+        from: 'owner',
+        body: 'Hi Jelena, yes, Max gets on well with other dogs, especially calm ones. He is excited for the first few minutes, then settles.',
+      },
+      {
+        from: 'adopter',
+        body: 'That sounds perfect. Could I come and meet him this Saturday morning?',
+      },
+      {
+        from: 'owner',
+        body: 'Saturday at 11 works. We are in Novi Sad, near the Danube park; I will send you the exact address on Friday.',
+      },
+    ],
+  },
+  {
+    pet: 'Rex',
+    adopter: 'luka',
+    messages: [
+      {
+        from: 'adopter',
+        body: 'Hello! I applied for Rex yesterday. I live in a flat with a small garden. Would that be enough for him, or does he need a bigger yard?',
+      },
+    ],
+  },
+  {
+    pet: 'Daisy',
+    adopter: 'ana',
+    messages: [
+      {
+        from: 'adopter',
+        body: 'Hi Marko, is Daisy still available? I work from home, so she would rarely be alone. How does she cope with car rides?',
+      },
+    ],
+  },
+];

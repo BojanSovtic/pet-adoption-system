@@ -127,6 +127,9 @@ describe('UserMenu', () => {
     });
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
+    // For small screens, where the button shows only an icon (CSS hides
+    // the line from `sm` up).
+    expect(screen.getByText('Signed in as Ana')).toBeTruthy();
   });
 
   it('shows how many applications await a decision, on the button and the link', async () => {

@@ -25,6 +25,7 @@ const createAdmin = async (email = 'admin@example.com') => {
 const validPet = {
   name: 'Milo',
   species: 'dog',
+  location: 'beograd',
   age: 3,
   description: 'A friendly dog.',
 };
@@ -511,5 +512,134 @@ describe('platform oversight', () => {
     expect(accept.status).toBe(404);
     expect(edit.status).toBe(403);
     expect(remove.status).toBe(403);
+  });
+});
+
+describe('GET /api/admin/pets?owner=', () => {
+  const setUpOwners = async () => {
+    const admin = await createAdmin();
+    const ana = await createSignedInAgent('ana@example.com');
+    const marko = await createSignedInAgent('marko@example.com');
+    const anaPets = [];
+
+    for (const name of ['Luna', 'Max', 'Bella']) {
+      anaPets.push(
+        (await ana.agent.post('/api/pets').send({ ...validPet, name })).body,
+      );
+    }
+    await marko.agent.post('/api/pets').send({ ...validPet, name: 'Rex' });
+
+    return { admin, ana, marko, anaPets };
+  };
+
+  const namesOf = (response: request.Response) =>
+    response.body.items.map((pet: { name: string }) => pet.name).sort();
+
+  it("lists exactly that owner's pets", async () => {
+    const { admin, ana, marko } = await setUpOwners();
+
+    const anas = await admin.agent.get(`/api/admin/pets?owner=${ana.userId}`);
+    const markos = await admin.agent.get(
+      `/api/admin/pets?owner=${marko.userId}`,
+    );
+
+    expect(anas.status).toBe(200);
+    expect(anas.body.totalItems).toBe(3);
+    expect(namesOf(anas)).toEqual(['Bella', 'Luna', 'Max']);
+    expect(
+      anas.body.items.every(
+        (pet: { owner: string }) => pet.owner === ana.userId,
+      ),
+    ).toBe(true);
+    expect(namesOf(markos)).toEqual(['Rex']);
+  });
+
+  it('combines with the search, the other filters and paging', async () => {
+    const { admin, ana, anaPets } = await setUpOwners();
+    await admin.agent.post(`/api/admin/pets/${anaPets[0]._id}/hide`).send({});
+    const owner = `owner=${ana.userId}`;
+
+    const hidden = await admin.agent.get(
+      `/api/admin/pets?${owner}&visibility=hidden`,
+    );
+    const visible = await admin.agent.get(
+      `/api/admin/pets?${owner}&visibility=visible&status=available`,
+    );
+    const searched = await admin.agent.get(
+      `/api/admin/pets?${owner}&search=ma`,
+    );
+    const firstPage = await admin.agent.get(
+      `/api/admin/pets?${owner}&pageSize=2`,
+    );
+    const secondPage = await admin.agent.get(
+      `/api/admin/pets?${owner}&pageSize=2&page=2`,
+    );
+
+    expect(namesOf(hidden)).toEqual(['Luna']);
+    expect(namesOf(visible)).toEqual(['Bella', 'Max']);
+    expect(namesOf(searched)).toEqual(['Max']);
+    expect(firstPage.body).toMatchObject({ totalItems: 3, totalPages: 2 });
+    expect(firstPage.body.items).toHaveLength(2);
+    expect(secondPage.body.items).toHaveLength(1);
+    expect([...namesOf(firstPage), ...namesOf(secondPage)].sort()).toEqual([
+      'Bella',
+      'Luna',
+      'Max',
+    ]);
+  });
+
+  it('finds nothing for an id that belongs to nobody', async () => {
+    const { admin } = await setUpOwners();
+    const nobody = new mongoose.Types.ObjectId().toString();
+
+    const response = await admin.agent.get(`/api/admin/pets?owner=${nobody}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ items: [], totalItems: 0 });
+  });
+
+  it('rejects an owner that is not a user id, or repeated', async () => {
+    const { admin, ana, marko } = await setUpOwners();
+
+    for (const query of [
+      'owner=not-an-id',
+      `owner=${ana.userId}x`,
+      `owner=${ana.userId}&owner=${marko.userId}`,
+    ]) {
+      const response = await admin.agent.get(`/api/admin/pets?${query}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        code: 'VALIDATION_FAILED',
+        details: [expect.objectContaining({ field: 'owner' })],
+      });
+    }
+  });
+
+  it('is not a parameter of the public pet list', async () => {
+    const { ana, marko } = await setUpOwners();
+
+    const response = await marko.agent.get(`/api/pets?owner=${ana.userId}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.totalItems).toBe(4);
+  });
+
+  it('records only that an owner filter was used, never the id', async () => {
+    const { admin, ana } = await setUpOwners();
+
+    await admin.agent.get(`/api/admin/pets?owner=${ana.userId}`).expect(200);
+
+    const entry = await AdminAuditModel.findOne({
+      action: 'pets.viewed',
+    }).lean();
+    expect(entry?.metadata).toEqual({
+      page: 1,
+      search: false,
+      filters: ['owner'],
+      resultCount: 3,
+    });
+    expect(entry?.targetUser ?? null).toBeNull();
+    expect(JSON.stringify(entry)).not.toContain(ana.userId);
   });
 });

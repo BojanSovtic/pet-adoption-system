@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -23,8 +23,10 @@ import { cn } from '@/lib/utils';
 
 import { formatDate } from '../../../lib/format-date';
 import { getErrorMessage } from '../../../lib/get-error-message';
-import { useDebouncedValue } from '../../../lib/use-debounced-value';
+import { useDebouncedSearchInput } from '../../../lib/use-debounced-search-input';
+import { ActiveFilterList } from '../../pets/components/pet-list-filters';
 import { PetStatusBadge } from '../../pets/components/pet-status-badge';
+import type { ActiveFilter } from '../../pets/utils/pet-list-params';
 import {
   adminQueryKeys,
   getAdminPets,
@@ -34,11 +36,10 @@ import {
 import { ConfirmAction } from '../components/confirm-action';
 import {
   readEnum,
+  readId,
   readPage,
   withListChanges,
 } from '../utils/admin-list-params';
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 const PetRow = ({ pet }: { pet: AdminPet }) => {
   const { t, i18n } = useTranslation('admin');
@@ -91,9 +92,18 @@ const PetRow = ({ pet }: { pet: AdminPet }) => {
         </p>
         <p className="text-sm break-all">
           <span className="text-muted-foreground">{t('pets.owner')}: </span>
-          {pet.ownerDetails
-            ? `${pet.ownerDetails.name} (${pet.ownerDetails.email})`
-            : t('pets.noOwner')}
+          {pet.ownerDetails ? (
+            // The owner's account in the user list, found by the existing
+            // name-or-email search.
+            <Link
+              to={`/admin/users?${new URLSearchParams({ search: pet.ownerDetails.email })}`}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {`${pet.ownerDetails.name} (${pet.ownerDetails.email})`}
+            </Link>
+          ) : (
+            t('pets.noOwner')
+          )}
         </p>
       </div>
       <div className="w-full sm:w-auto">
@@ -134,6 +144,7 @@ const AdminPetsPage = () => {
     'visibility',
     ADMIN_PET_VISIBILITIES,
   );
+  const owner = readId(searchParams, 'owner');
   const page = readPage(searchParams);
 
   const update = (changes: Record<string, string | number | undefined>) =>
@@ -141,24 +152,28 @@ const AdminPetsPage = () => {
       replace: true,
     });
 
-  const [searchInput, setSearchInput] = useState(search);
-  const debouncedSearch = useDebouncedValue(
-    searchInput.trim(),
-    SEARCH_DEBOUNCE_MS,
+  const [searchInput, setSearchInput] = useDebouncedSearchInput(
+    search,
+    (next) => update({ search: next }),
   );
 
-  useEffect(() => {
-    if (debouncedSearch !== search) {
-      update({ search: debouncedSearch });
-    }
-    // Only react to the debounced text, not to every URL change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch]);
+  // As on the pet lists: a new page starts at the top of the results, and
+  // focus moves there for keyboard and screen-reader users.
+  const resultsTopRef = useRef<HTMLParagraphElement>(null);
+  const changePage = (next: number) => {
+    update({ page: next });
+    resultsTopRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: 'instant',
+    });
+    resultsTopRef.current?.focus({ preventScroll: true });
+  };
 
   const query = {
     search: search || undefined,
     status,
     visibility,
+    owner,
     page,
     pageSize: ADMIN_LIST_DEFAULT_PAGE_SIZE,
   };
@@ -176,6 +191,23 @@ const AdminPetsPage = () => {
     queryFn: () => getAdminPets(query),
     placeholderData: keepPreviousData,
   });
+
+  // The URL holds only the owner's id; their name comes from a listed pet of
+  // theirs (never from the previous query's rows), else a generic label.
+  const ownerName = data?.items.find((pet) => pet.owner === owner)?.ownerDetails
+    ?.name;
+  const ownerFilters: ActiveFilter<{ owner?: string }>[] = owner
+    ? [
+        {
+          id: 'owner',
+          label: ownerName
+            ? { key: 'admin:pets.ownerFilter', options: { name: ownerName } }
+            : { key: 'admin:pets.ownerFilterUnnamed' },
+          remove: { owner: undefined },
+        },
+      ]
+    : [];
+  const clearOwner = () => update({ owner: undefined });
 
   return (
     <section className="space-y-6">
@@ -225,6 +257,12 @@ const AdminPetsPage = () => {
         </NativeSelect>
       </div>
 
+      <ActiveFilterList
+        filters={ownerFilters}
+        onRemove={clearOwner}
+        onClearAll={clearOwner}
+      />
+
       {isPending ? (
         <Card className="gap-4 p-5">
           <p role="status" className="sr-only">
@@ -245,7 +283,7 @@ const AdminPetsPage = () => {
             </Button>
           }
         />
-      ) : data.items.length === 0 ? (
+      ) : data.totalItems === 0 ? (
         <StateMessage icon={PawPrint} title={t('pets.empty')} />
       ) : (
         <div
@@ -256,22 +294,37 @@ const AdminPetsPage = () => {
           aria-busy={isFetching}
         >
           <p
+            ref={resultsTopRef}
+            tabIndex={-1}
             className="text-sm font-medium text-muted-foreground"
             aria-live="polite"
           >
             {t('pets.resultCount', { count: data.totalItems })}
           </p>
-          <Card className="py-0">
-            <ul className="divide-y px-5">
-              {data.items.map((pet) => (
-                <PetRow key={pet._id} pet={pet} />
-              ))}
-            </ul>
-          </Card>
+          {data.items.length === 0 ? (
+            // A page past the end, e.g. after hiding the last pet shown under
+            // the "Visible" filter, or from an old link.
+            <StateMessage
+              title={t('pets.pageOutOfRange')}
+              action={
+                <Button variant="outline" onClick={() => update({ page: 1 })}>
+                  {t('firstPage')}
+                </Button>
+              }
+            />
+          ) : (
+            <Card className="py-0">
+              <ul className="divide-y px-5">
+                {data.items.map((pet) => (
+                  <PetRow key={pet._id} pet={pet} />
+                ))}
+              </ul>
+            </Card>
+          )}
           <Pagination
             page={page}
             totalPages={data.totalPages}
-            onPageChange={(next) => update({ page: next })}
+            onPageChange={changePage}
           />
         </div>
       )}

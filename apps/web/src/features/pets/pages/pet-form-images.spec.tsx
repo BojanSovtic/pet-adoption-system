@@ -66,6 +66,7 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
+  location: 'beograd',
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -133,6 +134,9 @@ const fillRequiredFields = async () => {
   });
   fireEvent.change(screen.getByLabelText('Description'), {
     target: { value: 'A friendly dog.' },
+  });
+  fireEvent.change(screen.getByLabelText('City'), {
+    target: { value: 'novi-sad' },
   });
 };
 

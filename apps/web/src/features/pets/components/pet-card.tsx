@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { Check, PawPrint, UserRound } from 'lucide-react';
+import { Check, MapPin, PawPrint, UserRound } from 'lucide-react';
 import { PET_COMPATIBILITY_TARGETS, type Pet } from '@pet-adoption/models';
 
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { formatDate } from '../../../lib/format-date';
 import { toPetListReturnState } from '../utils/pet-list-params';
 import { PetStatusBadge } from './pet-status-badge';
 
@@ -22,7 +23,8 @@ type PetCardProps = {
  * "View details". The card shows the focus outline when that link is focused.
  */
 const PetCard = ({ pet, isOwn = false }: PetCardProps) => {
-  const { t } = useTranslation('pets');
+  const { t, i18n } = useTranslation('pets');
+  const listedOn = formatDate(pet.createdAt, i18n.language);
   // The list's page, search and filters, so "Back to pets" can return to them.
   const location = useLocation();
   // Only confirmed matches become chips; "no" and "not known" are on the details page.
@@ -84,6 +86,25 @@ const PetCard = ({ pet, isOwn = false }: PetCardProps) => {
         <p className="text-sm font-medium text-muted-foreground">
           {meta.join(' · ')}
         </p>
+
+        {(pet.location || listedOn) && (
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            {/* Pets listed before locations existed show only the date. */}
+            {pet.location && (
+              <span className="inline-flex items-center gap-1 font-medium">
+                <MapPin aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">{t('locationLabel')} </span>
+                {t(`locations.${pet.location}`)}
+              </span>
+            )}
+            {pet.location && listedOn && <span aria-hidden="true">·</span>}
+            {listedOn && (
+              <time dateTime={pet.createdAt}>
+                {t('listedOn', { date: listedOn })}
+              </time>
+            )}
+          </p>
+        )}
 
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
           {pet.description}

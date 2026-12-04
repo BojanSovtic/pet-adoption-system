@@ -7,6 +7,7 @@ import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
 import enMessages from './locales/en/messages.json';
 import enPets from './locales/en/pets.json';
+import enPrivacy from './locales/en/privacy.json';
 import enProfile from './locales/en/profile.json';
 import srAdmin from './locales/sr/admin.json';
 import srApplications from './locales/sr/applications.json';
@@ -14,6 +15,7 @@ import srAuth from './locales/sr/auth.json';
 import srCommon from './locales/sr/common.json';
 import srMessages from './locales/sr/messages.json';
 import srPets from './locales/sr/pets.json';
+import srPrivacy from './locales/sr/privacy.json';
 import srProfile from './locales/sr/profile.json';
 
 export const resources = {
@@ -24,6 +26,7 @@ export const resources = {
     common: enCommon,
     messages: enMessages,
     pets: enPets,
+    privacy: enPrivacy,
     profile: enProfile,
   },
   sr: {
@@ -33,6 +36,7 @@ export const resources = {
     common: srCommon,
     messages: srMessages,
     pets: srPets,
+    privacy: srPrivacy,
     profile: srProfile,
   },
 } as const;
@@ -84,6 +88,7 @@ i18n.use(initReactI18next).init({
     'admin',
     'messages',
     'profile',
+    'privacy',
   ],
   interpolation: {
     escapeValue: false,

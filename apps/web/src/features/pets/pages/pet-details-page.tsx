@@ -24,6 +24,55 @@ import { PetLifestyle } from '../components/pet-lifestyle';
 import { PetStatusBadge } from '../components/pet-status-badge';
 import { isPetOwner } from '../utils/is-pet-owner';
 import { getPetListReturnPath } from '../utils/pet-list-params';
+import { getPetOwnerActions } from '../utils/pet-owner-actions';
+
+/**
+ * Edit and Delete for the owner, disabled with the reason when the pet's
+ * status rules them out: the same rule and wording as "My pets". The API
+ * still decides.
+ */
+const OwnerActions = ({
+  pet,
+  listReturnState,
+}: {
+  pet: Pet;
+  /** Passed on to the edit page, so "Back to pets" still works after a save. */
+  listReturnState: unknown;
+}) => {
+  const { t } = useTranslation('pets');
+  const { canEdit, canDelete, hintKey } = getPetOwnerActions(pet);
+  const hintId = 'owner-actions-hint';
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {canEdit ? (
+          <Button asChild variant="outline">
+            <Link to={`/pets/${pet._id}/edit`} state={listReturnState}>
+              {t('form.editTitle')}
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="outline" disabled aria-describedby={hintId}>
+            {t('form.editTitle')}
+          </Button>
+        )}
+        {canDelete ? (
+          <DeletePetButton pet={pet} />
+        ) : (
+          <Button variant="destructive" disabled aria-describedby={hintId}>
+            {t('delete.button')}
+          </Button>
+        )}
+      </div>
+      {hintKey && (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {t(hintKey)}
+        </p>
+      )}
+    </div>
+  );
+};
 
 /** Returns to the list page, search and filters the pet was opened from. */
 const BackToPets = () => {
@@ -43,6 +92,7 @@ const BackToPets = () => {
 /** Short facts as label/value pairs, scannable before the long description. */
 const PetFacts = ({ pet }: { pet: Pet }) => {
   const { t, i18n } = useTranslation('pets');
+  const listed = formatDate(pet.createdAt, i18n.language);
 
   // Sex and breed only when known: "Unknown" tiles would add noise.
   const facts = [
@@ -51,11 +101,17 @@ const PetFacts = ({ pet }: { pet: Pet }) => {
       ? []
       : [{ label: t('facts.sex'), value: t(`sex.${pet.sex}`) }]),
     { label: t('facts.age'), value: t('age', { count: pet.age }) },
+    // Pets listed before locations existed have none: no "Unknown" tile.
+    ...(pet.location
+      ? [
+          {
+            label: t('facts.location'),
+            value: t(`locations.${pet.location}`),
+          },
+        ]
+      : []),
     ...(pet.breed ? [{ label: t('facts.breed'), value: pet.breed }] : []),
-    {
-      label: t('facts.listed'),
-      value: formatDate(pet.createdAt, i18n.language),
-    },
+    ...(listed ? [{ label: t('facts.listed'), value: listed }] : []),
   ];
 
   return (
@@ -209,14 +265,7 @@ const PetDetailsPage = () => {
           )}
 
           {isOwner && (
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline">
-                <Link to={`/pets/${pet._id}/edit`} state={listReturnState}>
-                  {t('form.editTitle')}
-                </Link>
-              </Button>
-              <DeletePetButton pet={pet} />
-            </div>
+            <OwnerActions pet={pet} listReturnState={listReturnState} />
           )}
 
           <div className="border-t pt-6">

@@ -285,7 +285,18 @@ const PetApplicationSection = ({ pet }: PetApplicationSectionProps) => {
 
       <FormApiError error={mutation.error} fallback={t('form.error')} />
 
-      <Button type="submit" className="w-full" disabled={mutation.isPending}>
+      {/* Matches the API: the owner's application list includes the
+          applicant's name and email, and admins see all applications. */}
+      <p id="application-disclosure" className="text-sm text-muted-foreground">
+        {t('form.disclosure', { name: pet.name })}
+      </p>
+
+      <Button
+        type="submit"
+        className="w-full"
+        disabled={mutation.isPending}
+        aria-describedby="application-disclosure"
+      >
         {mutation.isPending ? t('form.submitting') : t('form.submit')}
       </Button>
     </form>

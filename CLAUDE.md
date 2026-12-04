@@ -2,7 +2,7 @@
 
 Learning/portfolio project: users browse and post pets for adoption, apply to adopt pets posted by others, and owners review the applications. The owner is experienced with Vue + TypeScript and is learning React, Express and MongoDB here.
 
-**Current phase:** the first functional demo is deployed (2026-11-18). The project is now in a maintenance, learning and incremental-development phase. Features can be added, but understanding the code, maintainability, tests and consistent architecture come first. Avoid large feature expansions without a clear reason, and don't add features or polish the owner hasn't asked for.
+**Current phase:** the demo is deployed (2026-11-18), and since 2026-12-02 the scope is frozen: maintenance, learning and job preparation. No new features, refactors or dependency upgrades unless the owner explicitly approves an exception; only small fixes for clear demo, security or usability problems (progress.md, "Phase"). Understanding the code, maintainability, tests and consistent architecture come first.
 
 **Before continuing development, read [docs/progress.md](docs/progress.md)** for the current state, known issues and next steps. Update it when a task is completed.
 
@@ -32,7 +32,7 @@ Before running anything expensive, look at what changed and pick the checks that
 
 ## Architecture
 
-Nx 23 + pnpm monorepo, package scope `@pet-adoption`. Structure and flows are in [docs/architecture.md](docs/architecture.md); the rules below are the ones that are easy to break.
+Nx 23 + pnpm monorepo, package scope `@pet-adoption`. Structure and flows are in [docs/architecture.md](docs/architecture.md) (Nx projects and which boundaries tooling enforces: §7); the rules below are the ones that are easy to break.
 
 **Dependencies.** Third-party dependencies are declared in the root `package.json`; app `package.json` files declare workspace dependencies. Exception: the API's runtime dependencies (everything its bundle `require`s) are also listed in `apps/api/package.json`, with the same version ranges, because the Nx `prune` target (used by the Docker image) builds the production install from it. Add and upgrade them in both places. CI fails on high or critical advisories in production dependencies (`pnpm audit --prod --audit-level high`).
 
@@ -57,8 +57,8 @@ Nx 23 + pnpm monorepo, package scope `@pet-adoption`. Structure and flows are in
 - Feature folders `src/features/<feature>/{api,components,hooks,pages,utils}`; shared UI in `src/components` (`ui/` = primitives), shared helpers in `src/lib`, app wiring (router, query client, shell) in `src/app`. `@/*` aliases `src/*`.
 - **Errors:** `lib/api-client.ts` (transport only) turns every failure into `ApiError { status, code, details }`; `app/query-client.ts` holds the policy (retry only network/5xx; global toast for mutation and background-refetch errors, opt out with `meta: { skipGlobalErrorToast: true }`); `lib/get-error-message.ts` maps codes to `common:errors.*` and validation details to `common:validation.*`; pages show inline and field errors.
 - **Current user** = query `['auth', 'me']` (`useCurrentUser`). Every identity change goes through `setCurrentUser`, which clears per-user caches. Ownership and admin UI are display only; the API decides.
-- **Query keys** come from the factories (`petQueryKeys`, `applicationQueryKeys`, `conversationQueryKeys`, `userQueryKeys`, `adminQueryKeys`) and include every request parameter.
-- **i18n:** namespaces `common`, `pets`, `auth`, `applications`, `admin`, `messages`, `profile`. Store translation keys in state and translate on render, so a language change applies.
+- **Query keys** come from the factories (`petQueryKeys`, `applicationQueryKeys`, `conversationQueryKeys`, `notificationQueryKeys`, `userQueryKeys`, `adminQueryKeys`) and include every request parameter.
+- **i18n:** namespaces `common`, `pets`, `auth`, `applications`, `admin`, `messages`, `profile`, `privacy` (the privacy notice: its statements describe implemented behaviour, so change them with it). Store translation keys in state and translate on render, so a language change applies.
 - Tests replace the transport with `http.defaults.adapter` (`lib/testing/mock-http-adapter.ts`).
 
 **Shared library** (`packages/shared/models`, `@pet-adoption/models`): types, constants and state machines used by both apps. Plain TypeScript, no runtime dependencies; zod schemas stay in the apps.
@@ -79,12 +79,12 @@ Run tasks through Nx with pnpm:
 pnpm nx run-many -t lint typecheck test   # full check (CI also runs build: .github/workflows/ci.yml)
 pnpm nx test @pet-adoption/api            # uses an in-memory replica set
 pnpm nx test @pet-adoption/api -- src/features/pets/pet.controller.spec.ts   # one spec (run from the repo root)
-pnpm nx e2e @pet-adoption/web-e2e         # Playwright; starts its own API (:3334, in-memory DB) and a production build of the web (:4201, dist/e2e/web); failure traces in apps/web-e2e/test-results
-pnpm nx serve @pet-adoption/api           # http://localhost:3333/api
+pnpm nx e2e @pet-adoption/web-e2e         # Playwright; starts its own API (:3334, in-memory DB) and a production build of the web (:4201, dist/e2e/web); failure traces in apps/web-e2e/test-resultspnpm nx serve @pet-adoption/api           # http://localhost:3333/api
 pnpm nx dev @pet-adoption/web             # http://localhost:4200
 pnpm dev:seed                             # demo data into the dev database (dev API must run)
 pnpm qa:up / qa:seed / qa:reset --yes     # Docker QA at http://127.0.0.1:4203 (see README)
 pnpm prod:seed                            # live demo: dry run only (needs the owner's private DEMO_PASSWORD; see seed-demo.ts)
+pnpm demo:purge                           # dry run: deletes the demo accounts' pets, applications, conversations, notifications and photos so a seed can recreate them (MONGODB_URI from the terminal only; see purge-demo.ts)
 pnpm admin:grant <email> --yes            # make a registered user an admin (without --yes: dry run)
 pnpm users:verify <email> --yes           # confirm an account's email address (without --yes: dry run)
 pnpm audit:verify                         # check the admin audit log's hash chain
@@ -108,7 +108,7 @@ Details and primitives in [docs/design-system.md](docs/design-system.md).
 
 - **Clickable controls show they are clickable.** Every control that performs an action is a real `<button>`, `<a>`/`Link` or `Button` and shows a pointer on hover (`Button` and `NativeSelect` set it; `styles/base.css` covers raw buttons, file pickers, checkboxes, radios and `summary`). Don't add `onClick` to a `div`/`span` to get a pointer, and don't give a pointer to decorative icons, plain text or disabled controls. Keep the global focus outline.
 - **Required fields have a visible `*`.** Decide requiredness from the form's zod schema and the API, never from looks: use `<Label required>` (or `FormField required`) and set `required` on the control too, since that is what screen readers announce. Optional fields get no `*` (keep "(optional)" in their label). Forms with more than one field show `<RequiredFieldsNote />` once at the top, except sign-in and registration (short, familiar forms where every field is required; the `*` stays). Don't change validation to match the marker; report unclear cases.
-- **Forms validate with `useFormValidation`** (`lib/use-form-validation.ts`, rules in design-system.md "Form validation and errors"): submit stays enabled (disabled only while sending); no field errors before the first submit; a failed submit (client or server `VALIDATION_FAILED`) focuses the first invalid field; afterwards errors clear on change once valid and new ones show on blur. Wire `formRef`, `fieldChanged`, `fieldBlurred`, `validateForSubmit` and `getError` instead of per-form error state, and show messages with `FieldError` (no live region).
+- **Forms validate with `useFormValidation`** (`lib/use-form-validation.ts`, rules in design-system.md "Form validation and errors"): submit stays enabled (disabled only while sending); untouched fields show no errors and leaving a field checks it; a failed submit (client or server `VALIDATION_FAILED`) validates every field and focuses the first invalid one; a shown error clears on change once valid, and new ones show only on blur or submit, never while typing. Wire `formRef`, `fieldChanged`, `fieldBlurred`, `validateForSubmit` and `getError` instead of per-form error state, and show messages with `FieldError` (no live region).
 - **Confirm destructive or final actions with `ConfirmDialog`** (`components/confirm-dialog.tsx`): title, consequence, Cancel and a labelled confirm button; pass `onConfirm` a promise (`mutation.mutateAsync`). Don't build inline confirmations or use `window.confirm`; reversible actions don't ask.
 - **Hint where users could misunderstand.** When a field, action, status, restriction or term could reasonably be misread, add one concise, contextual hint, worded to match the real behaviour. Use an inline hint (muted text linked with `aria-describedby`) for anything needed before submitting. Use a tooltip only for supplementary detail on an icon, status or secondary control, and never for required-field info, validation errors or warnings. There is no tooltip primitive yet: before the first tooltip, add one that works with keyboard and touch (not `title=`). Icon-only buttons need an `aria-label`. Don't add hints that repeat the label or tooltips on every button.
 
