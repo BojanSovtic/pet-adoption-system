@@ -79,9 +79,7 @@ Run tasks through Nx with pnpm:
 pnpm nx run-many -t lint typecheck test   # full check (CI also runs build: .github/workflows/ci.yml)
 pnpm nx test @pet-adoption/api            # uses an in-memory replica set
 pnpm nx test @pet-adoption/api -- src/features/pets/pet.controller.spec.ts   # one spec (run from the repo root)
-pnpm nx e2e @pet-adoption/web-e2e         # Playwright; starts its own API (:3334, in-memory DB) and a production build of the web (:4201, dist/e2e/web); failure traces in apps/web-e2e/test-results
-                                          # add --skip-nx-cache after changing apps/web or apps/api: the e2e cache doesn't depend on them (architecture.md §7)
-pnpm nx serve @pet-adoption/api           # http://localhost:3333/api
+pnpm nx e2e @pet-adoption/web-e2e         # Playwright; starts its own API (:3334, in-memory DB) and a production build of the web (:4201, dist/e2e/web); failure traces in apps/web-e2e/test-resultspnpm nx serve @pet-adoption/api           # http://localhost:3333/api
 pnpm nx dev @pet-adoption/web             # http://localhost:4200
 pnpm dev:seed                             # demo data into the dev database (dev API must run)
 pnpm qa:up / qa:seed / qa:reset --yes     # Docker QA at http://127.0.0.1:4203 (see README)

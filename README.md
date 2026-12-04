@@ -315,11 +315,11 @@ Because the local environments use different ports and data, they can run at the
 pnpm nx run-many -t lint typecheck test build   # all lint, typecheck, unit/API test and build targets
 pnpm nx test @pet-adoption/api                  # one project's tests
 pnpm exec playwright install chromium           # once, before the first E2E run (and after a Playwright upgrade)
-pnpm nx e2e @pet-adoption/web-e2e --skip-nx-cache                 # Playwright E2E (starts its own servers)
-pnpm nx e2e @pet-adoption/web-e2e --skip-nx-cache -- --grep @a11y # only the accessibility scans
+pnpm nx e2e @pet-adoption/web-e2e               # Playwright E2E (starts its own servers)
+pnpm nx e2e @pet-adoption/web-e2e -- --grep @a11y   # only the accessibility scans
 ```
 
-Use `--skip-nx-cache` for E2E after changing the web app or the API: Nx doesn't know that the E2E project depends on them, so without it a cached earlier result can be replayed ([architecture.md §7](docs/architecture.md#7-nx-workspace-and-module-boundaries)).
+Nx caches the E2E result and reruns it when the web app, the API, the shared library or the tests change. Add `--skip-nx-cache` to force a rerun anyway.
 
 Every E2E run that includes the accessibility scans writes a readable report with annotated screenshots to `apps/web-e2e/test-results/accessibility-report/report.md` (open it in a Markdown preview).
 

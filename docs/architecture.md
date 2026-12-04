@@ -799,12 +799,12 @@ flowchart TB
 
   web -- "import (workspace:*)" --> models
   api -- "import (workspace:*), bundled inline" --> models
-  e2e -. "runs by file path: vite build apps/web<br/>(not an import, not in the graph)" .-> web
-  e2e -. "runs by file path: tsx apps/api/src/main.ts,<br/>admin-role.ts (not in the graph)" .-> api
+  e2e == "implicitDependencies<br/>(runs vite build apps/web by file path)" ==> web
+  e2e == "implicitDependencies<br/>(runs tsx apps/api/src/main.ts, admin-role.ts)" ==> api
   fn -. "relative import of<br/>apps/web/src/edge/api-proxy.ts" .-> web
 ```
 
-The Nx graph has exactly two edges: `web → models` and `api → models`. The dotted arrows are real dependencies that Nx can't see.
+The Nx graph has four edges. `web → models` and `api → models` come from imports. The E2E project imports neither app; it starts them by file path, so its two edges are declared by hand (`implicitDependencies` in the `nx` field of `apps/web-e2e/package.json`, 2026-12-04). Because of them, a change to the web app, the API or the shared library invalidates the cached E2E result and makes `nx affected` select E2E. The dotted arrow is a dependency Nx can't see.
 
 ### What is enforced, and by what
 
@@ -821,7 +821,7 @@ The Nx graph has exactly two edges: `web → models` and `api → models`. The d
 
 ### Known gaps
 
-- **The `e2e` target is cached on the wrong inputs.** Its inputs are the `web-e2e` files plus its dependencies' production files, and it has no dependencies, so a change only in `apps/web` or `apps/api` leaves the cache key unchanged and `pnpm nx e2e @pet-adoption/web-e2e` can replay an earlier result. Locally, run it with `--skip-nx-cache` after changing either app. CI is unaffected: every run starts with an empty cache (no Nx Cloud, no cached `.nx`). For the same reason `nx affected` wouldn't select E2E for a web or API change; CI uses `run-many`, so this doesn't matter today.
+- **E2E caching (fixed 2026-12-04).** The `e2e` target's inputs are the `web-e2e` files plus its dependencies' production files. Until the implicit dependencies were added, it had no dependencies, so a change only in `apps/web` or `apps/api` could replay an earlier result. Now production changes in either app (or the shared library) invalidate it; changes to their `*.spec.ts` files don't, which is intended. `--skip-nx-cache` is only needed to force a rerun. `nx affected` works per project, so even a spec-only change in an app selects E2E, and the cache then decides whether Playwright reruns. CI isn't affected either way: it uses `run-many` and starts with an empty cache.
 - **Tags don't constrain anything.** With one shared library the rules that matter are covered by `exports` and pnpm, as shown above.
 - **Generated leftovers:** `docker:build` on the API is an `nx:noop` (the images are built by the Dockerfiles, which run `nx run @pet-adoption/api:prune` and `nx build @pet-adoption/web`), `nx-release-publish` on the API is unused, `@nx/react/router-plugin` in `nx.json` adds nothing (the web app is a Vite SPA, not React Router framework mode), and `customConditions: ["@pet-adoption"]` in `tsconfig.base.json` matches no condition in the library's `exports`. All are harmless.
 - **`functions/`** is outside every Nx project: it isn't linted or type-checked by Nx. Its logic lives in `apps/web/src/edge/api-proxy.ts`, which the web project lints and tests.
