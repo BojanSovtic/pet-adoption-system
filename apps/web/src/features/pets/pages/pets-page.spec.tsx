@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -252,6 +253,29 @@ describe('PetsPage', () => {
       vi.mocked(getPets).mock.calls.filter(([query]) => query.search === 'm'),
     ).toHaveLength(0);
     expect(router.state.location.search).toBe('?search=mil');
+  });
+
+  it('shows the new search when the list is opened again without leaving it', async () => {
+    const router = renderPage('/pets?search=zzz');
+    await screen.findByText('Pet 1');
+    const searchbox = screen.getByRole('searchbox') as HTMLInputElement;
+    expect(searchbox.value).toBe('zzz');
+
+    // E.g. the logo link while the list is open.
+    await act(() => router.navigate('/pets'));
+
+    expect(searchbox.value).toBe('');
+    await waitFor(() => {
+      expect(lastQuery()).toMatchObject({ search: undefined });
+    });
+
+    // The old text is not sent again after the pause.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(router.state.location.search).toBe('');
+
+    await act(() => router.navigate('/pets?search=bello'));
+
+    expect(searchbox.value).toBe('bello');
   });
 
   it('moves between pages', async () => {

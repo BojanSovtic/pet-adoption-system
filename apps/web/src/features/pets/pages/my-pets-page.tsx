@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
@@ -27,7 +27,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { cn } from '@/lib/utils';
 
 import { getErrorMessage } from '../../../lib/get-error-message';
-import { useDebouncedValue } from '../../../lib/use-debounced-value';
+import { useDebouncedSearchInput } from '../../../lib/use-debounced-search-input';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { getMyPets } from '../api/get-my-pets';
 import { petQueryKeys } from '../api/pet-query-keys';
@@ -46,7 +46,6 @@ import { getPetOwnerActions } from '../utils/pet-owner-actions';
 
 const gridClassName = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
 const SKELETON_COUNT = 4;
-const SEARCH_DEBOUNCE_MS = 300;
 
 const AddPetButton = () => {
   const { t } = useTranslation('pets');
@@ -152,19 +151,10 @@ const MyPetsPage = () => {
 
   // The input updates on every keystroke; the URL (and the request) only
   // after the user pauses typing.
-  const [searchInput, setSearchInput] = useState(params.search);
-  const debouncedSearch = useDebouncedValue(
-    searchInput.trim(),
-    SEARCH_DEBOUNCE_MS,
+  const [searchInput, setSearchInput] = useDebouncedSearchInput(
+    params.search,
+    (search) => updateParams({ search }),
   );
-
-  useEffect(() => {
-    if (debouncedSearch !== params.search) {
-      updateParams({ search: debouncedSearch });
-    }
-    // Only react to the debounced text, not to every URL change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch]);
 
   const {
     data,

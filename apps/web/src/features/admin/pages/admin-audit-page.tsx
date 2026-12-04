@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -36,6 +37,18 @@ const AdminAuditPage = () => {
     setSearchParams((current) => withListChanges(current, changes), {
       replace: true,
     });
+
+  // As on the pet lists: a new page starts at the top of the results, and
+  // focus moves there for keyboard and screen-reader users.
+  const resultsTopRef = useRef<HTMLParagraphElement>(null);
+  const changePage = (next: number) => {
+    update({ page: next });
+    resultsTopRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: 'instant',
+    });
+    resultsTopRef.current?.focus({ preventScroll: true });
+  };
 
   const query = { action, page, pageSize: ADMIN_LIST_DEFAULT_PAGE_SIZE };
 
@@ -92,7 +105,7 @@ const AdminAuditPage = () => {
             </Button>
           }
         />
-      ) : data.items.length === 0 ? (
+      ) : data.totalItems === 0 ? (
         <StateMessage icon={ScrollText} title={t('audit.empty')} />
       ) : (
         <div
@@ -103,22 +116,36 @@ const AdminAuditPage = () => {
           aria-busy={isFetching}
         >
           <p
+            ref={resultsTopRef}
+            tabIndex={-1}
             className="text-sm font-medium text-muted-foreground"
             aria-live="polite"
           >
             {t('audit.resultCount', { count: data.totalItems })}
           </p>
-          <Card className="py-0">
-            <ul className="divide-y px-5">
-              {data.items.map((entry) => (
-                <AuditEntryItem key={entry._id} entry={entry} />
-              ))}
-            </ul>
-          </Card>
+          {data.items.length === 0 ? (
+            // A page past the end, e.g. from an old link.
+            <StateMessage
+              title={t('audit.pageOutOfRange')}
+              action={
+                <Button variant="outline" onClick={() => update({ page: 1 })}>
+                  {t('firstPage')}
+                </Button>
+              }
+            />
+          ) : (
+            <Card className="py-0">
+              <ul className="divide-y px-5">
+                {data.items.map((entry) => (
+                  <AuditEntryItem key={entry._id} entry={entry} />
+                ))}
+              </ul>
+            </Card>
+          )}
           <Pagination
             page={page}
             totalPages={data.totalPages}
-            onPageChange={(next) => update({ page: next })}
+            onPageChange={changePage}
           />
         </div>
       )}

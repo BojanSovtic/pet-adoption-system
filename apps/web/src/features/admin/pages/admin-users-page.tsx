@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 
 import { formatDate } from '../../../lib/format-date';
 import { getErrorMessage } from '../../../lib/get-error-message';
-import { useDebouncedValue } from '../../../lib/use-debounced-value';
+import { useDebouncedSearchInput } from '../../../lib/use-debounced-search-input';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { adminQueryKeys, getAdminUsers } from '../api/admin';
 import { UserActions } from '../components/user-actions';
@@ -32,8 +32,6 @@ import {
   readPage,
   withListChanges,
 } from '../utils/admin-list-params';
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 const UserRow = ({ user, isSelf }: { user: AdminUser; isSelf: boolean }) => {
   const { t, i18n } = useTranslation('admin');
@@ -96,19 +94,22 @@ const AdminUsersPage = () => {
     });
 
   // The input updates on every keystroke; the URL (and the request) after a pause.
-  const [searchInput, setSearchInput] = useState(search);
-  const debouncedSearch = useDebouncedValue(
-    searchInput.trim(),
-    SEARCH_DEBOUNCE_MS,
+  const [searchInput, setSearchInput] = useDebouncedSearchInput(
+    search,
+    (next) => update({ search: next }),
   );
 
-  useEffect(() => {
-    if (debouncedSearch !== search) {
-      update({ search: debouncedSearch });
-    }
-    // Only react to the debounced text, not to every URL change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch]);
+  // As on the pet lists: a new page starts at the top of the results, and
+  // focus moves there for keyboard and screen-reader users.
+  const resultsTopRef = useRef<HTMLParagraphElement>(null);
+  const changePage = (next: number) => {
+    update({ page: next });
+    resultsTopRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: 'instant',
+    });
+    resultsTopRef.current?.focus({ preventScroll: true });
+  };
 
   const query = {
     search: search || undefined,
@@ -200,7 +201,7 @@ const AdminUsersPage = () => {
             </Button>
           }
         />
-      ) : data.items.length === 0 ? (
+      ) : data.totalItems === 0 ? (
         <StateMessage icon={Users} title={t('users.empty')} />
       ) : (
         <div
@@ -211,26 +212,41 @@ const AdminUsersPage = () => {
           aria-busy={isFetching}
         >
           <p
+            ref={resultsTopRef}
+            tabIndex={-1}
             className="text-sm font-medium text-muted-foreground"
             aria-live="polite"
           >
             {t('users.resultCount', { count: data.totalItems })}
           </p>
-          <Card className="py-0">
-            <ul className="divide-y px-5">
-              {data.items.map((user) => (
-                <UserRow
-                  key={user._id}
-                  user={user}
-                  isSelf={user._id === currentUser?._id}
-                />
-              ))}
-            </ul>
-          </Card>
+          {data.items.length === 0 ? (
+            // A page past the end, e.g. after suspending the last user shown
+            // under the "Active" filter, or from an old link.
+            <StateMessage
+              title={t('users.pageOutOfRange')}
+              action={
+                <Button variant="outline" onClick={() => update({ page: 1 })}>
+                  {t('firstPage')}
+                </Button>
+              }
+            />
+          ) : (
+            <Card className="py-0">
+              <ul className="divide-y px-5">
+                {data.items.map((user) => (
+                  <UserRow
+                    key={user._id}
+                    user={user}
+                    isSelf={user._id === currentUser?._id}
+                  />
+                ))}
+              </ul>
+            </Card>
+          )}
           <Pagination
             page={page}
             totalPages={data.totalPages}
-            onPageChange={(next) => update({ page: next })}
+            onPageChange={changePage}
           />
         </div>
       )}

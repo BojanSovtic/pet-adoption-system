@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -15,6 +16,7 @@ import {
   type AdminPet,
   type AdminStats,
   type AdminUser,
+  type Paginated,
   type User,
 } from '@pet-adoption/models';
 
@@ -566,5 +568,240 @@ describe('AdminAuditPage', () => {
     expect(
       await screen.findByText('No entries match this filter.'),
     ).toBeTruthy();
+  });
+});
+
+describe('admin list paging', () => {
+  // jsdom does not implement scrollIntoView.
+  const scrollIntoView = vi.fn();
+
+  const application: AdminApplication = {
+    _id: 'application-1',
+    status: 'pending',
+    pet: { _id: 'pet-1', name: 'Luna', species: 'cat', status: 'pending' },
+    applicant: { _id: 'u2', name: 'Jelena', email: 'jelena@example.com' },
+    owner: { _id: 'u1', name: 'Ana', email: 'ana@example.com' },
+    createdAt: '2026-01-02T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+  };
+
+  const pet: AdminPet = {
+    _id: 'pet-1',
+    owner: 'member-1',
+    name: 'Luna',
+    species: 'cat',
+    age: 2,
+    description: 'A cat.',
+    location: 'beograd',
+    status: 'available',
+    ...DEFAULT_PET_PROFILE,
+    hidden: false,
+    hiddenAt: null,
+    imageUrl: null,
+    images: [],
+    ownerDetails: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  const entry: AdminAuditEntry = {
+    _id: 'entry-1',
+    seq: 1,
+    action: 'user.suspended',
+    outcome: 'succeeded',
+    actor: { _id: 'admin-1', name: 'Ana', email: 'ana@example.com' },
+    targetUser: { _id: 'member-1', name: 'Marko', email: 'm@example.com' },
+    targetPet: null,
+    metadata: {},
+    source: 'admin-ui',
+    createdAt: '2026-01-02T00:00:00.000Z',
+  };
+
+  type ListCase = {
+    list: string;
+    path: string;
+    /** Answers every request with one page made of `items` and `overrides`. */
+    respond: (withItem: boolean, overrides?: Partial<Paginated<never>>) => void;
+    lastQuery: () => { page?: number } | undefined;
+    itemText: string;
+    countText: string;
+    empty: string;
+    pageOutOfRange: string;
+  };
+
+  const lists: ListCase[] = [
+    {
+      list: 'users',
+      path: '/admin/users',
+      respond: (withItem, overrides) =>
+        vi
+          .mocked(getAdminUsers)
+          .mockResolvedValue(
+            pageOf(withItem ? [adminUser(member)] : [], overrides),
+          ),
+      lastQuery: () => vi.mocked(getAdminUsers).mock.lastCall?.[0],
+      itemText: 'member-1@example.com',
+      countText: '25 users',
+      empty: 'No users match these filters.',
+      pageOutOfRange: 'There are no users on this page.',
+    },
+    {
+      list: 'pets',
+      path: '/admin/pets',
+      respond: (withItem, overrides) =>
+        vi
+          .mocked(getAdminPets)
+          .mockResolvedValue(pageOf(withItem ? [pet] : [], overrides)),
+      lastQuery: () => vi.mocked(getAdminPets).mock.lastCall?.[0],
+      itemText: 'Luna',
+      countText: '25 pets',
+      empty: 'No pets match these filters.',
+      pageOutOfRange: 'There are no pets on this page.',
+    },
+    {
+      list: 'applications',
+      path: '/admin/applications',
+      respond: (withItem, overrides) =>
+        vi
+          .mocked(getAdminApplications)
+          .mockResolvedValue(pageOf(withItem ? [application] : [], overrides)),
+      lastQuery: () => vi.mocked(getAdminApplications).mock.lastCall?.[0],
+      itemText: 'Jelena (jelena@example.com)',
+      countText: '25 applications',
+      empty: 'No applications match this filter.',
+      pageOutOfRange: 'There are no applications on this page.',
+    },
+    {
+      list: 'audit log',
+      path: '/admin/audit',
+      respond: (withItem, overrides) =>
+        vi
+          .mocked(getAdminAudit)
+          .mockResolvedValue(pageOf(withItem ? [entry] : [], overrides)),
+      lastQuery: () => vi.mocked(getAdminAudit).mock.lastCall?.[0],
+      itemText: 'Ana suspended Marko',
+      countText: '25 entries',
+      empty: 'No entries match this filter.',
+      pageOutOfRange: 'There are no entries on this page.',
+    },
+  ];
+
+  beforeEach(() => {
+    scrollIntoView.mockReset();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.mocked(getAdminUsers).mockReset();
+    vi.mocked(getAdminPets).mockReset();
+    vi.mocked(getAdminApplications).mockReset();
+    vi.mocked(getAdminAudit).mockReset();
+  });
+
+  describe.each(lists)('$list', (list) => {
+    it('offers the first page when the page is past the end', async () => {
+      // E.g. the last row on page 2 was suspended or hidden out of the filter.
+      list.respond(false, { page: 2, totalItems: 20, totalPages: 1 });
+      const router = renderAt(`${list.path}?page=2`, admin);
+
+      expect(await screen.findByText(list.pageOutOfRange)).toBeTruthy();
+      expect(screen.queryByText(list.empty)).toBeNull();
+
+      list.respond(true, { totalItems: 20, totalPages: 1 });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Go to the first page' }),
+      );
+
+      expect(await screen.findByText(list.itemText)).toBeTruthy();
+      expect(router.state.location.search).toBe('');
+      expect(list.lastQuery()).toMatchObject({ page: 1 });
+    });
+
+    it('says nothing matches, without a page link, when there are no results', async () => {
+      list.respond(false);
+      renderAt(`${list.path}?page=2`, admin);
+
+      expect(await screen.findByText(list.empty)).toBeTruthy();
+      expect(screen.queryByText(list.pageOutOfRange)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Go to the first page' }),
+      ).toBeNull();
+    });
+
+    it('moves to the top of the results when the page changes', async () => {
+      list.respond(true, { totalItems: 25, totalPages: 2 });
+      const router = renderAt(list.path, admin);
+      await screen.findByText(list.itemText);
+
+      fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+
+      const count = screen.getByText(list.countText);
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement).toBe(count);
+      await waitFor(() => {
+        expect(list.lastQuery()).toMatchObject({ page: 2 });
+      });
+      expect(router.state.location.search).toBe('?page=2');
+    });
+  });
+});
+
+describe('admin list search', () => {
+  it.each([
+    {
+      list: 'users',
+      path: '/admin/users',
+      respond: () =>
+        vi.mocked(getAdminUsers).mockResolvedValue(pageOf([adminUser(member)])),
+      lastQuery: () => vi.mocked(getAdminUsers).mock.lastCall?.[0],
+    },
+    {
+      list: 'pets',
+      path: '/admin/pets',
+      respond: () => vi.mocked(getAdminPets).mockResolvedValue(pageOf([])),
+      lastQuery: () => vi.mocked(getAdminPets).mock.lastCall?.[0],
+    },
+  ])(
+    '$list: shows the new search when the list is opened again without leaving it',
+    async ({ path, respond, lastQuery }) => {
+      respond();
+      const router = renderAt(`${path}?search=zzz`, admin);
+      const searchbox = (await screen.findByRole(
+        'searchbox',
+      )) as HTMLInputElement;
+      expect(searchbox.value).toBe('zzz');
+
+      // E.g. the section link in the admin navigation.
+      await act(() => router.navigate(path));
+
+      expect(searchbox.value).toBe('');
+      await waitFor(() => {
+        expect(lastQuery()).toMatchObject({ search: undefined });
+      });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      expect(router.state.location.search).toBe('');
+    },
+  );
+
+  it('still searches after a pause in typing, from page 1', async () => {
+    vi.mocked(getAdminUsers).mockResolvedValue(pageOf([adminUser(member)]));
+    const router = renderAt('/admin/users?role=user&page=2', admin);
+    const searchbox = await screen.findByRole('searchbox');
+    const callsBefore = vi.mocked(getAdminUsers).mock.calls.length;
+
+    fireEvent.change(searchbox, { target: { value: 'm' } });
+    fireEvent.change(searchbox, { target: { value: ' member ' } });
+    expect(vi.mocked(getAdminUsers).mock.calls.length).toBe(callsBefore);
+
+    await waitFor(() => {
+      expect(vi.mocked(getAdminUsers).mock.lastCall?.[0]).toMatchObject({
+        search: 'member',
+        role: 'user',
+        page: 1,
+      });
+    });
+    expect(router.state.location.search).toBe('?role=user&search=member');
+    expect(
+      vi
+        .mocked(getAdminUsers)
+        .mock.calls.filter(([query]) => query.search === 'm'),
+    ).toHaveLength(0);
   });
 });

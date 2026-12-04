@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -206,6 +207,24 @@ describe('MyPetsPage', () => {
           }) as HTMLSelectElement
         ).value,
       ).toBe('pending');
+    });
+
+    it('shows the new search when the page is opened again without leaving it', async () => {
+      vi.mocked(getMyPets).mockResolvedValue(twoPages());
+      const router = renderPage(owner, '/my-pets?search=zzz');
+      await screen.findByRole('link', { name: 'Milo' });
+      const searchbox = screen.getByRole('searchbox') as HTMLInputElement;
+      expect(searchbox.value).toBe('zzz');
+
+      // E.g. "My pets" in the account menu while the page is open.
+      await act(() => router.navigate('/my-pets'));
+
+      expect(searchbox.value).toBe('');
+      await waitFor(() => {
+        expect(lastQuery()).toEqual(defaultQuery);
+      });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      expect(router.state.location.search).toBe('');
     });
 
     it('falls back to the defaults for unknown status and sort values', async () => {
