@@ -12,32 +12,9 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 >
 > The live demo runs the latest release (`master`). Features finished on `develop` since then, such as pet locations, notifications and the privacy notice, appear there with the next release. The project is now in maintenance mode: see [docs/progress.md](docs/progress.md) for what is done, pending and deferred.
 
-<!--
-SCREENSHOTS — placeholders, not captured yet. To publish:
-1. Capture each image as described (Docker QA, after `pnpm qa:reset --yes` and `pnpm qa:seed`, browser zoom 100%, English UI unless noted).
-2. Save it under docs/screenshots/ with the file name given.
-3. Move this block's "## Screenshots" section out of the comment and add it to "Contents".
-Only demo data may appear: @demo.example.com and @qa.example.com addresses, demo pets and the seeded demo messages. No real accounts, no live-site data, no DevTools, address-bar tokens or password-manager popups.
-
-## Screenshots
-
-| | |
-|---|---|
-| ![Pet list with filters](docs/screenshots/pet-list.png) | ![Pet page with the application form](docs/screenshots/pet-details.png) |
-| ![Owner deciding on applications](docs/screenshots/owner-applications.png) | ![A conversation between owner and adopter](docs/screenshots/conversation.png) |
-| ![Notifications on a phone](docs/screenshots/notifications-mobile.png) | ![Admin user list](docs/screenshots/admin-users.png) |
-
-- pet-list.png — signed out, /pets, 1280×800: "More filters" open, one or two filters set (e.g. species Dog, a city) so the chips show, results visible.
-- pet-details.png — as jelena@demo.example.com, open Bello (Marko's dog), 1280×800: photo gallery, profile facts and the application form with the note that the owner sees your name and email.
-- owner-applications.png — as ana@demo.example.com, /applications, "Applications for my pets" with the pending filter on, 1280×800: Rex's two pending applications with Accept and Reject.
-- conversation.png — as ana@demo.example.com, Messages → the conversation with Jelena about Max, 1280×800.
-- notifications-mobile.png — as ana@demo.example.com, 390×844 (DevTools device mode, screenshot of the page only): the bell panel open with the unread message notification.
-- admin-users.png — as a QA admin (register admin@qa.example.com, then `pnpm admin:grant`, see "Docker QA environment"), /admin/users, 1280×800.
-- Optional: pet-list-sr-mobile.png — signed out, Serbian UI, /pets at 390×844.
--->
-
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Technical highlights](#technical-highlights)
 - [Tech stack](#tech-stack)
@@ -47,6 +24,14 @@ Only demo data may appear: @demo.example.com and @qa.example.com addresses, demo
 - [Deployment](#deployment)
 - [Documentation](#documentation)
 - [Scope and limitations](#scope-and-limitations)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Pet list with species and profile filters, shown as removable chips](docs/screenshots/pet-list.png) | ![Pet page with a photo gallery, profile facts and the application form](docs/screenshots/pet-details.png) |
+| ![Owner's applications filtered to pending, with Accept and Reject](docs/screenshots/owner-applications.png) | ![A conversation between the owner and an adopter about a pet](docs/screenshots/conversation.png) |
+| <img src="docs/screenshots/notifications-mobile.png" alt="Notification panel on a phone" width="260"> <img src="docs/screenshots/pet-list-sr-mobile.png" alt="Pet list in Serbian on a phone" width="260"> | ![Admin view of all adoption applications](docs/screenshots/admin-applications.png) |
 
 ## Features
 
