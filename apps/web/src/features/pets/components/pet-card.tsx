@@ -6,15 +6,19 @@ import { PET_COMPATIBILITY_TARGETS, type Pet } from '@pet-adoption/models';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
 import { formatDate } from '../../../lib/format-date';
 import { toPetListReturnState } from '../utils/pet-list-params';
+import { CompareToggleButton } from './compare-toggle-button';
 import { PetStatusBadge } from './pet-status-badge';
 
 type PetCardProps = {
   pet: Pet;
   /** The signed-in user posted this pet (display only; the API decides). */
   isOwn?: boolean;
+  /** Shows "Add to compare"; only the public pet list passes it. */
+  canCompare?: boolean;
 };
 
 /**
@@ -22,7 +26,7 @@ type PetCardProps = {
  * covers the card, so screen readers hear a single link, not a duplicate
  * "View details". The card shows the focus outline when that link is focused.
  */
-const PetCard = ({ pet, isOwn = false }: PetCardProps) => {
+const PetCard = ({ pet, isOwn = false, canCompare = false }: PetCardProps) => {
   const { t, i18n } = useTranslation('pets');
   const listedOn = formatDate(pet.createdAt, i18n.language);
   // The list's page, search and filters, so "Back to pets" can return to them.
@@ -121,6 +125,19 @@ const PetCard = ({ pet, isOwn = false }: PetCardProps) => {
               </li>
             ))}
           </ul>
+        )}
+
+        {canCompare && (
+          // `relative z-10` lifts the button above the name link's overlay;
+          // `mt-auto` keeps it at the card's bottom when there are no chips.
+          <div
+            className={cn(
+              'relative z-10 pt-3',
+              goodWith.length === 0 && 'mt-auto',
+            )}
+          >
+            <CompareToggleButton pet={pet} />
+          </div>
         )}
       </div>
     </Card>

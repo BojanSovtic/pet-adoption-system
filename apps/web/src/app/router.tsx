@@ -21,6 +21,7 @@ import { ConversationPage } from '../features/messages/pages/conversation-page';
 import { ConversationsPage } from '../features/messages/pages/conversations-page';
 import { RegisterPage } from '../features/auth/pages/register-page';
 import { VerifyEmailPage } from '../features/auth/pages/verify-email-page';
+import { ComparePetsPage } from '../features/pets/pages/compare-pets-page';
 import { PetsPage } from '../features/pets/pages/pets-page';
 import { PetDetailsPage } from '../features/pets/pages/pet-details-page';
 import { MyPetsPage } from '../features/pets/pages/my-pets-page';
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
             element: <PetsPage />,
           },
           { path: '/pets/:id', element: <PetDetailsPage /> },
+          { path: '/compare', element: <ComparePetsPage /> },
           {
             path: '/pets/new',
             element: <PetFormPage />,

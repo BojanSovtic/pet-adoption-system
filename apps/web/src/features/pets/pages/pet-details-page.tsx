@@ -18,6 +18,7 @@ import { PetApplicationSection } from '../../applications/components/pet-applica
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { PetContactSection } from '../../messages/components/pet-contact-section';
 import { AdoptionSteps } from '../components/adoption-steps';
+import { CompareToggleButton } from '../components/compare-toggle-button';
 import { DeletePetButton } from '../components/delete-pet-button';
 import { PetGallery } from '../components/pet-gallery';
 import { PetLifestyle } from '../components/pet-lifestyle';
@@ -252,6 +253,8 @@ const PetDetailsPage = () => {
               </p>
             )}
             <PetFacts pet={pet} />
+            {/* Same rule as the pet list: not for one's own or hidden pets. */}
+            {!isOwner && !pet.hidden && <CompareToggleButton pet={pet} />}
           </div>
 
           {/* Only the owner and admins ever receive a hidden pet. */}

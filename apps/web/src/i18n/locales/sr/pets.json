@@ -297,5 +297,30 @@
     "jagodina": "Jagodina",
     "vrsac": "Vršac"
   },
-  "locationLabel": "Mesto:"
+  "locationLabel": "Mesto:",
+  "compare": {
+    "add": "Dodaj u poređenje",
+    "addNamed": "Dodaj u poređenje: {{name}}",
+    "remove": "Ukloni iz poređenja",
+    "removeNamed": "Ukloni iz poređenja: {{name}}",
+    "full": "Poređenje je puno",
+    "fullHint": "Možeš da porediš najviše {{max}} ljubimca. Ukloni jednog da bi dodao drugog.",
+    "trayLabel": "Ljubimci za poređenje",
+    "count": "Izabrano: {{count}} od {{max}}",
+    "open": "Uporedi",
+    "clear": "Očisti",
+    "loading": "Učitavanje...",
+    "unavailable": "Ljubimac nije dostupan",
+    "title": "Uporedi ljubimce",
+    "subtitle": "Do {{max}} ljubimca jedan pored drugog.",
+    "empty": "Nema ljubimaca za poređenje",
+    "emptyHint": "Klikni „Dodaj u poređenje“ na listi ljubimaca ili na stranici ljubimca da izabereš do {{max}} ljubimca.",
+    "loadingPets": "Učitavanje ljubimaca...",
+    "error": "Ljubimci nisu mogli da se učitaju.",
+    "unavailableNotice": "Neki ljubimci iz ovog poređenja više nisu dostupni.",
+    "removeUnavailable": "Ukloni ih",
+    "pet": "Ljubimac",
+    "photo": "Fotografija",
+    "status": "Status"
+  }
 }
