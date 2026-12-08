@@ -64,7 +64,7 @@ sequenceDiagram
   accDescr: The web app asks the API who is signed in. Without a session, or when the user was deleted or suspended, the answer is 401 and any session is ended. Otherwise the API returns the public user. Signing out deletes the session and clears the web app's per-user caches.
 
   autonumber
-  participant UI as useCurrentUser / UserMenu
+  participant UI as useCurrentUser<br/>UserMenu
   participant MW as sessionMiddleware
   participant C as auth.controller
   participant DB as MongoDB

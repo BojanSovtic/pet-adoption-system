@@ -120,8 +120,8 @@ erDiagram
   USER ||--o{ MESSAGE : "sends"
   USER ||--o{ NOTIFICATION : "receives (recipient)"
   PET ||--o{ NOTIFICATION : "is about"
-  CONVERSATION |o--o{ NOTIFICATION : "message type"
   ADOPTION_APPLICATION |o--o{ NOTIFICATION : "application types"
+  CONVERSATION |o--o{ NOTIFICATION : "message type"
 ```
 
 | Collection      | Unique index                                                   | What it guarantees                                                                    |

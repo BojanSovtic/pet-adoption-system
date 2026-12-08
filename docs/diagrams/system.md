@@ -56,11 +56,11 @@ flowchart TB
   accTitle: Nx projects
   accDescr: The web app and the API import the shared models library. The E2E project depends on both apps through implicit dependencies. The Cloudflare Pages Function, which is not an Nx project, imports a file from the web app.
 
+  fn["functions/api<br/>Pages Function, not an Nx project"]
   web["@pet-adoption/web<br/>no tags"]
   api["@pet-adoption/api<br/>tag scope:api"]
   e2e["@pet-adoption/web-e2e<br/>no tags"]
   models["@pet-adoption/models<br/>tags scope:shared, type:data"]
-  fn["functions/api<br/>Pages Function, not an Nx project"]
 
   web -- "import" --> models
   api -- "import, bundled inline" --> models

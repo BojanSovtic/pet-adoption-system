@@ -10,7 +10,7 @@ Read the other docs only when the task needs them:
 
 - [docs/requirements.md](docs/requirements.md): what the app does (roles, workflows, business rules, limits). Consult it for business logic, user-facing behaviour, authorization, or tests of those.
 - [docs/architecture.md](docs/architecture.md): how it works (system, request pipeline, API code organisation in §2c, auth, data model, adoption workflow, environments). Consult it when architectural context is relevant.
-- [docs/diagrams/README.md](docs/diagrams/README.md): the Mermaid diagrams, indexed by feature, question and type, with their conventions.
+- [docs/diagrams/README.md](docs/diagrams/README.md): the Mermaid diagrams, indexed by feature, question and type, with their conventions. Consult it to see a flow at a glance, or before adding or changing a diagram.
 - [docs/deployment.md](docs/deployment.md): the live demo's managed hosting ("Live demo" section) and the self-hosted reference configuration. Consult it for deployment or production-config work.
 - [docs/production-readiness.md](docs/production-readiness.md): verified security controls, open blockers before real users, open decisions.
 

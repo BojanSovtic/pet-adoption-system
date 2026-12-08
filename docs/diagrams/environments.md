@@ -66,8 +66,8 @@ flowchart TB
   accDescr: The browser loads the web app from the Vite dev server on port 4200 and calls the API on port 3333 directly. The API, run with Nx, uses MongoDB in a Docker container on port 27018 and writes photos and emails to folders in apps/api.
 
   browser(["Browser"])
-  web["pnpm nx dev @pet-adoption/web<br/>localhost:4200"]
-  api["pnpm nx serve @pet-adoption/api<br/>localhost:3333"]
+  web["pnpm nx dev<br/>@pet-adoption/web<br/>localhost:4200"]
+  api["pnpm nx serve<br/>@pet-adoption/api<br/>localhost:3333"]
   mongo[("docker compose up -d<br/>MongoDB, replica set, port 27018")]
   files[("apps/api/uploads<br/>apps/api/outbox")]
 
@@ -106,14 +106,14 @@ flowchart TB
   browser -- "loads the app" --> qweb
   browser -- "/api/* + /uploads/*" --> qapi
   qapi --> qmongo
-  qapi --- volumes
-  qmongo --- volumes
-  scripts -- "docker compose -p pet-adoption-qa" --> qa
+  qapi -- "uploads" --- volumes
+  qmongo -- "database" --- volumes
   scripts -- "qa:seed over HTTP" --> qapi
   scripts -- "qa:seed confirms accounts,<br/>qa:reset empties data" --> qmongo
 ```
 
 - **Isolated:** its own MongoDB server, network and volumes; it shares nothing with the development database. All three ports are bound to `127.0.0.1`.
+- **The `qa:up`, `ps`, `logs` and `down` scripts** run `docker compose` with this file and project name, so they never touch the development containers.
 - **Start order:** MongoDB, then the API, then the web, each after the previous one is healthy. `pnpm qa:up` returns immediately; `pnpm qa:ps` shows when all three are healthy.
 - **The scripts refuse `-v`,** and `qa:reset` checks the project, volumes and database before emptying data; it never deletes volumes.
 
