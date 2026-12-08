@@ -52,6 +52,7 @@ describe('isAllowedSeedRequest', () => {
     ['POST', `/applications/${APPLICATION_ID}/accept`],
     ['POST', `/applications/${APPLICATION_ID}/reject`],
     ['POST', `/applications/${APPLICATION_ID}/withdraw`],
+    ['POST', `/applications/${APPLICATION_ID}/rating`],
     ['GET', `/conversations?pet=${PET_ID}&pageSize=1`],
     ['GET', `/conversations/${APPLICATION_ID}/messages`],
     ['POST', `/pets/${PET_ID}/conversations`],

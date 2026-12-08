@@ -22,6 +22,10 @@ import { getErrorMessage } from '../../../lib/get-error-message';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { PetCard, PetCardSkeleton } from '../../pets/components/pet-card';
 import { getUserPets, getUserProfile, userQueryKeys } from '../api/users';
+import {
+  ProfileRatings,
+  RatingSummaryLine,
+} from '../components/profile-ratings';
 
 const NOT_FOUND_CODES = ['USER_NOT_FOUND', 'INVALID_USER_ID'];
 const gridClassName = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
@@ -52,8 +56,22 @@ const ProfilePets = ({
     placeholderData: keepPreviousData,
   });
 
+  // Keeps the ratings list's own page parameter.
   const setPage = (next: number) => {
-    setSearchParams(next > 1 ? { page: String(next) } : {}, { replace: true });
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+
+        if (next > 1) {
+          params.set('page', String(next));
+        } else {
+          params.delete('page');
+        }
+
+        return params;
+      },
+      { replace: true },
+    );
   };
 
   return (
@@ -225,6 +243,7 @@ const UserProfilePage = () => {
               date: formatDate(profile.data.memberSince, i18n.language),
             })}
           </p>
+          <RatingSummaryLine summary={profile.data.ratingSummary} />
         </div>
       </header>
 
@@ -238,6 +257,8 @@ const UserProfilePage = () => {
       )}
 
       <ProfilePets profile={profile.data} isOwnProfile={isOwnProfile} />
+
+      <ProfileRatings profile={profile.data} />
     </section>
   );
 };

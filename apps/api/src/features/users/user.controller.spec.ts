@@ -43,6 +43,7 @@ describe('public user profiles', { timeout: 20_000 }, () => {
         '_id',
         'memberSince',
         'name',
+        'ratingSummary',
       ]);
       expect(response.body).toMatchObject({ _id: owner.userId, name: 'Ana' });
       expect(Number.isNaN(Date.parse(response.body.memberSince))).toBe(false);

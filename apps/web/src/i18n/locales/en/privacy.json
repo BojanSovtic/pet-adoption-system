@@ -1,6 +1,6 @@
 {
   "title": "Privacy notice",
-  "updated": "Last updated: 4 December 2026",
+  "updated": "Last updated: 8 December 2026",
   "intro": "This page explains what personal data this site stores, why, who can see it and how to contact the person who runs it. It describes how the application actually works; it is not a legal certification.",
   "link": "Privacy notice",
   "sections": {
@@ -47,6 +47,10 @@
           "text": "in-app notices about messages and applications: what happened, about which pet, who caused it and whether you have read it."
         },
         {
+          "term": "Ratings",
+          "text": "after an adoption application is accepted, its owner and the adopter can rate each other once: a score from 1 to 5 and an optional comment, with who gave it, on which side of the adoption (owner or adopter) and when. Used to help members decide whom to deal with. The rating is linked to the application, but others never see which pet it was about."
+        },
+        {
           "term": "Admin actions",
           "text": "when an admin changes a role, suspends or reinstates an account, or hides or restores a listing, an audit log records the admin, the affected account or pet and the reason given. It also records when admins view lists that contain personal data."
         },
@@ -69,7 +73,7 @@
         },
         {
           "term": "Signed-in members",
-          "text": "your profile (your name, the date you joined and the pets you list) and your name as the owner on your pets' pages."
+          "text": "your profile (your name, the date you joined, the ratings you received with the names of the members who gave them, and the pets you list) and your name as the owner on your pets' pages. The ratings you give appear with your name on the rated member's profile; they never show which pet the adoption was about."
         },
         {
           "term": "The owner of a pet you apply for",
@@ -147,6 +151,7 @@
         "There is no fixed retention period yet. Your account and the data linked to it are kept until the account is deleted on request. Nothing is deleted automatically after a period of time, including accounts whose email address was never confirmed.",
         "Deleting a pet also deletes its photos, its conversations and their messages, its notifications, and its rejected or withdrawn applications. A pet with a pending or accepted application can't be deleted, so adopted pets and their applications are kept.",
         "Withdrawn applications are kept, marked as withdrawn.",
+        "Ratings can't be changed or deleted in the app. On request, the operator can remove an inappropriate comment or rating by hand.",
         "A sign-in session ends when you sign out or 7 days after you sign in. Expired sessions are deleted from the server automatically.",
         "The fingerprints of confirmation links are deleted automatically about a week after the link expires.",
         "Audit log entries are kept permanently and can't be changed or deleted in the app.",
@@ -158,7 +163,7 @@
       "title": "Your data: copies, corrections and deletion",
       "paragraphs": [
         "You can ask for a copy of the data the site stores about you, for a correction, or for your account to be deleted. The site doesn't yet let you do this yourself, so requests are handled by hand: email the address above, preferably from your account's email address, so the operator can check that the request comes from the account's owner.",
-        "Deleting an account removes the account and the data that belongs to it: your pets with their photos, your applications, the conversations you took part in (including the other member's messages in them) and your notifications. Applications other members made for your pets are removed with your pets. Audit log entries stay, but are no longer linked to your name or email address; a reason an admin wrote in an entry may still describe the account. Copies in existing backups remain until those backups are deleted.",
+        "Deleting an account removes the account and the data that belongs to it: your pets with their photos, your applications, the conversations you took part in (including the other member's messages in them), your notifications, and the ratings you gave and received. Applications other members made for your pets are removed with your pets. Audit log entries stay, but are no longer linked to your name or email address; a reason an admin wrote in an entry may still describe the account. Copies in existing backups remain until those backups are deleted.",
         "You can also contact the data protection authority in your country. In Serbia, this is the Commissioner for Information of Public Importance and Personal Data Protection (poverenik.rs)."
       ]
     },

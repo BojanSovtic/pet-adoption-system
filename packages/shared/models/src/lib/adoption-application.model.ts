@@ -97,6 +97,11 @@ type ApplicationBase = {
    * the pet was accepted) and on those rejected before a reason was required.
    */
   rejectionReason?: string;
+  /**
+   * Only on accepted applications: whether the signed-in user (applicant or
+   * pet owner) has already rated the other party for this adoption.
+   */
+  ratedByMe?: boolean;
   createdAt: string;
   updatedAt: string;
 };

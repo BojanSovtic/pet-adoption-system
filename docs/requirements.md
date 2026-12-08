@@ -138,9 +138,25 @@ The same user can be an owner of some pets and an applicant for others.
 ## Public profiles
 
 - Every member has a public profile at `/users/<id>`, visible to signed-in users only (visitors are sent to sign in, and the server refuses them).
-- It shows only the member's **name**, the date they joined, and their **listed pets**: pets that are not adopted and not hidden by an admin (available and pending ones), newest first, 12 per page. Adopted, hidden and deleted pets never appear.
+- It shows only the member's **name**, the date they joined, their **rating summary** and **ratings** (see [Ratings](#ratings)), and their **listed pets**: pets that are not adopted and not hidden by an admin (available and pending ones), newest first, 12 per page. Adopted, hidden and deleted pets never appear.
 - It never shows the email address, role, suspension or any other account data, and the server doesn't send them. Members can't add more information (there are no editable profile fields), and nobody can change another member's profile: the server has no route for it.
 - The pet page links to the owner's profile; conversations link to the other person's profile. On their own profile, members see a note that this is what others see.
+
+## Ratings
+
+Members build trust by rating each other after an adoption. A rating describes the person's conduct in the adoption process; acceptance doesn't prove that the animal was handed over, and the app doesn't track a handover.
+
+- **Who can rate whom:** only the two parties of an **accepted** application: the pet's owner rates the adopter, and the adopter rates the owner. Pending, rejected and withdrawn applications can't be rated (`RATING_NOT_ALLOWED`), and neither can a conversation on its own. Anyone else gets "not found" (the server doesn't reveal that the application exists). Rating becomes possible as soon as the application is accepted; there is no waiting period.
+- **Once per adoption:** each party can rate the other once per accepted application (`ALREADY_RATED` after that, also for two submissions at the same moment). Two different adoptions between the same people are rated separately.
+- **Content:** a whole score from 1 to 5 stars (required) and an optional plain-text comment of up to 500 characters (trimmed; only spaces count as no comment).
+- **Final:** ratings can't be edited or deleted by anyone in the app, and nobody can reply to them. The form says so before sending, and asks not to include contact details or personal information.
+- **Who rates is the signed-in user**, and whom they rate follows from the application; the request can't choose either. Rating needs a confirmed email address (it publishes text about another member). It counts towards the limit for "other changes" (see [Other behavior](#other-behavior)).
+- **Where:** accepted applications on the **Applications** page offer **Rate the adopter** (in "Applications for my pets") or **Rate the owner** (in "My applications"), in a dialog with a 1–5 star choice (keyboard: arrow keys) and the comment. Afterwards the application says "You rated this adoption" instead. If the request fails, the dialog stays open with what was typed and the reason.
+- **On profiles** (signed-in members only, like the profiles themselves): under the name, the average to one decimal and the number of ratings ("No ratings yet" without any). A **Ratings** section lists them newest first, 10 per page, each with the rater's name (linked to their profile), their side ("as owner" or "as adopter"), the stars, the comment and the date. It never shows which pet the adoption was about, the rater's email address or any other account data. Its page number is in the address, separately from the pet list's.
+- **Suspended members** keep their ratings, given and received, and can still be rated by the other party of an accepted adoption.
+- **Visible immediately:** a rating appears on the profile as soon as it is sent, so the other party may see it before rating back, and a retaliatory rating is possible. Accepted for this version; there is no delayed or mutual publication.
+- **Inappropriate comments:** there is no reporting in the app (see [Known limitations](#known-limitations)). A member can ask the operator by email (the contact address in the privacy notice); the operator removes its comment, or the whole rating, by hand ([account-deletion.md](account-deletion.md), "Removing a single rating").
+- **No notifications** are sent for ratings.
 
 ## Messaging
 
@@ -175,17 +191,18 @@ In-app notifications about another member's action, shown from a bell in the hea
 - The interface is available in English and Serbian. A language selector in the header switches it, and the browser remembers the choice. English is the default.
 - **Privacy notice** at `/privacy` (English and Serbian), linked from the footer and from the registration form: who runs the site and how to contact them, what is stored and why, who can see what, the `sid` cookie and the `language` browser storage, the service providers, retention, and how to ask for a copy, a correction or deletion (by email, handled by hand: [account-deletion.md](account-deletion.md)). Its statements describe the implemented behaviour; change them together with it.
 - The server sends error codes, not text; the app turns them into translated messages.
-- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day (see also the unanswered-message limit); other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications, marking notifications read) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
+- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day (see also the unanswered-message limit); other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications, rating the other party of an adoption, marking notifications read) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
 
 ## Known limitations
 
 Not supported today:
 
-- Users can't report listings or accounts to admins; admins act on what they find themselves (see [Administration](#administration)).
+- Users can't report listings, accounts or ratings to admins; admins act on what they find themselves (see [Administration](#administration)). Admins have no tools for ratings: an inappropriate comment is removed by the operator by hand.
+- Ratings can't be edited, deleted or answered, are visible as soon as they are sent (so retaliation is possible), and there is no protection against several accounts adopting from each other to raise a rating beyond what every adoption costs (a confirmed email address, a listing that stays adopted).
 - No password reset, account editing or account deletion. Deletion requests are handled by hand ([account-deletion.md](account-deletion.md)).
 - No sign-in with Google, GitHub or other providers.
 - Messaging is basic: in-app notifications only (no email or push), no unread counts per conversation, live updates or attachments, and users can't block each other or report messages. Reading a conversation without replying doesn't mark its notification read.
-- Public profiles show only the name, join date and listed pets; there is no bio or other profile information.
+- Public profiles show only the name, join date, ratings and listed pets; there is no bio or other profile information.
 - An accepted adoption cannot be undone, and a rejected applicant cannot reapply for the same pet.
 - The application lists cannot be searched. The owner's list can only be narrowed to pending applications; the applicant's list has no filter.
 - Search covers pet names only; breed can be entered but isn't searchable, location is a city from a fixed list (no distance or radius search, no maps), and there is no size field.

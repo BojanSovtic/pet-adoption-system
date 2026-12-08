@@ -9,6 +9,7 @@ import { sessionMiddleware } from './features/auth/session';
 import { conversationRouter } from './features/conversations/conversation.routes';
 import { notificationRouter } from './features/notifications/notification.routes';
 import { petRouter } from './features/pets/pet.routes';
+import { ratingRouter } from './features/ratings/rating.routes';
 import { userRouter } from './features/users/user.routes';
 import { isDatabaseReady } from './core/config/database';
 import { NotFoundError } from './core/errors/app-error';
@@ -120,6 +121,7 @@ app.use('/api/users', userRouter);
 app.use('/api/notifications', notificationRouter);
 app.use('/api', applicationRouter);
 app.use('/api', conversationRouter);
+app.use('/api', ratingRouter);
 
 // Any /api path no router handled: a JSON 404 instead of Express's HTML page.
 // Must stay after every API router and before the error handler.

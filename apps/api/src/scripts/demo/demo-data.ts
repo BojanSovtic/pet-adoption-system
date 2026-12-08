@@ -307,3 +307,41 @@ export const CONVERSATIONS: ConversationSpec[] = [
     ],
   },
 ];
+
+/**
+ * A demo rating: one party of an accepted application rates the other.
+ * `by: 'owner'` is the pet's owner rating the adopter; `'adopter'` the reverse.
+ */
+export type RatingSpec = {
+  /** The adopted pet; its accepted application is the one rated. */
+  pet: string;
+  by: 'owner' | 'adopter';
+  score: number;
+  comment?: string;
+};
+
+// Both sides of Maxi's adoption (Ana and Jelena) rated each other; for
+// Oscar's, only Luka rated Marko, so Marko still sees "Rate adopter".
+export const RATINGS: RatingSpec[] = [
+  {
+    pet: 'Maxi',
+    by: 'owner',
+    score: 5,
+    comment:
+      'Jelena asked thoughtful questions and was well prepared for a puppy. The whole process was easy.',
+  },
+  {
+    pet: 'Maxi',
+    by: 'adopter',
+    score: 5,
+    comment:
+      'Ana answered everything quickly and shared Maxi’s routine and vet records. Very kind.',
+  },
+  {
+    pet: 'Oscar',
+    by: 'adopter',
+    score: 4,
+    comment:
+      'Friendly and honest about Oscar’s habits. Took a while to reply at first.',
+  },
+];

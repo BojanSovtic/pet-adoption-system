@@ -26,6 +26,7 @@ import {
 } from '../api/applications';
 import { formatDate } from '../../../lib/format-date';
 import { ApplicationActions } from '../components/application-actions';
+import { ApplicationRating } from '../components/application-rating';
 import { ApplicationStatusBadge } from '../components/application-status-badge';
 import { RejectionNote } from '../components/rejection-note';
 import { usePendingApplicationCount } from '../hooks/use-pending-application-count';
@@ -78,6 +79,8 @@ const ApplicationCard = ({ application, actor }: ApplicationCardProps) => {
           status={application.status}
           actor={actor}
         />
+
+        <ApplicationRating application={application} actor={actor} />
       </CardContent>
     </Card>
   );

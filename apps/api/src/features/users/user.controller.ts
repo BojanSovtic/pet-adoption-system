@@ -1,11 +1,13 @@
 import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
+import type { PublicUserProfile } from '@pet-adoption/models';
 
 import { BadRequestError, NotFoundError } from '../../core/errors/app-error';
 import { parseInput } from '../../core/middleware/validate';
 import { ownerPetsQuerySchema } from '../pets/pet.schema';
 import { listPetsByOwner } from '../pets/pet.service';
 import { toPetView } from '../pets/pet-view';
+import { getRatingSummary } from '../ratings/rating.service';
 import { findPublicProfile } from './user.service';
 
 const getUserId = (req: Request): string => {
@@ -16,18 +18,27 @@ const getUserId = (req: Request): string => {
   return req.params.id;
 };
 
-/** GET /api/users/:id: the public profile (name and member-since date only). */
+/**
+ * GET /api/users/:id: the public profile (name, member-since date and the
+ * summary of the ratings the user received).
+ */
 export const getUserProfileController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const profile = await findPublicProfile(getUserId(req));
+  const userId = getUserId(req);
+  const profile = await findPublicProfile(userId);
 
   if (!profile) {
     throw new NotFoundError('USER_NOT_FOUND');
   }
 
-  res.json(profile);
+  const response: PublicUserProfile = {
+    ...profile,
+    ratingSummary: await getRatingSummary(userId),
+  };
+
+  res.json(response);
 };
 
 /** GET /api/users/:id/pets: the user's listed pets (not hidden, not adopted). */

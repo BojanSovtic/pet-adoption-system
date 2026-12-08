@@ -36,6 +36,12 @@ type ConfirmDialogProps = {
    */
   onConfirm: () => Promise<unknown>;
   /**
+   * `false`: a rejected `onConfirm` keeps the dialog open, for dialogs whose
+   * fields hold typed text and that show the error themselves (in
+   * `children`), so the user can retry without losing it.
+   */
+  closeOnError?: boolean;
+  /**
    * Checks the extra fields first: returning `false` keeps the dialog open
    * without running the action (the fields show their own errors).
    */
@@ -60,6 +66,7 @@ const ConfirmDialog = ({
   cancelLabel,
   destructive = true,
   onConfirm,
+  closeOnError = true,
   beforeConfirm,
   children,
   onClose,
@@ -95,14 +102,19 @@ const ConfirmDialog = ({
     }
 
     setIsPending(true);
+    let failed = false;
 
     try {
       await onConfirm();
     } catch {
-      // Already reported by the global error toast.
+      // Reported by the global error toast, or by the dialog's own fields.
+      failed = true;
     } finally {
       setIsPending(false);
-      close();
+
+      if (!failed || closeOnError) {
+        close();
+      }
     }
   };
 

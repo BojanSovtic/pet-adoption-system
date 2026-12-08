@@ -39,7 +39,7 @@ const ALLOWED_REQUESTS: ReadonlyArray<{
   },
   {
     method: 'POST',
-    path: new RegExp(`^/applications/${ID}/(accept|reject|withdraw)$`),
+    path: new RegExp(`^/applications/${ID}/(accept|reject|withdraw|rating)$`),
   },
   { method: 'POST', path: new RegExp(`^/conversations/${ID}/messages$`) },
   // Only to mark the demo accounts' own application notifications read.

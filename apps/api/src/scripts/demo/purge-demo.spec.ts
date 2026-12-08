@@ -12,6 +12,7 @@ import {
 } from '../../features/conversations/conversation.model';
 import { NotificationModel } from '../../features/notifications/notification.model';
 import { PetModel } from '../../features/pets/pet.model';
+import { RatingModel } from '../../features/ratings/rating.model';
 import { UserModel } from '../../features/users/user.model';
 import {
   applyDemoPurge,
@@ -111,6 +112,26 @@ const insertNotification = async (
   return _id;
 };
 
+const insertRating = async (
+  application: Types.ObjectId,
+  pet: Types.ObjectId,
+  rater: Types.ObjectId,
+  ratee: Types.ObjectId,
+) => {
+  const _id = new Types.ObjectId();
+  await RatingModel.collection.insertOne({
+    _id,
+    application,
+    pet,
+    rater,
+    ratee,
+    raterRole: 'owner',
+    score: 5,
+    createdAt: new Date(),
+  });
+  return _id;
+};
+
 const counts = async () => ({
   users: await UserModel.countDocuments(),
   pets: await PetModel.countDocuments(),
@@ -118,6 +139,7 @@ const counts = async () => ({
   conversations: await ConversationModel.countDocuments(),
   messages: await MessageModel.countDocuments(),
   notifications: await NotificationModel.countDocuments(),
+  ratings: await RatingModel.countDocuments(),
 });
 
 /**
@@ -142,7 +164,7 @@ const seedLikeProduction = async () => {
   const rex = await insertPet(ana, 'Rex', ['pets/rex-1.jpg'], 2);
   const bello = await insertPet(marko, 'Bello', [], 3);
 
-  await insertApplication(max, ana, jelena, 'accepted');
+  const maxAdoption = await insertApplication(max, ana, jelena, 'accepted');
   await insertApplication(max, ana, luka, 'rejected');
   await insertApplication(rex, ana, marko, 'pending');
   await insertApplication(bello, marko, jelena, 'withdrawn');
@@ -160,6 +182,16 @@ const seedLikeProduction = async () => {
   await insertNotification(jelena, max, ana);
   // A demo account applied for the smoke-test pet: its owner's notification stays.
   const keptNotification = await insertNotification(smoke, smokeRex, jelena);
+  // Both sides of the demo adoption rated each other; the demo account's
+  // rating of the smoke-test owner belongs to that adoption, so it stays.
+  await insertRating(maxAdoption, max, ana, jelena);
+  await insertRating(maxAdoption, max, jelena, ana);
+  const keptRating = await insertRating(
+    keptApplication,
+    smokeRex,
+    jelena,
+    smoke,
+  );
 
   return {
     ids: { ana, marko, jelena, luka, admin, smoke },
@@ -167,6 +199,7 @@ const seedLikeProduction = async () => {
     keptApplication,
     keptConversation,
     keptNotification,
+    keptRating,
   };
 };
 
@@ -220,14 +253,21 @@ describe('planDemoPurge and applyDemoPurge', () => {
     expect(plan.conversationIds).toHaveLength(1);
     expect(plan.messageIds).toHaveLength(2);
     expect(plan.notificationIds).toHaveLength(2);
+    expect(plan.ratingIds).toHaveLength(2);
     expect(plan.keptElsewhere).toEqual({ applications: 1, conversations: 1 });
     // A dry run changes nothing.
     expect(await counts()).toEqual(before);
   });
 
   it('deletes exactly that and keeps everything else', async () => {
-    const { ids, pets, keptApplication, keptConversation, keptNotification } =
-      await seedLikeProduction();
+    const {
+      ids,
+      pets,
+      keptApplication,
+      keptConversation,
+      keptNotification,
+      keptRating,
+    } = await seedLikeProduction();
     await AdminAuditModel.collection.insertOne({
       seq: 1,
       targetPet: pets.max,
@@ -242,6 +282,7 @@ describe('planDemoPurge and applyDemoPurge', () => {
       conversations: 1,
       messages: 2,
       notifications: 2,
+      ratings: 2,
     });
     expect(result.imageKeys.sort()).toEqual(
       ['pets/max-1.jpg', 'pets/max-2.jpg', 'pets/rex-1.jpg'].sort(),
@@ -265,6 +306,9 @@ describe('planDemoPurge and applyDemoPurge', () => {
     expect(
       (await NotificationModel.find().lean()).map((n) => n._id.toString()),
     ).toEqual([keptNotification.toString()]);
+    expect(
+      (await RatingModel.find().lean()).map((r) => r._id.toString()),
+    ).toEqual([keptRating.toString()]);
     // The audit log is history: it keeps its entries.
     expect(await AdminAuditModel.countDocuments()).toBe(1);
   });
@@ -310,6 +354,18 @@ describe('planDemoPurge and applyDemoPurge', () => {
     const { ids, pets } = await seedLikeProduction();
     const plan = await planDemoPurge();
     await insertApplication(pets.max, ids.ana, ids.marko, 'withdrawn');
+    const before = await counts();
+
+    await expect(applyDemoPurge(plan)).rejects.toThrow(
+      'changed since the check',
+    );
+    expect(await counts()).toEqual(before);
+  });
+
+  it('deletes nothing if the ratings changed after the check', async () => {
+    const { ids } = await seedLikeProduction();
+    const plan = await planDemoPurge();
+    await RatingModel.deleteOne({ rater: ids.ana });
     const before = await counts();
 
     await expect(applyDemoPurge(plan)).rejects.toThrow(
