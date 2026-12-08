@@ -1,41 +1,14 @@
 # Architecture
 
-Diagrams of the **current** implementation (reviewed against the code on 2026-11-16; §1, §2a, §2b, §5 "Messages and notifications", §6 "Docker QA stack" and §7 re-checked on 2026-12-04). For user-facing rules, see [requirements.md](requirements.md); for status and open issues, see [progress.md](progress.md); for the hosted demo, see §6 "Hosted demo"; for the self-hosted alternative, see [deployment.md](deployment.md); for conventions, see [../CLAUDE.md](../CLAUDE.md).
-
-Legend: every diagram shows implemented behavior. Dashed arrows in §1 and §7 are build-time imports; in §2b they are error paths.
+How the **current** implementation works (reviewed against the code on 2026-11-16; §1, §2a, §2b, §5 "Messages and notifications", §6 "Docker QA stack" and §7 re-checked on 2026-12-04). The diagrams are in [diagrams/](diagrams/README.md), indexed by feature, question and type; each section below links to its own. For user-facing rules, see [requirements.md](requirements.md); for status and open issues, see [progress.md](progress.md); for the hosted demo, see §6 "Hosted demo"; for the self-hosted alternative, see [deployment.md](deployment.md); for conventions, see [../CLAUDE.md](../CLAUDE.md).
 
 Reading order for a newcomer: §1 (what runs where), §7 (how the Nx workspace is split), §2a and §2b (one request from the page to the database), §3 (sessions and roles), §5 (the adoption and messaging workflows), §6 (the environments).
 
 ## 1. System architecture
 
-The diagram shows local development. The hosted demo uses the same apps with a proxy in front of the API, a hosted database and Cloudinary for photos (§6, "Hosted demo").
+The hosted demo uses the same apps with a proxy in front of the API, a hosted database, Cloudinary for photos and Brevo for email (§6, "Hosted demo").
 
-```mermaid
-flowchart LR
-  subgraph nx["Nx workspace (pnpm)"]
-    direction TB
-    web["apps/web<br/>React 19 + Vite<br/>localhost:4200"]
-    api["apps/api<br/>Express 4 (esbuild bundle)<br/>localhost:3333"]
-    models["packages/shared/models<br/>@pet-adoption/models<br/>types + constants only"]
-  end
-
-  browser(["Browser"])
-  operator(["Operator with server access"])
-  cli["pnpm admin:grant / admin:revoke / users:verify / audit:verify<br/>apps/api/src/scripts/"]
-  mongo[("MongoDB 8, single-node replica set<br/>Docker container (host port 27018)<br/>pets, users, sessions,<br/>adoptionapplications,<br/>conversations, messages,<br/>notifications, emailverificationtokens,<br/>adminaudits, auditchainheads,<br/>rolechangeguards")]
-
-  browser -- "loads SPA" --> web
-  browser -- "axios /api/*<br/>JSON + sid cookie<br/>(withCredentials, CORS)" --> api
-  web -. "imports types<br/>(workspace:*)" .-> models
-  api -. "imports types + constants<br/>(bundled inline)" .-> models
-  api -- "Mongoose 9<br/>(pets, users, applications,<br/>conversations, admin audit;<br/>transactions)" --> mongo
-  api -- "connect-mongo<br/>(sessions, same client)" --> mongo
-  operator -- "runs" --> cli
-  cli -- "changeUserRole / verifyAuditChain<br/>(only MONGODB_URI + optional<br/>AUDIT_HMAC_KEY)" --> mongo
-  uploads[("Uploaded pet photos (re-encoded)<br/>STORAGE_DRIVER=local: disk (UPLOADS_DIR)<br/>dev: apps/api/uploads<br/>Docker QA: pet-adoption-qa_uploads_data<br/>(FileStorage interface)")]
-  api -- "save / delete files" --> uploads
-  browser -- "img src: /uploads/pets/…" --> api
-```
+Diagram: [System overview](diagrams/system.md#system-overview). Local development, Docker QA, E2E and the hosted demo: [Environments](diagrams/environments.md).
 
 - **Two separate apps.** Locally, the frontend calls the API directly at `VITE_API_URL` (read at build time); there is no Vite or nginx proxy. Section 6 shows how they run in Docker QA, in E2E tests and in the hosted demo, where `VITE_API_URL=/api` goes through a proxy on the same origin. Ports 4200 and 3333 are different *origins* but the same *site*, so the API enables CORS with `credentials: true` and the `SameSite=Lax` session cookie still flows.
 - **The shared library has no runtime dependencies.** It holds the API contract (`Pet`, `User`, `ApiErrorResponse`, input types, allowed values, length limits). Each app keeps its own zod schemas; the API's are checked against the shared types with `satisfies`.
@@ -66,57 +39,14 @@ flowchart LR
 
 **Layers.** Every page uses the same path to the API. Data is fetched in components with TanStack Query; React Router only chooses the page.
 
-```mermaid
-flowchart LR
-  router["app/router.tsx<br/>URL → page component<br/>(no loaders or actions)"]
-  page["features/*/pages + components<br/>rendering, local state,<br/>forms (useFormValidation + zod)"]
-  tq["TanStack Query<br/>useQuery / useMutation<br/>cache keyed by the query-key factories"]
-  qc["app/query-client.ts<br/>retry only network/5xx,<br/>global error toast,<br/>UNAUTHENTICATED → signed out"]
-  fn["features/*/api<br/>one async function per endpoint<br/>+ the feature's query-key factory"]
-  http["lib/api-client.ts (axios)<br/>baseURL = VITE_API_URL, cookie sent,<br/>every failure → ApiError"]
-  api(["Express API /api/*"])
-  models["@pet-adoption/models<br/>types, limits, state machines"]
-
-  router --> page --> tq --> fn --> http --> api
-  qc -. "policy for every<br/>query and mutation" .-> tq
-  page -. "which actions to show<br/>(state machines, isPetEditable)" .-> models
-  fn -. "request and response types" .-> models
-```
+Diagram: [Web app layers and state](diagrams/request-lifecycle.md#web-app-layers-and-state).
 
 - **Pages and components** call `useQuery` / `useMutation` directly with the feature's API functions; `hooks/` holds only queries several components share (`useCurrentUser`, `usePendingApplicationCount`, ...). Components never import axios; they import `ApiError` only to check error codes.
 - **The current user** is the query `['auth', 'me']`. Every identity change (sign-in, sign-out, a 401, suspension) goes through `setCurrentUser` (`features/auth/utils/set-current-user.ts`), which also removes every per-user cache.
 
 **Example: saving the pet edit form** (`PUT /api/pets/:id`, `features/pets/pages/pet-form-page.tsx`).
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor User
-  participant Page as PetFormPage<br/>(/pets/:id/edit)
-  participant V as useFormValidation<br/>(petFormSchema)
-  participant M as useMutation
-  participant Fn as features/pets/api<br/>(updatePet, photo calls)
-  participant API as Express API
-
-  User->>Page: submit
-  Page->>V: validateForSubmit()
-  alt invalid
-    V-->>User: every invalid field shows its error, the first is focused, no request
-  else valid
-    Page->>M: mutate({ input: full pet, images: photo changes })
-    M->>Fn: updatePet(id, input)
-    Fn->>API: PUT /api/pets/:id (JSON + sid cookie)
-    alt saved
-      M->>Fn: then the photo steps: delete removed, upload new, set main
-      M->>M: invalidate ['pets'] (every list and detail)
-      M-->>User: success toast (or a photo-failure toast), then navigate to /pets/:id
-    else 4xx / 5xx { code, details? }
-      Fn-->>M: throws ApiError { status, code, details }
-      M-->>Page: mutation.error (meta.skipGlobalErrorToast: no global toast)
-      Page-->>User: inline message (getErrorMessage) + server field errors on the fields
-    end
-  end
-```
+Diagram: [Saving the pet edit form](diagrams/request-lifecycle.md#saving-the-pet-edit-form).
 
 - **React Router only picks the page component.** There are no route loaders or actions; data is fetched inside components with TanStack Query.
   - **Keys:** `petQueryKeys.list(query)` = `['pets', 'list', { search, species, status, location, sex, goodWith, ageMin, ageMax, aloneTime, sort, page, pageSize }]`, `petQueryKeys.detail(id)`, `applicationQueryKeys.mine(query)` / `.received(query)` = `['applications', 'mine' | 'received', { page, … }]`, `conversationQueryKeys` (`['conversations', 'list' | 'detail' | 'messages', …]`), `userQueryKeys` (`['users', 'profile' | 'pets' | 'ratings', id, …]`), `notificationQueryKeys.all` (`['notifications']`, list and unread count in one response; 30 s stale time, refetched on focus, navigation and opening the panel) and `['auth', 'me']`. Application, conversation, notification, profile, "My pets" and admin data are removed on every identity change (`setCurrentUser`). Invalidating `['pets']` refreshes every list and detail.
@@ -135,50 +65,15 @@ sequenceDiagram
 
 ### 2b. API middleware pipeline
 
-```mermaid
-flowchart TB
-  req(["HTTP request"]) --> reqlog["requestLogger<br/>new random request id → X-Request-Id header,<br/>request context for the logger;<br/>one JSON log line when the response ends"]
-  reqlog --> proxy["requireProxySecret<br/>(only with PROXY_SECRET: the hosted demo, §6)<br/>no matching X-Proxy-Secret → 403 PROXY_REQUIRED"]
-  proxy -- "/uploads/*<br/>(local storage only)" --> files["helmet (CORP cross-origin)<br/>static photo files<br/>(nosniff, immutable cache)"]
-  proxy --> headers["helmet<br/>CSP default-src 'none', DENY framing,<br/>nosniff, CORP same-origin; no X-Powered-By"]
-  headers --> cors["cors<br/>origin = CORS_ORIGIN, credentials"]
-  cors --> origin["requireTrustedOrigin<br/>unsafe method + foreign Origin → 403"]
-  origin --> ipwrite["writeIpRateLimit (/api, not GET, not /api/auth)<br/>500 per 10 min per IP → 429 RATE_LIMITED"]
-  ipwrite --> json["express.json (100 kB)<br/>bad JSON → 400 INVALID_JSON<br/>too large → 413 PAYLOAD_TOO_LARGE<br/>bad encoding/charset → 415"]
-  json --> session["sessionMiddleware<br/>loads req.session from the sid cookie"]
-  session --> router{"router"}
-
-  router -- "/api/health" --> health["{ status: 'ok' }"]
-  router -- "/api/ready" --> ready["MongoDB ping<br/>→ { status: 'ok' } or 503 DATABASE_UNAVAILABLE"]
-  router -- "/api/auth/*" --> rate["rate limiters<br/>(login, register, email verification)"]
-  router -- "GET /api/pets/mine<br/>POST/PUT/DELETE /api/pets/*<br/>all /api/applications/*<br/>POST /api/pets/:id/applications<br/>all /api/conversations/*<br/>POST /api/pets/:id/conversations<br/>all /api/notifications/*<br/>GET /api/users/:id[/pets]" --> auth["requireAuth<br/>reads the user (role, suspension) now<br/>missing → 401 UNAUTHENTICATED<br/>suspended → session ended,<br/>403 ACCOUNT_SUSPENDED"]
-  auth -- "changes" --> userrate["per-user write limits (user id from the session)<br/>applications / new pets / photo uploads / messages / other changes<br/>burst + daily window → 429 RATE_LIMITED"]
-  router -- "/api/admin/* (every path,<br/>router-level)" --> admin["requireAdmin<br/>requireAuth, then role = admin<br/>→ 401 / 403 ADMIN_REQUIRED<br/>+ per-admin rate limits<br/>→ 429 RATE_LIMITED"]
-  router -- "GET /api/pets, /api/pets/:id (public)<br/>/api/auth/me, /logout" --> controller
-  router -- "any other /api path" --> notfound["404 ROUTE_NOT_FOUND"]
-
-  rate --> validate["validateBody(zod)<br/>(POST/PUT with a body only)<br/>→ 400 VALIDATION_FAILED"]
-  auth -- "reads" --> validate
-  userrate --> validate
-  userrate -- "new pet, apply,<br/>start conversation, reply" --> verified["requireVerifiedEmail<br/>unconfirmed → 403 EMAIL_NOT_VERIFIED"]
-  verified --> validate
-  admin --> validate
-  validate --> controller["asyncHandler(controller)<br/>checks ids, throws AppError<br/>no owned pet matched → 403 / 404"]
-  controller --> service["service<br/>pet.service (owner-scoped queries)<br/>application.service (transactions)<br/>conversation.service (participant-scoped)<br/>auth.service / user.service<br/>admin.service / user-role.service<br/>pet-moderation / admin-audit.service"]
-  service --> model["Mongoose model<br/>PetModel / UserModel / ApplicationModel<br/>ConversationModel / MessageModel<br/>AdminAuditModel / AuditChainHeadModel<br/>RoleChangeGuardModel"]
-  model --> db[("MongoDB")]
-  controller --> ok(["JSON response / 201 / 204"])
-
-  proxy & cors & origin & ipwrite & json & rate & auth & userrate & verified & admin & validate & controller & notfound -. "next(error)" .-> handler["errorHandler<br/>→ { code, details? }<br/>logs only 500s (with stack and request id)"]
-```
+Diagrams: [API middleware chain](diagrams/request-lifecycle.md#api-middleware-chain) (every request) and [Guards on a route](diagrams/request-lifecycle.md#guards-on-a-route) (inside a feature router, with a table of the guards each route uses).
 
 - **Logging and request ids.** `requestLogger` runs first. It gives every request a server-generated UUID (returned as `X-Request-Id`; a client-sent one is ignored) and runs the rest of the request in an `AsyncLocalStorage` context, so any log line written while handling it (error handler, storage, audit, readiness) carries the same `requestId`. The logger (`core/logging/logger.ts`) writes one JSON object per line to stdout, with explicitly chosen fields only.
 
 - **Controllers stay thin.** They read params and session, call a service, and map "not found" to `NotFoundError`. Services hold the database access.
 - **Errors leave through one place.** Every error, including rate-limit, validation and origin errors, reaches `errorHandler`. Response bodies are always `{ code, details? }`; the web translates `code`.
 - **Not every route has every step.**
-  - Body validation runs only on routes with a JSON body (`POST /pets`, `PUT /pets/:id`, `POST /pets/:petId/applications`, `POST /pets/:petId/conversations`, `POST /conversations/:id/messages`, `POST /auth/register`, `POST /auth/login`, `POST /auth/email-verification/confirm`, `PUT /admin/users/:id/role`).
-  - `requireAuth` runs on pet create, update, delete and photo routes, on every application and conversation route and on the profile routes, *before* validation, so anonymous requests get 401 whatever the body.
+  - Body validation runs only on routes with a JSON body (`POST /pets`, `PUT /pets/:id`, `POST /pets/:petId/applications`, `POST /pets/:petId/conversations`, `POST /conversations/:id/messages`, `POST /applications/:id/reject`, `POST /applications/:id/rating`, `POST /auth/register`, `POST /auth/login`, `POST /auth/email-verification/confirm`, `PUT /admin/users/:id/role`, `POST /admin/users/:id/suspend`, `POST /admin/pets/:id/hide`).
+  - `requireAuth` runs on `GET /pets/mine`, on pet create, update, delete and photo routes, on every application, conversation, notification and rating route, on the profile routes and on resending the confirmation email, *before* validation, so anonymous requests get 401 whatever the body.
   - `requireAdmin` is mounted on the whole `/api/admin` router (`router.use`), so it also runs for admin paths that match no route: access is denied by default. The admin rate limits run right after it (§5b).
   - Rate limiting runs on `register`/`login` (per IP and per IP+email; new accounts also per IP and day), on confirming an email address (per IP), on every admin request (per admin account), on every other change after `requireAuth` (per user, six kinds with a burst and a daily window), and on all changes outside `/api/auth` per IP before the body is read. Values: `USER_WRITE_LIMITS` / `WRITES_PER_IP` in `core/middleware/rate-limit.ts`.
   - Photo uploads (`POST /pets/:id/images`, `PUT /pets/:id/image`) check the upload rate limit, then ownership (and free slots), before `multer` reads the multipart body. At most 2 images are processed at once per API process. The controller then runs `processPetImage` (magic bytes → `sharp` header check, ≤ 40 MP → re-encode without metadata, EXIF rotation applied, ≤ 2000 px) before anything is stored; the uploaded bytes are never saved.
@@ -232,39 +127,11 @@ Email and password with **server-side sessions**. The browser only holds an opaq
 
 ### 3a. Register / login
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant B as Browser (LoginPage)
-  participant RL as Rate limiters
-  participant C as auth.controller
-  participant S as auth.service + user.service
-  participant SS as session.ts + connect-mongo
-  participant DB as MongoDB
-
-  B->>RL: POST /api/auth/login { email, password }
-  RL->>RL: per IP: 20 per 15 min (login + register)<br/>per IP+email: 5 failed logins per 15 min
-  alt limit exceeded
-    RL-->>B: 429 RATE_LIMITED + Retry-After
-  else allowed
-    RL->>C: validateBody(loginSchema), email trimmed + lowercased
-    C->>S: authenticateWithPassword
-    S->>DB: users.findOne({ email }).select('+passwordHash')
-    S->>S: argon2.verify (dummy hash if no user, so timing is similar)
-    alt wrong email or password
-      S-->>B: 401 INVALID_CREDENTIALS (no cookie)
-    else valid
-      C->>SS: startUserSession(req, userId)
-      SS->>DB: regenerate: delete old session, insert new { userId }
-      SS-->>B: 200 public User + Set-Cookie sid (HttpOnly, SameSite=Lax, Secure in prod, 7 days)
-      B->>B: setQueryData(['auth','me'], user), navigate /pets
-    end
-  end
-```
+Diagram: [Signing in](diagrams/auth.md#signing-in).
 
 Registration (`POST /api/auth/register`) follows the same path with only the per-IP limiters (attempts per 15 minutes, new accounts per day). It runs `registerWithPassword`, which hashes with Argon2id and calls `createUser`. A duplicate email is caught by the unique index and returns 409 `EMAIL_ALREADY_REGISTERED`. On success it calls the same `startUserSession`, so registering signs the user in, and then sends the verification email. A failure there is logged and doesn't fail the registration.
 
-**Email verification** (`features/auth/email-verification.service.ts`).
+**Email verification** (`features/auth/email-verification.service.ts`; diagram: [Confirming an email address](diagrams/auth.md#confirming-an-email-address)).
 
 - **Token:** 32 random bytes (base64url), valid for 24 hours. Only its SHA-256 hash is stored. The email links to `<CORS_ORIGIN>/verify-email#token=…`: the fragment is never sent to a server. The email is in English and Serbian and contains nothing the user typed.
 - **Issuing** (registration and `POST /api/auth/email-verification/resend`, signed in): one transaction locks the user (`lockUnverifiedUser`), deletes the old token and stores the new one; the email goes out after the commit. Concurrent requests run one after another, and the last token is the only valid one; the unique index on `user` backs this up. Resend answers 204, 409 `EMAIL_ALREADY_VERIFIED` (nothing is sent) or 503 `EMAIL_DELIVERY_FAILED` (the user can retry; the previous link no longer works).
@@ -272,39 +139,12 @@ Registration (`POST /api/auth/register`) follows the same path with only the per
 - **Web:** `/verify-email` (`features/auth/pages/verify-email-page.tsx`) reads the token from the fragment, keeps it only in component state and removes it from the address bar. It sends it only when the user clicks, so a mail scanner that runs scripts can't confirm an address. `EmailVerificationNotice` (app shell) and `FormApiError` (pet, application and message forms) offer `ResendVerificationEmail`. `EMAIL_NOT_VERIFIED` and `EMAIL_ALREADY_VERIFIED` make `query-client.ts` refetch the current user.
 - **Operator command:** `pnpm users:verify <email> [--yes]` (`scripts/admin/verify-user.ts`, `features/admin/user-email.service.ts`) confirms one existing account that can't receive the email. A dry run without `--yes` writes nothing. With it, the confirmation, the removal of any outstanding token and an audit entry (`user.email.verified`, source `cli`) are one transaction. No HTTP route does this.
 - **Demo data:** the seeds register through the API, then have the accounts confirmed before creating anything (`scripts/demo/seed-verification.ts`). `dev:seed` (only for the `pet-adoption` database on this computer) and `qa:seed` run the operator command themselves and check the result through `/auth/me`; `prod:seed` stops and lists the commands for the operator.
-- **Restrictions:** `requireVerifiedEmail` (`features/auth/require-auth.ts`) answers 403 `EMAIL_NOT_VERIFIED` on exactly four routes: `POST /pets`, `POST /pets/:petId/applications`, `POST /pets/:petId/conversations` and `POST /conversations/:id/messages`. It runs after `requireAuth` (whose one database read already has the state, so confirming applies to the next request) and after the rate limit, before validation. Admins are not exempt. `require-verified-email.spec.ts` lists every write route as restricted or open, so a new one has to be classified.
+- **Restrictions:** `requireVerifiedEmail` (`features/auth/require-auth.ts`) answers 403 `EMAIL_NOT_VERIFIED` on exactly five routes: `POST /pets`, `POST /pets/:petId/applications`, `POST /pets/:petId/conversations`, `POST /conversations/:id/messages` and `POST /applications/:id/rating`. It runs after `requireAuth` (whose one database read already has the state, so confirming applies to the next request) and after the rate limit, before validation. Admins are not exempt. `require-verified-email.spec.ts` lists every write route as restricted or open, so a new one has to be classified.
 - **Logs** contain the user id, the receipt id and the kind of failure only.
 
 ### 3b. Who am I? / logout
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant UI as Web (useCurrentUser / UserMenu)
-  participant MW as sessionMiddleware
-  participant C as auth.controller
-  participant DB as MongoDB
-
-  UI->>MW: GET /api/auth/me (cookie sid)
-  MW->>DB: sessions.findOne(sid)
-  MW->>C: req.session.userId (or none)
-  alt no session
-    C-->>UI: 401 UNAUTHENTICATED → getCurrentUser returns null
-  else session found
-    C->>DB: users.findById(userId)
-    alt user deleted or suspended
-      C->>DB: endUserSession: delete session document
-      C-->>UI: 401 UNAUTHENTICATED (cookie cleared)
-    else user exists
-      C-->>UI: 200 public User incl. role (toPublicUser: no passwordHash, missing role → user)
-    end
-  end
-
-  UI->>C: POST /api/auth/logout
-  C->>DB: endUserSession: delete session document
-  C-->>UI: 204 + cleared sid cookie
-  UI->>UI: setCurrentUser(null): remove per-user caches, ['auth','me'] = null
-```
+Diagram: [Checking the session and signing out](diagrams/auth.md#checking-the-session-and-signing-out).
 
 - **Session fixation:** `startUserSession` always regenerates the session id. Tests confirm the pre-login cookie stops working.
 - **CSRF:** `SameSite=Lax` plus `requireTrustedOrigin`, with no CSRF tokens. Requests without an `Origin` header (non-browser clients) are allowed.
@@ -316,35 +156,7 @@ sequenceDiagram
 
 ### 3c. Roles and authorization
 
-```mermaid
-flowchart LR
-  visitor(["Visitor<br/>(signed out)"])
-  user(["user<br/>(default for every account)"])
-  admin(["admin"])
-
-  subgraph public["Public"]
-    browse["browse and view pets"]
-  end
-  subgraph signedIn["Signed in (requireAuth)"]
-    post["post pets → becomes their owner"]
-    apply["apply / withdraw (as applicant)"]
-  end
-  subgraph perPet["Per pet, not a role (owner-scoped queries)"]
-    manage["edit / delete / photos of own pets"]
-    decide["accept / reject applications for own pets"]
-  end
-  subgraph adminArea["/api/admin/* (requireAdmin)"]
-    stats["stats + audit log"]
-    users["list users, change roles,<br/>suspend / reinstate<br/>(not oneself, not admins,<br/>never the last admin)"]
-    oversight["all pets: hide / restore listings<br/>all applications: read-only"]
-  end
-
-  visitor --> public
-  user --> public & signedIn
-  signedIn -. "owner of that pet" .-> perPet
-  admin --> public & signedIn & adminArea
-  admin -. "only for pets they own,<br/>like any user" .-> perPet
-```
+Table: [Who can do what](diagrams/auth.md#who-can-do-what) (signed out, unconfirmed, confirmed, admin).
 
 - **Two roles:** `user` and `admin` (`USER_ROLES` in the shared library). There is no "shelter" role: anyone signed in can post pets, and owning a pet is a relation to that pet (`pet.owner`), not a role. Admins get no shortcut around ownership or the adoption state machine; on someone else's pet they get the same 403/404 as any user.
 - **Where the role comes from:** the `role` field on the user document (default `user`; missing on older users, which counts as `user`). The session stores only `userId`. `requireAuth` reads the user's `role`, `suspendedAt` and `emailVerifiedAt` from MongoDB on **every** request (one query; `requireAdmin` reuses it), so promotion, demotion and suspension take effect on the user's next request without signing in again, and nothing the client sends (body, URL, headers, the cached `/auth/me`) can grant access.
@@ -356,140 +168,7 @@ flowchart LR
 
 ### Implemented
 
-```mermaid
-erDiagram
-  USER {
-    ObjectId _id PK
-    string email UK "trimmed, lowercase, max 254"
-    string name "max 100"
-    string passwordHash "Argon2id, select false, optional"
-    string role "user | admin, default user, indexed; missing = user"
-    date suspendedAt "null = active; set by an admin"
-    date emailVerifiedAt "null = unconfirmed (new users); missing = confirmed (older users); no default"
-    date createdAt
-    date updatedAt
-  }
-  EMAIL_VERIFICATION_TOKEN {
-    ObjectId _id PK
-    ObjectId user UK "ref User; unique, so at most one token per user"
-    string tokenHash UK "SHA-256 hex; the token itself is never stored"
-    date expiresAt "24 hours after creation; TTL index removes it 7 days later"
-    date createdAt
-  }
-  ADMIN_AUDIT {
-    ObjectId _id PK
-    number seq UK "1, 2, 3, ... chain position"
-    string action "user.role.changed | user.suspended | user.reinstated | user.email.verified | pet.hidden | pet.restored | users.viewed | pets.viewed | applications.viewed"
-    string outcome "succeeded | denied"
-    ObjectId actor FK "ref User, the acting admin; absent for the CLI"
-    ObjectId targetUser FK "ref User, optional"
-    ObjectId targetPet FK "ref Pet, optional"
-    object metadata "from/to role, reason, error code, page, filters used, row count"
-    string source "admin-ui | cli"
-    date createdAt
-    string prevHash "hash of entry seq-1 (genesis: 64 zeros)"
-    string hash "HMAC-SHA256 with AUDIT_HMAC_KEY, else SHA-256"
-    boolean keyed
-  }
-  AUDIT_CHAIN_HEAD {
-    string _id PK "'admin-audit' (single document)"
-    number seq "last entry"
-    string hash "last entry's hash"
-  }
-  ROLE_CHANGE_GUARD {
-    string _id PK "'user-roles' (single document)"
-    date changedAt "written first by every role change"
-  }
-  PET {
-    ObjectId _id PK
-    ObjectId owner FK "ref User, required, indexed, set from the session"
-    string name "max 100"
-    string species "dog | cat | rabbit | bird | rodent | other"
-    number age "integer >= 0"
-    string description "max 2000"
-    string location "city id from PET_LOCATIONS, e.g. novi-sad; required in the input, missing on older pets"
-    string status "available | pending | adopted, default available"
-    string sex "male | female | unknown, default unknown"
-    string breed "optional, max 60, default empty"
-    object compatibility "children, dogs, cats: yes | no | unknown, default unknown"
-    string aloneTime "short | part-day | full-day | unknown, default unknown"
-    date hiddenAt "null = public; set by an admin (moderation)"
-    array images "0-5 x { _id, key }, e.g. key pets/uuid.jpg; the first is the main photo"
-    date createdAt
-    date updatedAt
-  }
-  SESSION {
-    string _id PK "session id (signed in the sid cookie)"
-    date expires "TTL index removes expired sessions"
-    string session "serialized cookie data + userId"
-  }
-  ADOPTION_APPLICATION {
-    ObjectId _id PK
-    ObjectId pet FK "ref Pet"
-    ObjectId petOwner FK "ref User, copy of pet.owner (for owner lists)"
-    ObjectId applicant FK "ref User, set from the session"
-    string message "1-2000 chars"
-    string status "pending | accepted | rejected | withdrawn"
-    string rejectionReason "optional, 1-1000 chars, set only by the owner's reject"
-    date createdAt
-    date updatedAt
-  }
-  CONVERSATION {
-    ObjectId _id PK
-    ObjectId pet FK "ref Pet"
-    ObjectId petOwner FK "ref User, copy of pet.owner"
-    ObjectId adopter FK "ref User, who started it (from the session)"
-    object lastMessage "body (preview, max 200), sender, createdAt"
-    date createdAt
-    date updatedAt
-  }
-  MESSAGE {
-    ObjectId _id PK "also the paging cursor"
-    ObjectId conversation FK "ref Conversation"
-    ObjectId sender FK "ref User, from the session"
-    string body "1-2000 chars, trimmed"
-    date createdAt "no updatedAt: messages never change"
-  }
-  RATING {
-    ObjectId _id PK
-    ObjectId application FK "ref AdoptionApplication, an accepted one"
-    ObjectId pet FK "ref Pet, copy of application.pet (cleanup only, never sent)"
-    ObjectId rater FK "ref User, from the session"
-    ObjectId ratee FK "ref User, the application's other party"
-    string raterRole "owner | adopter"
-    number score "integer 1-5"
-    string comment "optional, max 500, trimmed"
-    date createdAt "no updatedAt: ratings never change"
-  }
-  NOTIFICATION {
-    ObjectId _id PK
-    ObjectId recipient FK "ref User"
-    string type "message | applicationReceived | applicationAccepted | applicationRejected"
-    ObjectId pet FK "ref Pet"
-    ObjectId actor FK "ref User, who caused it"
-    ObjectId conversation FK "optional, for message"
-    ObjectId application FK "optional, for the application types"
-    boolean read
-    date createdAt "moved forward when a message notification is reused"
-  }
-  USER ||--o| EMAIL_VERIFICATION_TOKEN : "confirms with (user)"
-  USER ||--o{ PET : "owns (owner)"
-  USER ||--o{ ADOPTION_APPLICATION : "submits (applicant)"
-  USER ||--o{ ADOPTION_APPLICATION : "receives (petOwner)"
-  PET ||--o{ ADOPTION_APPLICATION : "receives"
-  PET ||--o{ CONVERSATION : "is discussed in"
-  USER ||--o{ CONVERSATION : "starts (adopter) / receives (petOwner)"
-  CONVERSATION ||--o{ MESSAGE : "contains"
-  USER ||--o{ MESSAGE : "sends (sender)"
-  USER ||--o{ NOTIFICATION : "receives (recipient)"
-  PET ||--o{ NOTIFICATION : "is about"
-  ADOPTION_APPLICATION ||--o{ RATING : "is rated in (at most one per party)"
-  USER ||--o{ RATING : "rates (rater) / is rated (ratee)"
-  SESSION }o--|| USER : "userId (plain string, not a Mongoose ref)"
-  USER ||--o{ ADMIN_AUDIT : "acts (actor)"
-  USER ||--o{ ADMIN_AUDIT : "is affected (targetUser)"
-  PET ||--o{ ADMIN_AUDIT : "is moderated (targetPet)"
-```
+Diagrams: [Data model](diagrams/data-model.md), in three parts: [core adoption](diagrams/data-model.md#core-adoption-users-pets-applications-ratings) (users, pets, applications, ratings), [messaging and notifications](diagrams/data-model.md#messaging-and-notifications), and [accounts, sessions and the audit log](diagrams/data-model.md#accounts-sessions-and-the-audit-log). They show references, statuses and unique indexes; the Mongoose schemas hold every field.
 
 - **Mongoose models:** `USER`, `PET`, `ADOPTION_APPLICATION`, `CONVERSATION`, `MESSAGE`, `NOTIFICATION`, `RATING`, `ADMIN_AUDIT`, `AUDIT_CHAIN_HEAD` and `ROLE_CHANGE_GUARD` (`features/users/`, `features/pets/`, `features/applications/`, `features/conversations/`, `features/notifications/`, `features/ratings/`, `features/admin/`). `SESSION` is the `sessions` collection, managed by `connect-mongo`; it has no Mongoose model.
 - **Admin audit log:** written in the same transaction as each change, so a change never exists without its record; refused attempts and list views get their own entry. No update or delete path exists in the app (model hooks refuse them). See §5b for the hash chain and its limits.
@@ -530,28 +209,11 @@ The state machines live in the shared library (`adoption-application.model.ts`),
 
 ### Application states
 
-```mermaid
-stateDiagram-v2
-  [*] --> pending : submit (signed-in user, not the owner)
-  pending --> accepted : accept (pet owner)
-  pending --> rejected : reject (pet owner)
-  pending --> rejected : autoReject (system, another application accepted)
-  pending --> withdrawn : withdraw (applicant)
-  accepted --> [*]
-  rejected --> [*]
-  withdrawn --> [*]
-```
+Diagram: [Application states](diagrams/adoption.md#application-states). For the whole journey across features: [Adoption overview](diagrams/adoption.md#adoption-overview).
 
 ### Pet states
 
-```mermaid
-stateDiagram-v2
-  [*] --> available : pet created
-  available --> pending : first pending application
-  pending --> available : last pending application rejected or withdrawn
-  pending --> adopted : an application is accepted
-  adopted --> [*]
-```
+Diagram: [Pet states](diagrams/adoption.md#pet-states).
 
 - **How the two machines interact:** the pet status always follows from its applications. `application.service.ts` applies the pet transition in the same transaction as the application change, and `transitionPetStatus` rejects any change the pet machine doesn't allow.
 - **When a transition fails:**
@@ -564,31 +226,7 @@ stateDiagram-v2
 
 ### Accepting an application (one transaction)
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant O as Pet owner
-  participant C as application.controller
-  participant S as application.service
-  participant DB as MongoDB (transaction)
-
-  O->>C: POST /api/applications/:id/accept
-  C->>S: transitionApplication(id, userId, 'accept')
-  S->>S: role check (outside the transaction): owner? → else 403 / 404
-  S->>DB: start transaction
-  S->>DB: lockPet: write pet.updatedAt (a concurrent transaction on this pet now conflicts)
-  S->>DB: pet must be pending, else 409 PET_NOT_AVAILABLE
-  S->>DB: application must still be pending, else 409 INVALID_STATUS_TRANSITION
-  S->>DB: application → accepted (conditional update)
-  S->>DB: other pending applications for the pet → rejected
-  S->>DB: pet pending → adopted
-  alt any step fails
-    DB-->>S: abort: no change is kept
-  else
-    DB-->>S: commit: all changes visible together
-  end
-  S-->>O: 200 owner view, or the error
-```
+Diagram: [Accepting an application](diagrams/adoption.md#accepting-an-application) (with the notifications and the applicant-suspended check inside the transaction); submit, reject and withdraw: [the table below it](diagrams/adoption.md#reject-withdraw-and-submit).
 
 - **Concurrency:** the first write locks the pet, so two simultaneous acceptances (or a withdraw racing a reject) can't both act on stale data. MongoDB raises a write conflict, `connection.transaction()` retries the losing transaction, and the retry sees the committed result (409). The unique "one accepted per pet" index is the final guarantee.
 - **The same pattern** (lock the pet, check, write, adjust the pet status) is used for submit, reject and withdraw, so the pet status stays consistent even when the last two pending applications end at the same moment.
@@ -597,35 +235,7 @@ sequenceDiagram
 
 Replying in a conversation (`POST /api/conversations/:id/messages`, `sendReply` in `conversation.service.ts`). Starting one from the pet page (`POST /api/pets/:petId/conversations`, `sendMessageAboutPet`) is the same, except that it locks the pet first and applies the pet rules (hidden or missing → 404, own pet → 403, adopted → 409 for a new conversation).
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor S as Sender (browser)
-  participant API as requireAuth → messageSend limit<br/>→ requireVerifiedEmail → validateBody
-  participant CS as conversation.service
-  participant NS as notification.service
-  participant DB as MongoDB (one transaction)
-  actor R as Recipient (browser)
-
-  S->>API: POST /api/conversations/:id/messages { body }
-  API->>CS: sendReply(id, userId from session, body)
-  CS->>DB: update lastMessage where _id and the sender is a participant
-  alt no match (foreign, guessed or missing id)
-    CS-->>S: 404 CONVERSATION_NOT_FOUND
-  else matched (this write also locks the conversation)
-    opt the sender also wrote the previous message (not an answer)
-      CS->>DB: lockUser(sender), count unanswered messages
-      CS-->>S: 409 UNANSWERED_MESSAGES_LIMIT if 5 already wait
-    end
-    CS->>DB: insert the message
-    CS->>NS: mark the sender's own notification for this conversation read
-    CS->>NS: notifyMessage: upsert one unread notification for the recipient
-    DB-->>CS: commit (or abort: no message, no notification)
-    CS-->>S: 201 message view
-  end
-  Note over R: No push: the bell refetches GET /api/notifications<br/>(30 s stale time, on focus, navigation and opening the panel)
-  R->>R: open the notification → the conversation page
-```
+Diagram: [Replying in a conversation](diagrams/messaging.md#replying-in-a-conversation); notification types: [Where notifications come from](diagrams/messaging.md#where-notifications-come-from).
 
 - **Application events** use the same mechanism: `application.service.ts` calls `notifyApplicationEvents` inside the submit, accept and reject transactions (including the automatic rejections when another application is accepted), so a rolled-back change leaves no notification.
 - **What notifications are not:** no email, push or WebSocket delivery, and no per-conversation unread marker; reading a conversation without replying leaves its notification unread (requirements "Known limitations").
@@ -652,36 +262,7 @@ Admins see platform-wide counts, users, pets, applications and the audit log; th
 - Suspension keeps all data. A suspended applicant's pending applications stay pending: the owner can reject them, but accepting returns 409 `APPLICANT_SUSPENDED`.
 - Hiding keeps the pet, its status and its applications; only new applications are refused (404, checked after the pet lock). The owner keeps seeing and managing it and can't unhide it (`hiddenAt` is in no input schema).
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor Op as Operator (server access)
-  actor A as Admin (browser)
-  participant CLI as pnpm admin:grant
-  participant API as /api/admin/... (change)
-  participant S as runAudited + service
-  participant DB as MongoDB (transaction)
-
-  Note over Op,CLI: First admin: the person registers in the app, then
-  Op->>CLI: admin:grant <email> (dry run), then --yes
-  CLI->>S: changeUserRole { target, role: admin, source: cli } (no actor)
-
-  Note over A,API: Later: Users / Pets pages (confirmation dialog, optional reason)
-  A->>API: role / suspend / reinstate / hide / restore + sid cookie
-  API->>API: requireAdmin (role + suspension read now) → rate limit (30 changes / 15 min / admin) → validateBody
-  API->>S: { target from URL, actor from session, source: admin-ui }
-  S->>DB: user changes: write the role-change guard first, listings: lock the pet first
-  S->>DB: actor still an active admin? else 403 ADMIN_REQUIRED
-  S->>DB: rules (own account, last admin, admin/suspended, target exists)
-  S->>DB: apply the change + append the audit entry (same transaction)
-  DB-->>S: commit, or abort: nothing kept
-  alt a rule refused it (AppError)
-    S->>DB: append an audit entry with outcome denied + the error code
-    S-->>API: 403 / 404 / 409 { code }
-  else
-    S-->>API: 200 (public user or pet)
-  end
-```
+Diagram: [An audited admin change](diagrams/admin.md#an-audited-admin-change) (the first admin by command, then changes from the admin area).
 
 - **Why the guard document:** each transaction alone would see another admin, so two admins demoting each other at the same moment could otherwise leave none; likewise a promotion and a suspension of the same user could otherwise both succeed. Every role or suspension change writes the same document first; MongoDB lets one transaction hold it, the other retries and then sees the result (both tested).
 - **Effect on sessions:** nothing to revoke. The next request of the affected user is authorized against the current role and suspension (tested: a demoted admin gets 403, a suspended user's open session gets 403 `ACCOUNT_SUSPENDED` and is ended).
@@ -703,26 +284,7 @@ Three environments, each with its own data: **local development** (MongoDB in Do
 
 The live demo (`https://pet-adoption-26o.pages.dev`) runs on managed free tiers. The settings, without real values, are in [`.env.render.example`](../.env.render.example).
 
-```mermaid
-flowchart LR
-  browser(["Browser"])
-
-  subgraph pages["Cloudflare Pages (one origin)"]
-    spa["Static Vite build<br/>dist/apps/web<br/>VITE_API_URL=/api"]
-    fn["Pages Function /api/*<br/>functions/api/[[path]].ts<br/>→ apps/web/src/edge/api-proxy.ts"]
-  end
-
-  api["API Docker image<br/>(apps/api/Dockerfile)<br/>Render"]
-  atlas[("MongoDB Atlas<br/>replica set")]
-  cdn[("Cloudinary<br/>pet photos + CDN")]
-
-  browser -- "loads SPA" --> spa
-  browser -- "/api/* + sid cookie<br/>(same origin)" --> fn
-  fn -- "forwards to API_ORIGIN<br/>+ X-Proxy-Secret, X-Proxy-Client-Ip" --> api
-  api -- "Mongoose, sessions,<br/>transactions (TLS)" --> atlas
-  api -- "signed upload / destroy<br/>(STORAGE_DRIVER=cloudinary)" --> cdn
-  browser -- "img src: res.cloudinary.com/…" --> cdn
-```
+Diagram: [Hosted demo](diagrams/environments.md#hosted-demo).
 
 - **One origin.** The browser sends API requests to `/api` on the Pages site, so the `SameSite=Lax` session cookie stays first-party and the API's `Origin` check compares against the Pages origin (`CORS_ORIGIN`). Platform domains such as `pages.dev` and `onrender.com` are on the Public Suffix List, so calling the Render host directly from the browser would make the cookie cross-site (deployment.md, §11 "Same-site cookies").
 - **The proxy** (`proxyApiRequest`) forwards method, path, query, headers and a streamed body to `API_ORIGIN` and returns the API's response unchanged (including `Set-Cookie`; redirects are not followed). It removes client-supplied forwarding and client-IP headers, adds the `PROXY_SECRET` and the client IP Cloudflare saw (`CF-Connecting-IP`), and fails closed (500) if its bindings are missing or malformed. Both bindings exist only in the Pages project settings.
@@ -742,31 +304,7 @@ The self-hosted alternative (the same images behind Caddy on one VM, local photo
 
 `docker-compose.qa.yml` (project `pet-adoption-qa`) runs the Dockerfiles for manual QA and for showing the app. It shares nothing with the development MongoDB: different containers, network and volumes.
 
-```mermaid
-flowchart LR
-  browser(["Browser<br/>http://127.0.0.1:4203"])
-  scripts["pnpm qa:up / ps / logs / down<br/>(qa-compose.ts, never -v)<br/>pnpm qa:seed · pnpm qa:reset"]
-
-  subgraph qa["docker-compose.qa.yml (project pet-adoption-qa, network pet-adoption-qa)"]
-    direction TB
-    qweb["web: nginx + Vite build<br/>127.0.0.1:4203 → 80<br/>healthy: GET /"]
-    qapi["api (bundle, NODE_ENV=development)<br/>127.0.0.1:3336 → 3333<br/>healthy: GET /api/health<br/>emails → /tmp/pet-adoption-outbox"]
-    qmongo[("mongodb: own server, replica set rs0<br/>database pet-adoption-qa<br/>127.0.0.1:27019 → 27017<br/>healthy: writable primary")]
-    qdb[("volumes pet-adoption-qa_mongodb_data,<br/>pet-adoption-qa_mongodb_config")]
-    qup[("volume pet-adoption-qa_uploads_data")]
-  end
-
-  browser -- "loads SPA" --> qweb
-  browser -- "/api/* + /uploads/*<br/>(VITE_API_URL baked in at build)" --> qapi
-  qapi -- "mongodb://mongodb:27017/pet-adoption-qa" --> qmongo
-  qmongo --- qdb
-  qapi --- qup
-  qweb -. "starts after api is healthy" .-> qapi
-  qapi -. "starts after mongodb is healthy" .-> qmongo
-  scripts -- "docker compose -f … -p pet-adoption-qa" --> qa
-  scripts -- "qa:seed: HTTP to 127.0.0.1:3336/api" --> qapi
-  scripts -- "qa:seed confirms the demo accounts<br/>(users:verify, 127.0.0.1:27019);<br/>qa:reset: docker exec" --> qmongo
-```
+Diagram: [Docker QA stack](diagrams/environments.md#docker-qa-stack).
 
 - **Isolation by storage:** a separate MongoDB server and separate volumes, not just a different database name.
   - **Fixed connection:** the API's connection string is fixed in the QA file.
@@ -780,23 +318,7 @@ flowchart LR
 
 ### E2E tests
 
-```mermaid
-flowchart LR
-  pw["Playwright (Chromium)<br/>apps/web-e2e"]
-  web["Production build of the web app<br/>(vite build → dist/e2e/web)<br/>served by vite preview, localhost:4201"]
-  api["Real API from source (tsx)<br/>localhost:3334"]
-  db[("In-memory MongoDB replica set<br/>127.0.0.1:27031, empty on every run")]
-  tmp[("Temporary uploads directory")]
-  cli["admin:grant command<br/>(support/admin.ts)"]
-
-  pw -- "drives the UI in a browser" --> web
-  pw -- "test setup: register users,<br/>create pets, apply (support/api.ts)" --> api
-  pw -- "make a test admin" --> cli
-  cli --> db
-  web -- "pages call VITE_API_URL" --> api
-  api --> db
-  api --> tmp
-```
+Diagram: [E2E tests](diagrams/environments.md#e2e-tests).
 
 - **Admins in E2E** are created exactly like in production: the test registers a user through the API, then runs the real `admin:grant` command against the run's database (fixed port 27031, `E2E_MONGODB_URI` in `support/config.ts`). There is no test-only way to become an admin.
 
@@ -813,20 +335,7 @@ flowchart LR
 
 Four Nx projects, found from the pnpm workspace (`pnpm-workspace.yaml`); targets are mostly inferred by the plugins in `nx.json` (`@nx/js/typescript`, `@nx/vite`, `@nx/vitest`, `@nx/eslint`, `@nx/playwright`). The API's build, serve and prune targets are written out in `apps/api/package.json` (`nx` field). `pnpm nx show project <name>` lists a project's final targets; `pnpm nx graph` draws the graph.
 
-```mermaid
-flowchart TB
-  web["@pet-adoption/web · apps/web<br/>tags: none<br/>lint · typecheck · test · build · dev · preview"]
-  api["@pet-adoption/api · apps/api<br/>tags: scope:api<br/>lint · typecheck · test · build · serve · prune"]
-  e2e["@pet-adoption/web-e2e · apps/web-e2e<br/>tags: none<br/>lint · typecheck · e2e"]
-  models["@pet-adoption/models · packages/shared/models<br/>tags: scope:shared, type:data<br/>lint · typecheck"]
-  fn["functions/api/[[path]].ts<br/>Cloudflare Pages Function<br/>(not an Nx project)"]
-
-  web -- "import (workspace:*)" --> models
-  api -- "import (workspace:*), bundled inline" --> models
-  e2e == "implicitDependencies<br/>(runs vite build apps/web by file path)" ==> web
-  e2e == "implicitDependencies<br/>(runs tsx apps/api/src/main.ts, admin-role.ts)" ==> api
-  fn -. "relative import of<br/>apps/web/src/edge/api-proxy.ts" .-> web
-```
+Diagram: [Nx projects](diagrams/system.md#nx-projects).
 
 The Nx graph has four edges. `web → models` and `api → models` come from imports. The E2E project imports neither app; it starts them by file path, so its two edges are declared by hand (`implicitDependencies` in the `nx` field of `apps/web-e2e/package.json`, 2026-12-04). Because of them, a change to the web app, the API or the shared library invalidates the cached E2E result and makes `nx affected` select E2E. The dotted arrow is a dependency Nx can't see.
 

@@ -139,7 +139,7 @@ flowchart LR
   browser -- photo URLs --> photos
 ```
 
-Detailed diagrams are in [docs/architecture.md](docs/architecture.md): the frontend layers and a request from form to database (§2), sign-in, sessions and roles (§3), the data model (§4), the adoption state machines and the messaging and notification flow (§5), the Docker QA and E2E environments (§6) and the Nx project graph (§7).
+This is a simplified overview. The detailed diagrams are in [docs/diagrams](docs/diagrams/README.md), indexed by feature, by question and by diagram type: the system and Nx projects, a request from page to database, sign-in, email confirmation and permissions, the data model, the adoption workflow and ratings, messaging and notifications, photo uploads, administration and the environments. The explanations behind them are in [docs/architecture.md](docs/architecture.md).
 
 ## Running locally
 
@@ -351,7 +351,8 @@ The repository also contains a self-hosted alternative that was prepared and tes
 | Document                                                     | Contents                                                                                                        |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | [docs/requirements.md](docs/requirements.md)                 | Roles, workflows, business rules, rate limits and known limitations                                             |
-| [docs/architecture.md](docs/architecture.md)                 | Mermaid diagrams of the system, request pipeline, auth, data model and workflows; how the API code is organised |
+| [docs/architecture.md](docs/architecture.md)                 | How the system, request pipeline, auth, data model and workflows work; how the API code is organised            |
+| [docs/diagrams](docs/diagrams/README.md)                     | Mermaid diagrams, indexed by feature, by question and by diagram type                                           |
 | [docs/design-system.md](docs/design-system.md)               | UI tokens, components and form conventions                                                                      |
 | [docs/production-readiness.md](docs/production-readiness.md) | Security controls in place and the gaps before real users                                                       |
 | [docs/deployment.md](docs/deployment.md)                     | Operating the live demo, and the self-hosted deployment plan and configuration reference                        |
