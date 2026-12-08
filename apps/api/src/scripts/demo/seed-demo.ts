@@ -21,12 +21,14 @@ import {
   applicationMessage,
   CONVERSATIONS,
   PETS,
+  RATINGS,
   rejectionReason,
   USERS,
   type ApplicationSpec,
   type ConversationSpec,
   type Outcome,
   type PetSpec,
+  type RatingSpec,
   type UserKey,
 } from './demo-data';
 import {
@@ -73,6 +75,8 @@ import {
  *
  * Conversations: the demo messages (CONVERSATIONS) are sent in order, each
  * only once; a conversation someone else wrote in is reported, not extended.
+ * Ratings (RATINGS) are given once each, after the decisions, by the side of
+ * the accepted application the dataset names.
  * Seeding applications notifies their owners, so the seed then marks the
  * demo accounts' own "new application" notifications read (seed-guards.ts).
  *
@@ -746,6 +750,69 @@ const ensureConversation = async (
   return null;
 };
 
+const ratingLabel = (spec: RatingSpec) => `${spec.by} of ${spec.pet}`;
+
+/**
+ * Rates the other party of the pet's accepted application, once: skipped if
+ * the rater's `ratedByMe` says it is done. Ratings can't be changed, so an
+ * existing one is kept whatever its score. An application that isn't
+ * accepted (yet) is left to the final check, or planned in a dry run.
+ */
+const ensureRating = async (
+  spec: RatingSpec,
+  pet: Pet | null,
+  adopter: Session | null,
+  owner: Session | null,
+): Promise<void> => {
+  const label = ratingLabel(spec);
+  const rater = spec.by === 'owner' ? owner : adopter;
+  const application =
+    pet && adopter ? await newestApplication(adopter, pet._id) : undefined;
+
+  if (!pet || !rater || !application || application.status !== 'accepted') {
+    if (dryRun) {
+      plan(`rate as the ${label}`);
+    }
+    return;
+  }
+
+  // The owner's view carries the owner's own `ratedByMe`.
+  const ratedByMe =
+    spec.by === 'adopter'
+      ? application.ratedByMe
+      : (
+          await listAll<ReceivedApplication>(
+            '/applications/received',
+            rater,
+            `Listing the applications for ${rater.user.email}'s pets`,
+          )
+        ).find((received) => received._id === application._id)?.ratedByMe;
+
+  if (ratedByMe) {
+    console.log(`  = rating by the ${label}`);
+    return;
+  }
+
+  if (dryRun) {
+    plan(`rate as the ${label}`);
+    return;
+  }
+
+  expectStatus(
+    await call(`/applications/${application._id}/rating`, {
+      method: 'POST',
+      session: rater,
+      json: {
+        score: spec.score,
+        ...(spec.comment ? { comment: spec.comment } : {}),
+      },
+    }),
+    [201],
+    `Rating (${label})`,
+  );
+  console.log(`  + rating by the ${label}`);
+};
+
 /** See demoNotificationsToMarkRead. */
 const markDemoNotificationsRead = async (
   sessions: ReadonlyArray<Session | null>,
@@ -847,6 +914,15 @@ const checkApiSupportsDemoData = async () => {
       `The API at ${target.apiUrl} has no notifications (HTTP ${notifications.status}), so it runs older code than this seed. ${fix}`,
     );
   }
+
+  // Signed out, a user's ratings answer 401; older code has no such route (404).
+  const ratings = await probe('/users/000000000000000000000000/ratings');
+
+  if (ratings.status !== 401) {
+    throw new Error(
+      `The API at ${target.apiUrl} has no ratings (HTTP ${ratings.status}), so it runs older code than this seed. ${fix}`,
+    );
+  }
 };
 
 const LABELS: Record<SeedTarget['name'], string> = {
@@ -945,6 +1021,24 @@ const seedPass = async (): Promise<string[]> => {
     }
   }
 
+  for (const spec of RATINGS) {
+    const adoption = APPLICATIONS.find(
+      (application) =>
+        application.pet === spec.pet && application.outcome === 'accepted',
+    );
+
+    if (!adoption) {
+      throw new Error(`Demo rating for ${spec.pet}: no accepted application`);
+    }
+
+    await ensureRating(
+      spec,
+      pets.get(spec.pet) ?? null,
+      sessions[adoption.applicant],
+      ownerOf(spec.pet),
+    );
+  }
+
   await markDemoNotificationsRead(Object.values(sessions), seedUserIds);
 
   // Decisions are final, so data changed by hand can't be repaired; report it.
@@ -1013,7 +1107,7 @@ const main = async () => {
 
   await checkApiSupportsDemoData();
   console.log(
-    '  API supports the demo data, pet locations, /pets/mine and notifications',
+    '  API supports the demo data, pet locations, /pets/mine, notifications and ratings',
   );
 
   // A confirmed production run first makes the whole pass as a dry run and
@@ -1070,7 +1164,7 @@ const main = async () => {
 
   console.log(
     `\nDone: ${Object.keys(USERS).length} users, ${PETS.length} pets, ${APPLICATIONS.length} applications, ` +
-      `${CONVERSATIONS.length} conversations.\n` +
+      `${CONVERSATIONS.length} conversations, ${RATINGS.length} ratings.\n` +
       `Sign in as any of ${Object.values(USERS)
         .map((user) => user.email)
         .join(', ')} with the demo password.`,

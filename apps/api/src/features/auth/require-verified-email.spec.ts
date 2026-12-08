@@ -23,6 +23,7 @@ import { conversationRouter } from '../conversations/conversation.routes';
 import { notificationRouter } from '../notifications/notification.routes';
 import { PetModel } from '../pets/pet.model';
 import { petRouter } from '../pets/pet.routes';
+import { ratingRouter } from '../ratings/rating.routes';
 import { UserModel } from '../users/user.model';
 import { authRouter } from './auth.routes';
 import { userRouter } from '../users/user.routes';
@@ -304,6 +305,7 @@ describe('what an unverified user can still do', () => {
       `/api/users/${userId}`,
       `/api/users/${owner.userId}`,
       `/api/users/${owner.userId}/pets`,
+      `/api/users/${owner.userId}/ratings`,
       '/api/pets/mine',
     ]) {
       expect((await agent.get(path)).status).toBe(200);
@@ -513,6 +515,7 @@ describe('route inventory', () => {
     ['/users', userRouter],
     ['/admin', adminRouter],
     ['/notifications', notificationRouter],
+    ['', ratingRouter],
   ];
 
   /** Every route that isn't a GET, with its middleware in order. */
@@ -532,6 +535,7 @@ describe('route inventory', () => {
   // A new write route must be added to one of these two lists: decide
   // whether it publishes a listing or contacts another user.
   const restricted = [
+    'POST /applications/:id/rating',
     'POST /conversations/:id/messages',
     'POST /pets/',
     'POST /pets/:petId/applications',

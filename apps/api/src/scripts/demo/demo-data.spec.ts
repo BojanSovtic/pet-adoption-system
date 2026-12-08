@@ -11,11 +11,13 @@ import { createApplicationSchema } from '../../features/applications/application
 import { registerSchema } from '../../features/auth/auth.schema';
 import { sendMessageSchema } from '../../features/conversations/conversation.schema';
 import { createPetSchema } from '../../features/pets/pet.schema';
+import { createRatingSchema } from '../../features/ratings/rating.schema';
 import {
   APPLICATIONS,
   applicationMessage,
   CONVERSATIONS,
   PETS,
+  RATINGS,
   USERS,
   type ApplicationSpec,
   type Outcome,
@@ -293,6 +295,39 @@ describe('demo dataset', () => {
 
         expect(unanswered, user).toBeLessThan(UNANSWERED_MESSAGES_LIMIT);
       }
+    });
+  });
+
+  describe('ratings', () => {
+    it('sends ratings the API accepts', () => {
+      for (const { score, comment } of RATINGS) {
+        expect(createRatingSchema.safeParse({ score, comment }).success).toBe(
+          true,
+        );
+      }
+    });
+
+    // Only an accepted application can be rated, once per side.
+    it('rates only adopted pets, each side at most once', () => {
+      for (const spec of RATINGS) {
+        expect(
+          applicationsFor(spec.pet).filter((a) => a.outcome === 'accepted'),
+          spec.pet,
+        ).toHaveLength(1);
+      }
+
+      const sides = RATINGS.map((spec) => `${spec.pet}|${spec.by}`);
+      expect(new Set(sides).size).toBe(sides.length);
+    });
+
+    it('leaves one side of an adoption unrated, so the demo shows the action', () => {
+      const adopted = new Set(RATINGS.map((spec) => spec.pet));
+
+      expect(
+        [...adopted].some(
+          (pet) => RATINGS.filter((spec) => spec.pet === pet).length < 2,
+        ),
+      ).toBe(true);
     });
   });
 

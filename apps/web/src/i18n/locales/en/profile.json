@@ -11,5 +11,22 @@
   "petsError": "Pets could not be loaded.",
   "petsPagination": "Pages of pets",
   "pageOutOfRange": "There are no pets on this page.",
-  "firstPage": "Go to the first page"
+  "firstPage": "Go to the first page",
+  "ratings": {
+    "title": "Ratings",
+    "hint": "Members can rate each other once an adoption application between them is accepted. Ratings describe the adoption process and can't be changed.",
+    "none": "No ratings yet",
+    "count_one": "{{count}} rating",
+    "count_other": "{{count}} ratings",
+    "outOf": "{{score}} out of {{max}}",
+    "as": {
+      "owner": "as owner",
+      "adopter": "as adopter"
+    },
+    "loading": "Loading ratings...",
+    "error": "Ratings could not be loaded.",
+    "empty": "{{name}} has no ratings yet.",
+    "pagination": "Pages of ratings",
+    "pageOutOfRange": "There are no ratings on this page."
+  }
 }

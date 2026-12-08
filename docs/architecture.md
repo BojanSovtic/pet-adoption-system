@@ -119,7 +119,7 @@ sequenceDiagram
 ```
 
 - **React Router only picks the page component.** There are no route loaders or actions; data is fetched inside components with TanStack Query.
-  - **Keys:** `petQueryKeys.list(query)` = `['pets', 'list', { search, species, status, location, sex, goodWith, ageMin, ageMax, aloneTime, sort, page, pageSize }]`, `petQueryKeys.detail(id)`, `applicationQueryKeys.mine(query)` / `.received(query)` = `['applications', 'mine' | 'received', { page, … }]`, `conversationQueryKeys` (`['conversations', 'list' | 'detail' | 'messages', …]`), `userQueryKeys` (`['users', 'profile' | 'pets', id, …]`), `notificationQueryKeys.all` (`['notifications']`, list and unread count in one response; 30 s stale time, refetched on focus, navigation and opening the panel) and `['auth', 'me']`. Application, conversation, notification, profile, "My pets" and admin data are removed on every identity change (`setCurrentUser`). Invalidating `['pets']` refreshes every list and detail.
+  - **Keys:** `petQueryKeys.list(query)` = `['pets', 'list', { search, species, status, location, sex, goodWith, ageMin, ageMax, aloneTime, sort, page, pageSize }]`, `petQueryKeys.detail(id)`, `applicationQueryKeys.mine(query)` / `.received(query)` = `['applications', 'mine' | 'received', { page, … }]`, `conversationQueryKeys` (`['conversations', 'list' | 'detail' | 'messages', …]`), `userQueryKeys` (`['users', 'profile' | 'pets' | 'ratings', id, …]`), `notificationQueryKeys.all` (`['notifications']`, list and unread count in one response; 30 s stale time, refetched on focus, navigation and opening the panel) and `['auth', 'me']`. Application, conversation, notification, profile, "My pets" and admin data are removed on every identity change (`setCurrentUser`). Invalidating `['pets']` refreshes every list and detail.
   - **The pet list keeps its state in the URL** (the `GET /api/pets` parameter names, defaults left out) through `useSearchParams`, so Back and shared links restore it. Search is debounced by 300 ms, and any change other than the page resets to page 1. `features/pets/utils/pet-list-params.ts` is the one place that parses (invalid values fall back to defaults), serializes, builds the API query and lists the active filters as chips; a new filter is added there, in `PetListQuery` and `petListQuerySchema`/`toPetListFilter`, plus one control. A page change scrolls to and focuses the result count, so a phone user doesn't land at the bottom of the next page.
   - **Which kind of state goes where:** data the API owns goes in TanStack Query; state that should survive Back, reloads and shared links goes in the URL; temporary UI state that components on different routes share goes in a Zustand store; everything else stays in component state. There is no React Context.
   - **The comparison shortlist is the only Zustand store** (`features/pets/stores/pet-shortlist-store.ts`; rules in requirements.md "Browsing and searching pets"). It holds the picked pet ids (at most 3, in the order picked) and `toggle`, `remove` and `clear`, in memory only: no persistence middleware, nothing in local or session storage. Components subscribe through selectors, so each re-renders only when its part changes: `CompareToggleButton` (on `PetCard` when the list passes `canCompare`, and on the pet page) reads whether its pet is picked and whether the list is full; `PetShortlistTray` (in the app shell, after `<main>`, `sticky bottom-0`) reads the ids. The store holds no pet data: the tray and the comparison page load pets with `usePetsById`, one `petQueryKeys.detail(id)` query per id, which are the pet page's cache entries. `setCurrentUser` empties it with `usePetShortlistStore.getState().clear()` (Zustand's API outside React).
@@ -202,6 +202,7 @@ apps/api/src/
     conversations/             conversations and messages
     notifications/             in-app notifications (written by the other features' services)
     pets/                      listings and photos (pet-image.ts: upload processing; pet-view.ts: response shape)
+    ratings/                   ratings after accepted applications, profile summaries
     users/                     identity (UserModel, toPublicUser) and public profiles
   core/                        infrastructure with no business rules
     config/ email/ errors/ logging/ middleware/ storage/
@@ -449,6 +450,17 @@ erDiagram
     string body "1-2000 chars, trimmed"
     date createdAt "no updatedAt: messages never change"
   }
+  RATING {
+    ObjectId _id PK
+    ObjectId application FK "ref AdoptionApplication, an accepted one"
+    ObjectId pet FK "ref Pet, copy of application.pet (cleanup only, never sent)"
+    ObjectId rater FK "ref User, from the session"
+    ObjectId ratee FK "ref User, the application's other party"
+    string raterRole "owner | adopter"
+    number score "integer 1-5"
+    string comment "optional, max 500, trimmed"
+    date createdAt "no updatedAt: ratings never change"
+  }
   NOTIFICATION {
     ObjectId _id PK
     ObjectId recipient FK "ref User"
@@ -471,17 +483,19 @@ erDiagram
   USER ||--o{ MESSAGE : "sends (sender)"
   USER ||--o{ NOTIFICATION : "receives (recipient)"
   PET ||--o{ NOTIFICATION : "is about"
+  ADOPTION_APPLICATION ||--o{ RATING : "is rated in (at most one per party)"
+  USER ||--o{ RATING : "rates (rater) / is rated (ratee)"
   SESSION }o--|| USER : "userId (plain string, not a Mongoose ref)"
   USER ||--o{ ADMIN_AUDIT : "acts (actor)"
   USER ||--o{ ADMIN_AUDIT : "is affected (targetUser)"
   PET ||--o{ ADMIN_AUDIT : "is moderated (targetPet)"
 ```
 
-- **Mongoose models:** `USER`, `PET`, `ADOPTION_APPLICATION`, `CONVERSATION`, `MESSAGE`, `NOTIFICATION`, `ADMIN_AUDIT`, `AUDIT_CHAIN_HEAD` and `ROLE_CHANGE_GUARD` (`features/users/`, `features/pets/`, `features/applications/`, `features/conversations/`, `features/notifications/`, `features/admin/`). `SESSION` is the `sessions` collection, managed by `connect-mongo`; it has no Mongoose model.
+- **Mongoose models:** `USER`, `PET`, `ADOPTION_APPLICATION`, `CONVERSATION`, `MESSAGE`, `NOTIFICATION`, `RATING`, `ADMIN_AUDIT`, `AUDIT_CHAIN_HEAD` and `ROLE_CHANGE_GUARD` (`features/users/`, `features/pets/`, `features/applications/`, `features/conversations/`, `features/notifications/`, `features/ratings/`, `features/admin/`). `SESSION` is the `sessions` collection, managed by `connect-mongo`; it has no Mongoose model.
 - **Admin audit log:** written in the same transaction as each change, so a change never exists without its record; refused attempts and list views get their own entry. No update or delete path exists in the app (model hooks refuse them). See §5b for the hash chain and its limits.
 - **Hidden pets** (`hiddenAt` set) are left out of `GET /api/pets` and return 404 from `GET /api/pets/:id` except to their owner and admins. The API returns only a `hidden` flag, never who hid it.
 - **`owner`, `applicant`, `adopter` and message `sender` come only from the session.** Pets expose the owner as an id only. Applicant name and email are returned only to the owner of the pet.
-- **Public profiles** (`GET /api/users/:id`, `GET /api/users/:id/pets`, signed-in users only): `findPublicProfile` reads only `name` and `createdAt` from the database and returns `{ _id, name, memberSince }`, so no private field can leak by accident. The pets list is the owner's pets with `hiddenAt: null` and status not `adopted`. There is no write route under `/api/users` (404 `ROUTE_NOT_FOUND`). The id is the same one pets already expose as `owner`.
+- **Public profiles** (`GET /api/users/:id`, `GET /api/users/:id/pets`, signed-in users only): `findPublicProfile` reads only `name` and `createdAt` from the database and returns `{ _id, name, memberSince }`, so no private field can leak by accident; the controller adds `ratingSummary` (see Ratings below). The pets list is the owner's pets with `hiddenAt: null` and status not `adopted`. There is no write route under `/api/users` (404 `ROUTE_NOT_FOUND`). The id is the same one pets already expose as `owner`.
 - **Conversations** (`features/conversations/`): one per `{ pet, adopter }` (unique index), so contacting the owner again continues it.
   - **Access:** every query is scoped by `{ $or: [{ adopter: me }, { petOwner: me }] }`, so a foreign or guessed id finds nothing (404 `CONVERSATION_NOT_FOUND`, the same as a missing one). Message pages are scoped by conversation too, so a cursor from another conversation reveals nothing.
   - **Views:** `role` (`owner` | `adopter`), the other participant's `{ _id, name }`, a pet summary, and messages as `{ _id, body, fromMe, createdAt }`: no emails and no sender ids.
@@ -493,6 +507,13 @@ erDiagram
   - **Access:** every read and write is scoped to `recipient` from the session; `POST /api/notifications/:id/read` answers 404 `NOTIFICATION_NOT_FOUND` for anyone else's; `POST /api/notifications/read-all`. Both pass the `otherWrite` rate limit and need no confirmed email. Views carry the pet's and the actor's `{ _id, name }` only.
   - **Duplicates:** a unique partial index `{ conversation, recipient }` where `{ type: 'message', read: false }` keeps one unread message notification per conversation (further messages upsert it and move `createdAt` forward); `{ application, type }` (unique where `application` exists) notifies each application event once. Replying marks the sender's own message notification for that conversation read. Accepting also notifies the applicants whose pending applications it auto-rejects.
   - **Destinations** are chosen by the web app (`notification-target.ts`) and are existing pages that check access themselves: the conversation, `/applications`, or the pet page.
+- **Ratings** (`features/ratings/`, requirements "Ratings"):
+  - **Create:** `POST /api/applications/:id/rating` (`requireAuth` → `otherWrite` limit → `requireVerifiedEmail` → `validateBody`). The body is only `{ score, comment? }` (score an integer 1–5; comment trimmed, max 500, empty → none); anything else is stripped. `createRating` loads the application: neither its `applicant` nor its `petOwner` → 404 `APPLICATION_NOT_FOUND`; not `accepted` → 409 `RATING_NOT_ALLOWED`; otherwise the ratee is the other party and `raterRole` the caller's side. No transaction or `lockPet`: an accepted application never changes again, so nothing checked can change before the insert.
+  - **One per party:** the unique index `{ application, rater }` is the guarantee, also for concurrent submissions; a duplicate key becomes 409 `ALREADY_RATED`. There is no update or delete route.
+  - **Reads:** `GET /api/users/:id/ratings` (signed-in users, paginated newest first, default 10, at most 50) returns `{ _id, score, comment?, raterRole, rater: { _id, name }, createdAt }`: never an email or the pet. `GET /api/users/:id` adds `ratingSummary: { average, count }`, computed on every read with one `$match`/`$group` aggregation (average rounded to one decimal, `null` without ratings); nothing is stored on the user. Both use the index `{ ratee, createdAt: -1, _id: -1 }`.
+  - **`ratedByMe`** on accepted applications in `/applications/mine`, `/applications/received` and the action responses: one `$in` query per page (`findRatedApplicationIds`), not one per row.
+  - **Deletion:** adopted pets and accepted applications can't be deleted in the app, so a rating's application and pet always exist. The demo purge deletes the ratings of the demo applications; the manual account deletion deletes the ratings given and received ([account-deletion.md](account-deletion.md)). Rating views read the rater's name without a fallback, so nothing may reference a deleted user.
+  - **No notification** is written for a rating.
 - **Pet profile facts** (`sex`, `breed`, `compatibility`, `aloneTime`) are optional in the API input. Pets stored before they existed lack them; `withProfileDefaults` fills `unknown`/empty in every response, so no migration is needed. `location` is required in the create/update input but not in the Mongoose schema, because older pets lack it; `toPetView` returns those as `location: null` and the web leaves it out. City ids are ASCII (`PET_LOCATIONS` in the shared library); their names are translations (`pets:locations.*`).
 - **Pets created before ownership** have no `owner`. They stay visible, but nobody can edit, delete or apply for them until they are removed. Only early development data can be affected; `owner` has been required since 2026-10-20, before the first deployment.
 - **Statuses are server-managed** and stripped from request bodies; they change only through the state machines below.

@@ -4,7 +4,7 @@ The app has no account deletion ([requirements.md](requirements.md) "Known limit
 
 **No retention period is defined** for accounts, applications, messages, audit entries or backups. Where this page says "kept", it means "kept until someone decides otherwise", not a policy.
 
-What the privacy notice promises (keep both in step): deleting an account removes the account, the user's pets with their photos, the user's applications, the conversations they took part in (including the other member's messages) and their notifications; applications other members made for the user's pets go with the pets; audit entries stay but are no longer linked to the name or email (an admin's written reason may still describe the account); existing backups keep their copies.
+What the privacy notice promises (keep both in step): deleting an account removes the account, the user's pets with their photos, the user's applications, the conversations they took part in (including the other member's messages), their notifications, and the ratings they gave and received; applications other members made for the user's pets go with the pets; audit entries stay but are no longer linked to the name or email (an admin's written reason may still describe the account); existing backups keep their copies.
 
 ## 1. Identify and verify the request
 
@@ -34,6 +34,7 @@ Both are recorded in the audit log, like every admin change.
 | Applications for its pets | `adoptionapplications` | `pet` (also `petOwner`) | Delete with the pets: these are **other members' applications** |
 | Conversations it took part in | `conversations` | `adopter`, `petOwner`, `pet` | Delete with all their messages, **including the other member's** |
 | Messages | `messages` | `conversation` | Delete with their conversations |
+| Ratings | `ratings` | `rater`, `ratee`, `application` | Delete every rating the account gave or received, and any other rating of the deleted applications: they belong to those adoptions (rating views read the rater's name without a fallback) |
 | Notifications | `notifications` | `recipient`, `actor`, `pet`, `conversation`, `application` | Delete every one that involves the account, its pets, or the deleted conversations or applications (this includes other members' notifications about them) |
 | Sessions | `sessions` (`session` is a JSON string with `"userId":"<id>"`) | the string | Delete |
 | Email confirmation token | `emailverificationtokens` | `user` | Delete |
@@ -44,11 +45,12 @@ Consequences for other members (for the operator to know; not part of the reply 
 - An adopter of one of the user's pets loses that accepted application from their list.
 - An owner who accepted the user's application keeps the pet as adopted, with no accepted application in their list.
 - The other member of each conversation loses the whole conversation.
+- The other party of each of the account's adoptions loses the rating it gave them (their profile average changes) and the rating they gave it.
 
 **Why shared records are deleted, not kept (owner's decision, 2026-12-04).** The app assumes accounts are never deleted: conversation and application views read the other participant's user document without a fallback (`conversation.service.ts`, `application.service.ts`). A conversation or application that still points at a deleted user would make the other member's pages fail. So with option A, **nothing may still reference the account**; §5 checks this. Keeping other members' messages or applications would only be safe with the account pseudonymised (option B) and the requester's own text redacted. That was considered and not chosen, because it is more manual work for a demo with few real users. In short:
 
-1. **Deleted:** the account (option A) and everything that is the requester's own: pets, photos, applications, messages, notifications, sessions, token.
-2. **Shared records, deleted as well:** whole conversations (both sides) and other members' applications for the requester's pets.
+1. **Deleted:** the account (option A) and everything that is the requester's own: pets, photos, applications, messages, notifications, ratings given, sessions, token.
+2. **Shared records, deleted as well:** whole conversations (both sides), other members' applications for the requester's pets, and the ratings other members gave the requester.
 3. **Audit entries:** kept unchanged. References to the account become "deleted user", or point at a pseudonymised document (option B).
 4. **Backups:** keep their copies. There is no backup retention process yet (§6), so they don't expire on their own.
 
@@ -87,6 +89,9 @@ const notificationFilter = {
     { application: { $in: appIds } },
   ],
 };
+const ratingFilter = {
+  $or: [{ rater: uid }, { ratee: uid }, { application: { $in: appIds } }],
+};
 const sessionFilter = { session: { $regex: `"userId":"${uid.toHexString()}"` } };
 
 printjson({
@@ -101,6 +106,7 @@ printjson({
   conversations: convIds.length,
   messages: db.messages.countDocuments({ conversation: { $in: convIds } }),
   notifications: db.notifications.countDocuments(notificationFilter),
+  ratings: db.ratings.countDocuments(ratingFilter),
   sessions: db.sessions.countDocuments(sessionFilter),
   tokens: db.emailverificationtokens.countDocuments({ user: uid }),
   auditAsActor: db.adminaudits.countDocuments({ actor: uid }),
@@ -133,6 +139,7 @@ try {
     messages: sdb.messages.deleteMany({ conversation: { $in: convIds } }).deletedCount,
     conversations: sdb.conversations.deleteMany({ _id: { $in: convIds } }).deletedCount,
     notifications: sdb.notifications.deleteMany(notificationFilter).deletedCount,
+    ratings: sdb.ratings.deleteMany(ratingFilter).deletedCount,
     applications: sdb.adoptionapplications.deleteMany({ _id: { $in: appIds } }).deletedCount,
     pets: sdb.pets.deleteMany({ _id: { $in: petIds } }).deletedCount,
     tokens: sdb.emailverificationtokens.deleteMany({ user: uid }).deletedCount,
@@ -189,6 +196,7 @@ Compare `result` with step 1's output. If a count is higher, something was added
      messages: db.messages.countDocuments({ sender: uid }),
      lastMessages: db.conversations.countDocuments({ 'lastMessage.sender': uid }),
      notifications: db.notifications.countDocuments({ $or: [{ recipient: uid }, { actor: uid }] }),
+     ratings: db.ratings.countDocuments({ $or: [{ rater: uid }, { ratee: uid }] }),
      sessions: db.sessions.countDocuments({ session: { $regex: `"userId":"${uid.toHexString()}"` } }),
      tokens: db.emailverificationtokens.countDocuments({ user: uid }),
      auditEntries: db.adminaudits.countDocuments({ $or: [{ actor: uid }, { targetUser: uid }] }), // unchanged, expected
@@ -215,5 +223,26 @@ Existing dump files can't be edited, so deleted data stays in them until they ar
 
 ## Related requests
 
-- **A copy of the data:** step 1's queries find everything linked to the account. Send the account's own fields, pets, its applications and its messages. Leave out other members' email addresses and anything about other members beyond what the requester could already see in the app.
+- **A copy of the data:** step 1's queries find everything linked to the account. Send the account's own fields, pets, its applications, its messages and the ratings it gave and received (as the profile shows them: names, no emails). Leave out other members' email addresses and anything about other members beyond what the requester could already see in the app.
 - **A correction:** names and emails can't be edited in the app. A name can be corrected with one `updateOne` on `users`; an email change also needs a fresh confirmation, which the app has no flow for: treat it case by case.
+
+## Removing a single rating
+
+Ratings can't be edited or deleted in the app, and there is no reporting or admin tool for them ([requirements.md](requirements.md) "Ratings"). A member who finds a rating offensive, or one that contains personal information (a phone number, an address), asks by email. The operator decides by hand; nothing here is automatic.
+
+1. **Find it (writes nothing).** The rated member's profile address `/users/<id>` gives the ratee id; the rater's name and the date shown identify the rating.
+
+   ```js
+   db = db.getSiblingDB('pet-adoption');
+   const ratee = ObjectId('<id from the profile address>');
+   db.ratings
+     .find({ ratee }, { rater: 1, raterRole: 1, score: 1, comment: 1, createdAt: 1 })
+     .sort({ createdAt: -1 })
+     .toArray();
+   ```
+
+2. **Choose the smallest change:**
+   - **Only the comment is the problem** (the usual case): remove the comment and keep the score, `db.ratings.updateOne({ _id: ObjectId('<rating id>') }, { $unset: { comment: '' } })`. The rating stays, so the rater can't rate that adoption again.
+   - **The rating itself is fraudulent** (e.g. between accounts of one person): `db.ratings.deleteOne({ _id: ObjectId('<rating id>') })`. The application is still accepted, so **the rater can rate that adoption again**; if that would be abused, also consider suspending the account in the app (audited).
+3. **Verify** on the profile: the comment or rating is gone and the average and count match.
+4. **Record it** in the operator's private notes (date, rating id, what was changed and why). The admin audit log can't be used: it is written only by the app's admin actions, and a manual entry would break its hash chain (`pnpm audit:verify`).
