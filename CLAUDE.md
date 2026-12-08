@@ -10,6 +10,7 @@ Read the other docs only when the task needs them:
 
 - [docs/requirements.md](docs/requirements.md): what the app does (roles, workflows, business rules, limits). Consult it for business logic, user-facing behaviour, authorization, or tests of those.
 - [docs/architecture.md](docs/architecture.md): how it works (system, request pipeline, API code organisation in §2c, auth, data model, adoption workflow, environments). Consult it when architectural context is relevant.
+- [docs/diagrams/README.md](docs/diagrams/README.md): the Mermaid diagrams, indexed by feature, question and type, with their conventions.
 - [docs/deployment.md](docs/deployment.md): the live demo's managed hosting ("Live demo" section) and the self-hosted reference configuration. Consult it for deployment or production-config work.
 - [docs/production-readiness.md](docs/production-readiness.md): verified security controls, open blockers before real users, open decisions.
 
@@ -129,7 +130,7 @@ Details and primitives in [docs/design-system.md](docs/design-system.md).
 
 Part of every code or behaviour change, not a separate task:
 
-- Identify the source-of-truth documents the change affects: `docs/requirements.md` (behaviour, rules), `docs/architecture.md` (structure, flows), `README.md` (features, setup, commands, testing), `docs/deployment.md` and `.env*.example` (configuration, operations), `docs/manual-qa-test-cases.csv` (user-visible behaviour), `docs/progress.md` (status) and this file (conventions, invariants).
+- Identify the source-of-truth documents the change affects: `docs/requirements.md` (behaviour, rules), `docs/architecture.md` (structure, flows), `docs/diagrams/` (the diagram of a changed flow, and its **Checked** line), `README.md` (features, setup, commands, testing), `docs/deployment.md` and `.env*.example` (configuration, operations), `docs/manual-qa-test-cases.csv` (user-visible behaviour), `docs/progress.md` (status) and this file (conventions, invariants).
 - Update only those, with small targeted edits. Each fact lives in one document; elsewhere, link to it. Routine fixes, styling and internal refactors that don't change structure need no architecture update.
 - Check every edit against the implemented code; don't describe planned behaviour as implemented.
 - Tracked docs are public: use placeholders for hosts, account names, personal paths and secrets.
