@@ -355,11 +355,15 @@ const PetsPage = () => {
             />
           ) : (
             <ul className={gridClassName}>
-              {data.items.map((pet) => (
-                <li key={pet._id}>
-                  <PetCard pet={pet} isOwn={isPetOwner(pet, currentUser)} />
-                </li>
-              ))}
+              {data.items.map((pet) => {
+                const isOwn = isPetOwner(pet, currentUser);
+
+                return (
+                  <li key={pet._id}>
+                    <PetCard pet={pet} isOwn={isOwn} canCompare={!isOwn} />
+                  </li>
+                );
+              })}
             </ul>
           )}
 

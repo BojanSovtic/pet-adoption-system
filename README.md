@@ -39,6 +39,7 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 
 - Paginated pet list with name search, species, status and city filters, collapsible profile filters (sex, good with children/dogs/cats, age range, time alone) shown as removable chips, and sorting by listing date, name or age in either direction. The search state lives in the URL, so the Back button and shared links keep it.
 - Pet pages with a photo gallery and profile facts: species, age, sex, breed, how the pet gets along with children, dogs and cats, and how long it can be left alone.
+- A comparison of up to 3 pets side by side. Pets are picked from the list or their pages into a bar at the bottom of the page; the comparison itself has its own link, so it can be shared or reloaded.
 - English and Serbian interface, switchable from the header.
 
 ### Accounts
@@ -90,15 +91,15 @@ All rules, including rate limits and edge cases, are in [docs/requirements.md](d
 
 ## Tech stack
 
-| Area                 | Technologies                                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Frontend             | React 19, TypeScript, Vite, React Router 7, TanStack Query, Axios, Tailwind CSS 4 with shadcn/ui, react-i18next, zod  |
-| Backend              | Node.js 22, Express 4, express-session with connect-mongo, Argon2, multer with sharp, express-rate-limit, helmet, zod |
-| Database and storage | MongoDB 8 (replica set, for transactions) with Mongoose 9; pet photos on local disk or in Cloudinary                  |
-| Shared code          | `@pet-adoption/models`: API types, constants and state machines, with no runtime dependencies                         |
-| Testing              | Vitest, Testing Library, Supertest, mongodb-memory-server, Playwright                                                 |
-| Tooling              | Nx 23 monorepo, pnpm workspaces, esbuild (API bundle), ESLint, Prettier, Docker and Docker Compose, GitHub Actions    |
-| Hosting (live demo)  | Cloudflare Pages (web app and an `/api` proxy Function), Render (API Docker image), MongoDB Atlas, Cloudinary         |
+| Area                 | Technologies                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Frontend             | React 19, TypeScript, Vite, React Router 7, TanStack Query, Zustand, Axios, Tailwind CSS 4 with shadcn/ui, react-i18next, zod |
+| Backend              | Node.js 22, Express 4, express-session with connect-mongo, Argon2, multer with sharp, express-rate-limit, helmet, zod         |
+| Database and storage | MongoDB 8 (replica set, for transactions) with Mongoose 9; pet photos on local disk or in Cloudinary                          |
+| Shared code          | `@pet-adoption/models`: API types, constants and state machines, with no runtime dependencies                                 |
+| Testing              | Vitest, Testing Library, Supertest, mongodb-memory-server, Playwright                                                         |
+| Tooling              | Nx 23 monorepo, pnpm workspaces, esbuild (API bundle), ESLint, Prettier, Docker and Docker Compose, GitHub Actions            |
+| Hosting (live demo)  | Cloudflare Pages (web app and an `/api` proxy Function), Render (API Docker image), MongoDB Atlas, Cloudinary                 |
 
 ## Architecture
 
@@ -112,7 +113,7 @@ docs/                    Project documentation
 ```
 
 - **Monorepo.** Both apps depend on `@pet-adoption/models` and on nothing else in the workspace; the web app and the API never import each other. Linting rejects relative imports across projects, the library's `package.json` `exports` allow only its entry point, and pnpm links only declared workspace packages. Nx tags exist but don't restrict anything yet ([architecture.md §7](docs/architecture.md#7-nx-workspace-and-module-boundaries)).
-- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `notifications`, `users`, `auth`, `admin`), each with `api/` (one function per endpoint and its query keys), `pages/`, `components/` and, where needed, `hooks/` and `utils/`. It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling; React Router only chooses the page.
+- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `notifications`, `users`, `auth`, `admin`), each with `api/` (one function per endpoint and its query keys), `pages/`, `components/` and, where needed, `hooks/`, `utils/` and `stores/`. It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling; React Router only chooses the page. State is kept by kind: server data in TanStack Query, shareable state (list filters, the comparison) in the URL, and the one piece of temporary UI state shared across pages, the comparison shortlist, in a small in-memory Zustand store.
 - **API.** An Express app with routes, controllers, services and Mongoose models per feature. It validates every request with zod, authenticates and authorizes it, applies rate limits, runs adoption changes in transactions, and processes and stores photos. Errors go through one error handler that returns the shared error format.
 - **Database.** MongoDB stores users, sessions, pets, applications, conversations, messages and the admin audit log. It must run as a replica set because adoption decisions use transactions.
 - **Photo storage.** Photos go through a small `FileStorage` interface. Local development and Docker QA store them on disk. The live demo stores them in Cloudinary, because the API host has no persistent disk. MongoDB keeps only the storage keys.

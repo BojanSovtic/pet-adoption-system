@@ -4,6 +4,7 @@ import type { User } from '@pet-adoption/models';
 import { adminQueryKeys } from '../../admin/api/admin';
 import { applicationQueryKeys } from '../../applications/api/applications';
 import { petQueryKeys } from '../../pets/api/pet-query-keys';
+import { usePetShortlistStore } from '../../pets/stores/pet-shortlist-store';
 import { conversationQueryKeys } from '../../messages/api/conversations';
 import { notificationQueryKeys } from '../../notifications/api/notifications';
 import { userQueryKeys } from '../../users/api/users';
@@ -24,5 +25,8 @@ export const setCurrentUser = (
   queryClient.removeQueries({ queryKey: userQueryKeys.all });
   queryClient.removeQueries({ queryKey: petQueryKeys.mine() });
   queryClient.removeQueries({ queryKey: adminQueryKeys.all });
+  // Client state outside the query cache: the next person at this browser
+  // starts with an empty comparison shortlist too.
+  usePetShortlistStore.getState().clear();
   queryClient.setQueryData(currentUserQueryKey, user);
 };

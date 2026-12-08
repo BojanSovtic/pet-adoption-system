@@ -289,5 +289,30 @@
     "jagodina": "Jagodina",
     "vrsac": "Vršac"
   },
-  "locationLabel": "Location:"
+  "locationLabel": "Location:",
+  "compare": {
+    "add": "Add to compare",
+    "addNamed": "Add to compare: {{name}}",
+    "remove": "Remove from compare",
+    "removeNamed": "Remove from compare: {{name}}",
+    "full": "Compare list full",
+    "fullHint": "You can compare up to {{max}} pets. Remove one to add another.",
+    "trayLabel": "Pets to compare",
+    "count": "{{count}} of {{max}} selected",
+    "open": "Compare",
+    "clear": "Clear",
+    "loading": "Loading...",
+    "unavailable": "Unavailable pet",
+    "title": "Compare pets",
+    "subtitle": "Up to {{max}} pets side by side.",
+    "empty": "No pets to compare",
+    "emptyHint": "Use “Add to compare” on the pet list or on a pet's page to pick up to {{max}} pets.",
+    "loadingPets": "Loading pets...",
+    "error": "The pets could not be loaded.",
+    "unavailableNotice": "Some pets in this comparison are no longer available.",
+    "removeUnavailable": "Remove them",
+    "pet": "Pet",
+    "photo": "Photo",
+    "status": "Status"
+  }
 }

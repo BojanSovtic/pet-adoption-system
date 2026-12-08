@@ -74,6 +74,11 @@ The same user can be an owner of some pets and an applicant for others.
 - All filters combine: a pet must match every one. Ticking several "gets along with" options shows only pets that get along with **all** of them, and only a confirmed "yes" counts ("no" and "not sure" don't match). The alone-time filter means "at least this long". Pets without an answer (unknown) never match a profile-fact filter.
 - The active search and filters are shown as removable chips above the results, with **Clear all** when there are two or more; clearing keeps the sort order. Any change to the search, filters or sort returns to the first page.
 - The current search, filters, sort and page are part of the page address, so the Back button and shared links keep them.
+- **Comparing pets:** anyone, signed in or not, can pick up to 3 pets to compare with **Add to compare** on the pet list's cards and on a pet's page. It isn't offered on one's own pets, on hidden pets, on My pets or on profiles. When 3 are picked, the other pets' buttons say the list is full and the shortlist says to remove one first.
+  - While at least one pet is picked, a bar at the bottom of every page except the comparison page lists them (name, remove button), with the count, **Clear** and **Compare**.
+  - The shortlist exists only in the open tab's memory: a reload, another tab, signing in, signing out or registering empties it. Nothing is stored in the browser or on the server.
+  - **Compare** opens the comparison page, which shows the pets side by side: photo, name, status, species, age, sex, whether they get along with children, dogs and cats, and time alone. Which pets it shows is part of the page address, so a shared or reloaded link works even with an empty shortlist; invalid and repeated pets in the address are ignored and only the first 3 count.
+  - Pets that were deleted, or that the viewer isn't allowed to see (hidden listings), appear only as "no longer available", with a button that removes them. Removing a pet on the comparison page removes it from the address and from the shortlist.
 
 ## Posting and managing pets
 
