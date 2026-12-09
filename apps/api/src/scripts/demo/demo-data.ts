@@ -1,7 +1,9 @@
 import type {
   ApplicationStatus,
   CreatePetInput,
+  PetReportReason,
   PetSpecies,
+  UserReportReason,
 } from '@pet-adoption/models';
 
 /**
@@ -343,5 +345,35 @@ export const RATINGS: RatingSpec[] = [
     score: 4,
     comment:
       'Friendly and honest about Oscar’s habits. Took a while to reply at first.',
+  },
+];
+
+/**
+ * A demo report, so the admin reports page has something to decide: about
+ * another demo account's listing (`pet`) or profile (`user`). Only admins
+ * see reports, and demo accounts are never admins.
+ */
+export type ReportSpec = { by: UserKey; comment?: string } & (
+  | { pet: string; reason: PetReportReason }
+  | { user: UserKey; reason: UserReportReason }
+);
+
+// One of each kind, both open. Jelena's application for Pip is still
+// pending, and Luka applied for four of Ana's pets (APPLICATIONS): an admin
+// would probably dismiss both. "other" shows its required comment.
+export const REPORTS: ReportSpec[] = [
+  {
+    by: 'jelena',
+    pet: 'Pip',
+    reason: 'other',
+    comment:
+      'I applied for Pip a while ago and haven’t heard back. Is this listing still active?',
+  },
+  {
+    by: 'ana',
+    user: 'luka',
+    reason: 'spam',
+    comment:
+      'Applied for four of my pets with almost the same message. Maybe just keen, but worth a look.',
   },
 ];

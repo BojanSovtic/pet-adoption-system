@@ -1,0 +1,39 @@
+{
+  "action": {
+    "pet": "Prijavi oglas",
+    "user": "Prijavi člana"
+  },
+  "dialog": {
+    "title": {
+      "pet": "Prijavi oglas za ljubimca {{name}}",
+      "user": "Prijavi člana {{name}}"
+    },
+    "description": {
+      "pet": "Napiši administratorima šta nije u redu sa ovim oglasom. Oni pregledaju svaku prijavu. Vlasnik ne dobija obaveštenje.",
+      "user": "Napiši administratorima šta nije u redu sa profilom ili ponašanjem ovog člana. Oni pregledaju svaku prijavu. {{name}} ne dobija obaveštenje."
+    }
+  },
+  "form": {
+    "reasonLabel": "Razlog",
+    "reasonPlaceholder": "Izaberi razlog",
+    "reasonRequired": "Izaberi razlog.",
+    "commentLabel": "Detalji (nije obavezno)",
+    "commentLabelRequired": "Detalji",
+    "commentHint": "Šta administratori treba da pogledaju? Detalji su obavezni ako izabereš „Drugo”.",
+    "commentRequired": "Opiši problem kada izabereš „Drugo”.",
+    "commentTooLong": "Detalji mogu imati najviše 500 znakova.",
+    "submit": "Pošalji prijavu",
+    "submitting": "Slanje...",
+    "cancel": "Otkaži",
+    "error": "Prijavu nije moguće poslati. Pokušaj ponovo."
+  },
+  "reasons": {
+    "spam": "Neželjeni sadržaj (spam)",
+    "scam": "Prevara",
+    "inappropriate": "Neprikladan sadržaj",
+    "misleading": "Obmanjujuće informacije",
+    "animal_welfare": "Briga za dobrobit životinje",
+    "other": "Drugo"
+  },
+  "success": "Prijava je poslata. Administrator će je pregledati."
+}

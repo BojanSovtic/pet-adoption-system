@@ -19,6 +19,7 @@ import type {
   ParsedAdminPetListQuery,
   ParsedAdminUserListQuery,
 } from './admin.schema';
+import { countOpenReports } from './report-review.service';
 
 type SummaryFields = { _id: Types.ObjectId; name: string; email: string };
 
@@ -68,6 +69,7 @@ export const getAdminStats = async (): Promise<AdminStats> => {
     pets,
     hiddenPets,
     applications,
+    openReports,
     recentActivity,
   ] = await Promise.all([
     UserModel.countDocuments(),
@@ -76,6 +78,7 @@ export const getAdminStats = async (): Promise<AdminStats> => {
     countBy(aggregateOn(PetModel), 'status', PET_STATUSES),
     PetModel.countDocuments({ hiddenAt: { $ne: null } }),
     countBy(aggregateOn(ApplicationModel), 'status', APPLICATION_STATUSES),
+    countOpenReports(),
     listRecentChanges(RECENT_ACTIVITY_LIMIT),
   ]);
 
@@ -86,6 +89,7 @@ export const getAdminStats = async (): Promise<AdminStats> => {
     users: { total: users, admins, suspended },
     pets: { total: sum(pets), hidden: hiddenPets, ...pets },
     applications: { total: sum(applications), ...applications },
+    reports: { open: openReports },
     recentActivity,
   };
 };

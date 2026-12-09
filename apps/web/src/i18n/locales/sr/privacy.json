@@ -1,6 +1,6 @@
 {
   "title": "Obaveštenje o privatnosti",
-  "updated": "Poslednja izmena: 8. decembar 2026.",
+  "updated": "Poslednja izmena: 9. decembar 2026.",
   "intro": "Ova stranica objašnjava koje lične podatke sajt čuva, zašto, ko može da ih vidi i kako da kontaktiraš osobu koja vodi sajt. Opisuje kako aplikacija zaista radi; nije pravna potvrda usklađenosti.",
   "link": "Obaveštenje o privatnosti",
   "sections": {
@@ -51,8 +51,12 @@
           "text": "kada je zahtev za udomljavanje prihvaćen, vlasnik ljubimca i udomitelj mogu jednom da ocene jedno drugo: ocena od 1 do 5 i komentar po želji, uz to ko je ocenu dao, sa koje strane udomljavanja (vlasnik ili udomitelj) i kada. Koristi se da bi članovi lakše procenili s kim imaju posla. Ocena je vezana za zahtev, ali drugi nikad ne vide na kog ljubimca se odnosi."
         },
         {
+          "term": "Prijave",
+          "text": "član sa potvrđenom imejl adresom može administratorima da prijavi drugog člana ili oglas za ljubimca. Prijava čuva ko ju je podneo, na kog člana ili oglas se odnosi (za oglas i ko je njegov vlasnik), razlog izabran sa ponuđenog spiska, komentar po želji i kada je podneta. Kada je administrator reši ili odbaci, prijava čuva i koji administrator je odlučio, kada i internu napomenu po želji. Koristi se za moderaciju sajta. Član ili vlasnik oglasa na koga se prijava odnosi ne dobija obaveštenje."
+        },
+        {
           "term": "Radnje administratora",
-          "text": "kada administrator promeni ulogu, suspenduje ili vrati nalog, ili sakrije ili vrati oglas, dnevnik revizije beleži administratora, nalog ili ljubimca na koje se radnja odnosi i navedeni razlog. Beleži i kada administratori pregledaju spiskove sa ličnim podacima."
+          "text": "kada administrator promeni ulogu, suspenduje ili vrati nalog, sakrije ili vrati oglas, ili reši ili odbaci prijavu, dnevnik revizije beleži administratora, nalog ili ljubimca na koje se radnja odnosi i navedeni razlog. Za prijavu beleži njen identifikator i člana ili oglas na koji se odnosila, ali ne i komentar iz prijave ni napomenu administratora. Beleži i kada administratori pregledaju spiskove sa ličnim podacima."
         },
         {
           "term": "Serverski logovi",
@@ -89,7 +93,7 @@
         },
         {
           "term": "Administratori",
-          "text": "članovi kojima je dodeljena uloga administratora. Mogu da vide sve naloge (imena, imejl adrese i status naloga), sve oglase, uključujući skrivene, i sve zahteve sa imenima i imejl adresama podnosilaca. U aplikaciji ne mogu da čitaju razgovore."
+          "text": "članovi kojima je dodeljena uloga administratora. Mogu da vide sve naloge (imena, imejl adrese i status naloga), sve oglase, uključujući skrivene, sve zahteve sa imenima i imejl adresama podnosilaca i sve prijave sa imenima i imejl adresama onih koji su ih podneli i onih na koje se odnose, komentarima i napomenama administratora. U aplikaciji ne mogu da čitaju razgovore. Prijave vide samo administratori, uključujući prijave protiv nekog administratora; članovi u aplikaciji ne vide prijave, čak ni one koje su sami podneli."
         },
         {
           "term": "Osoba koja vodi sajt",
@@ -149,9 +153,10 @@
       "title": "Koliko dugo se podaci čuvaju",
       "items": [
         "Još nije određen rok čuvanja. Tvoj nalog i podaci vezani za njega čuvaju se dok se nalog ne obriše na zahtev. Ništa se ne briše automatski posle određenog vremena, pa ni nalozi čija imejl adresa nikada nije potvrđena.",
-        "Brisanje ljubimca briše i njegove fotografije, razgovore o njemu i njihove poruke, obaveštenja i odbijene ili povučene zahteve. Ljubimac sa zahtevom na čekanju ili prihvaćenim zahtevom ne može da se obriše, pa se udomljeni ljubimci i njihovi zahtevi čuvaju.",
+        "Brisanje ljubimca briše i njegove fotografije, razgovore o njemu i njihove poruke, obaveštenja, prijave koje se na njega odnose i odbijene ili povučene zahteve. Ljubimac sa zahtevom na čekanju ili prihvaćenim zahtevom ne može da se obriše, pa se udomljeni ljubimci i njihovi zahtevi čuvaju.",
         "Povučeni zahtevi se čuvaju, označeni kao povučeni.",
         "Ocene ne mogu da se menjaju ni brišu u aplikaciji. Na zahtev, operater može ručno da ukloni neprikladan komentar ili ocenu.",
+        "Prijave se čuvaju i nakon što ih administrator reši ili odbaci, zajedno sa odlukom i napomenom administratora. Vremensko ograničenje ne postoji, a aplikacija ih briše samo zajedno sa ljubimcem na koga se odnose.",
         "Sesija prijave se završava kada se odjaviš ili 7 dana posle prijave. Istekle sesije se automatski brišu sa servera.",
         "Otisci linkova za potvrdu brišu se automatski oko nedelju dana pošto link istekne.",
         "Zapisi u dnevniku revizije čuvaju se trajno i ne mogu se izmeniti ni obrisati u aplikaciji.",
@@ -163,7 +168,7 @@
       "title": "Tvoji podaci: kopija, ispravka i brisanje",
       "paragraphs": [
         "Možeš da tražiš kopiju podataka koje sajt čuva o tebi, ispravku ili brisanje naloga. Sajt još ne omogućava da to uradiš sam, pa se zahtevi obrađuju ručno: piši na adresu iznad, po mogućstvu sa imejl adrese svog naloga, da bi se proverilo da zahtev šalje vlasnik naloga.",
-        "Brisanje naloga uklanja nalog i podatke koji mu pripadaju: tvoje ljubimce sa fotografijama, tvoje zahteve, razgovore u kojima si učestvovao (uključujući poruke drugog člana u njima), tvoja obaveštenja i ocene koje si dao i dobio. Zahtevi koje su drugi članovi poslali za tvoje ljubimce uklanjaju se zajedno sa ljubimcima. Zapisi u dnevniku revizije ostaju, ali više nisu povezani sa tvojim imenom ni imejl adresom; razlog koji je administrator upisao u zapis i dalje može da opisuje nalog. Kopije u postojećim rezervnim kopijama ostaju dok se te rezervne kopije ne obrišu.",
+        "Brisanje naloga uklanja nalog i podatke koji mu pripadaju: tvoje ljubimce sa fotografijama, tvoje zahteve, razgovore u kojima si učestvovao (uključujući poruke drugog člana u njima), tvoja obaveštenja, ocene koje si dao i dobio, kao i prijave koje si podneo, prijave protiv tebe i prijave tvojih oglasa (uključujući one koje su podneli drugi članovi). Zahtevi koje su drugi članovi poslali za tvoje ljubimce uklanjaju se zajedno sa ljubimcima. Zapisi u dnevniku revizije ostaju, ali više nisu povezani sa tvojim imenom ni imejl adresom; razlog koji je administrator upisao u zapis i dalje može da opisuje nalog, a zapis o odluci o prijavi zadržava identifikator te prijave. Kopije u postojećim rezervnim kopijama ostaju dok se te rezervne kopije ne obrišu.",
         "Možeš da se obratiš i organu za zaštitu podataka u svojoj zemlji. U Srbiji je to Poverenik za informacije od javnog značaja i zaštitu podataka o ličnosti (poverenik.rs)."
       ]
     },

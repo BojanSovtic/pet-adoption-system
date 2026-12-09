@@ -17,6 +17,7 @@ import { petQueryKeys } from '../api/pet-query-keys';
 import { PetApplicationSection } from '../../applications/components/pet-application-section';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { PetContactSection } from '../../messages/components/pet-contact-section';
+import { ReportDialog } from '../../reports/components/report-dialog';
 import { AdoptionSteps } from '../components/adoption-steps';
 import { CompareToggleButton } from '../components/compare-toggle-button';
 import { DeletePetButton } from '../components/delete-pet-button';
@@ -279,6 +280,15 @@ const PetDetailsPage = () => {
           {currentUser && !isOwner && pet.owner && (
             <div className="border-t pt-6">
               <PetContactSection pet={pet} />
+            </div>
+          )}
+
+          {currentUser && !isOwner && pet.owner && (
+            <div className="-mt-2 -ml-3">
+              <ReportDialog
+                key={pet._id}
+                target={{ type: 'pet', id: pet._id, name: pet.name }}
+              />
             </div>
           )}
         </Card>

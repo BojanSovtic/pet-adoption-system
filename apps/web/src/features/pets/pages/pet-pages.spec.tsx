@@ -261,6 +261,39 @@ describe('PetDetailsPage', () => {
     ).toBeNull();
   });
 
+  it('offers another signed-in user a way to report the listing', async () => {
+    renderAt('/pets/pet-1', otherUser);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Report listing' }),
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Report the listing for Milo' }),
+    ).toBeTruthy();
+  });
+
+  // Only the owner and admins ever receive a hidden listing.
+  it('offers an admin who is not the owner a way to report a hidden listing', async () => {
+    vi.mocked(getPet).mockResolvedValue({ ...pet, hidden: true });
+    renderAt('/pets/pet-1', { ...otherUser, role: 'admin' });
+
+    expect(
+      await screen.findByRole('button', { name: 'Report listing' }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['the owner', owner],
+    ['a signed-out visitor', null],
+  ])('offers no report action to %s', async (_label, user) => {
+    renderAt('/pets/pet-1', user);
+
+    expect(await screen.findByRole('heading', { name: 'Milo' })).toBeTruthy();
+    await waitFor(() => expect(getCurrentUser).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Report listing' })).toBeNull();
+  });
+
   it('shows the profile facts and the home and lifestyle answers', async () => {
     vi.mocked(getPet).mockResolvedValue(profiledPet);
     renderAt('/pets/pet-1', null);

@@ -21,6 +21,7 @@ import { formatDate } from '../../../lib/format-date';
 import { getErrorMessage } from '../../../lib/get-error-message';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
 import { PetCard, PetCardSkeleton } from '../../pets/components/pet-card';
+import { ReportDialog } from '../../reports/components/report-dialog';
 import { getUserPets, getUserProfile, userQueryKeys } from '../api/users';
 import {
   ProfileRatings,
@@ -244,6 +245,18 @@ const UserProfilePage = () => {
             })}
           </p>
           <RatingSummaryLine summary={profile.data.ratingSummary} />
+          {!isOwnProfile && (
+            <div className="-ml-3">
+              <ReportDialog
+                key={profile.data._id}
+                target={{
+                  type: 'user',
+                  id: profile.data._id,
+                  name: profile.data.name,
+                }}
+              />
+            </div>
+          )}
         </div>
       </header>
 

@@ -69,6 +69,9 @@ type Window = { limit: number; windowMs: number };
  *   a back-and-forth comfortable but stops message floods and spam runs.
  * - Verification email resends: 3 in 15 minutes and 10 a day cover a lost
  *   or late email without letting an account mail its address endlessly.
+ * - Reports (of a profile or a listing): a member rarely has more than one
+ *   or two at a time, and each lands in the admins' queue; 5 in 10 minutes
+ *   and 20 a day leave room for a real problem without flooding the queue.
  * - Other changes (edit or delete a pet, delete photos, accept/reject/
  *   withdraw applications): cheap and bounded by the data a user owns; 60 in
  *   10 minutes, 500 a day only stops runaway scripts.
@@ -93,6 +96,10 @@ export const USER_WRITE_LIMITS = {
   verificationResend: {
     burst: { limit: 3, windowMs: 15 * MINUTE },
     sustained: { limit: 10, windowMs: DAY },
+  },
+  reportSubmit: {
+    burst: { limit: 5, windowMs: 10 * MINUTE },
+    sustained: { limit: 20, windowMs: DAY },
   },
   otherWrite: {
     burst: { limit: 60, windowMs: 10 * MINUTE },
@@ -237,6 +244,8 @@ export const messageSendRateLimit = userWriteRateLimit('messageSend');
 /** POST /api/auth/email-verification/resend. */
 export const verificationResendRateLimit =
   userWriteRateLimit('verificationResend');
+/** POST /api/users/:id/reports and POST /api/pets/:id/reports. */
+export const reportSubmitRateLimit = userWriteRateLimit('reportSubmit');
 /** Editing/deleting pets and photos; accepting, rejecting, withdrawing applications. */
 export const otherWriteRateLimit = userWriteRateLimit('otherWrite');
 

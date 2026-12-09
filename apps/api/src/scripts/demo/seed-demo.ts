@@ -23,12 +23,14 @@ import {
   PETS,
   RATINGS,
   rejectionReason,
+  REPORTS,
   USERS,
   type ApplicationSpec,
   type ConversationSpec,
   type Outcome,
   type PetSpec,
   type RatingSpec,
+  type ReportSpec,
   type UserKey,
 } from './demo-data';
 import {
@@ -45,6 +47,7 @@ import {
   isRepeatSafeRequest,
   missingDemoMessages,
   pendingApplicationsOutsideSeed,
+  reportSubmission,
 } from './seed-guards';
 import { sendWithRetry, waitUntilReady } from './seed-retry';
 import {
@@ -77,6 +80,8 @@ import {
  * only once; a conversation someone else wrote in is reported, not extended.
  * Ratings (RATINGS) are given once each, after the decisions, by the side of
  * the accepted application the dataset names.
+ * Reports (REPORTS) are filed last; one whose report is still open is
+ * skipped (see reportSubmission in seed-guards.ts).
  * Seeding applications notifies their owners, so the seed then marks the
  * demo accounts' own "new application" notifications read (seed-guards.ts).
  *
@@ -813,6 +818,54 @@ const ensureRating = async (
   console.log(`  + rating by the ${label}`);
 };
 
+const reportLabel = (spec: ReportSpec) =>
+  `${spec.by} → ${'pet' in spec ? `listing ${spec.pet}` : `member ${spec.user}`}`;
+
+/**
+ * Files the demo report unless the reporter's report about that target is
+ * still open. Members can't read reports, so a dry run can't tell whether
+ * one exists and lists it as a possible change.
+ */
+const ensureReport = async (
+  spec: ReportSpec,
+  reporter: Session | null,
+  targetPath: string | null,
+): Promise<void> => {
+  const label = reportLabel(spec);
+
+  if (dryRun || !reporter || !targetPath) {
+    if (dryRun) {
+      plan(`report ${label}, unless that report is still open`);
+    }
+    return;
+  }
+
+  const result = await call(`${targetPath}/reports`, {
+    method: 'POST',
+    session: reporter,
+    json: {
+      reason: spec.reason,
+      ...(spec.comment ? { comment: spec.comment } : {}),
+    },
+  });
+  const outcome = reportSubmission(result.status, result.data);
+
+  if (outcome === 'alreadyOpen') {
+    console.log(`  = report ${label} (still open)`);
+    return;
+  }
+
+  if (outcome === 'unsupported') {
+    throw new Error(
+      `The API at ${target.apiUrl} has no reports (HTTP 404), so it runs older code than this seed. ` +
+        'Everything before the reports was seeded; update the API and seed again.',
+    );
+  }
+
+  expectStatus(result, [201], `Report (${label})`);
+  console.log(`  + report ${label}`);
+};
+
 /** See demoNotificationsToMarkRead. */
 const markDemoNotificationsRead = async (
   sessions: ReadonlyArray<Session | null>,
@@ -1039,6 +1092,25 @@ const seedPass = async (): Promise<string[]> => {
     );
   }
 
+  for (const spec of REPORTS) {
+    let targetPath: string | null;
+
+    if ('pet' in spec) {
+      const pet = pets.get(spec.pet);
+
+      if (pet === undefined) {
+        throw new Error(`Unknown demo pet ${spec.pet}`);
+      }
+
+      targetPath = pet ? `/pets/${pet._id}` : null;
+    } else {
+      const member = sessions[spec.user];
+      targetPath = member ? `/users/${member.user._id}` : null;
+    }
+
+    await ensureReport(spec, sessions[spec.by], targetPath);
+  }
+
   await markDemoNotificationsRead(Object.values(sessions), seedUserIds);
 
   // Decisions are final, so data changed by hand can't be repaired; report it.
@@ -1164,7 +1236,7 @@ const main = async () => {
 
   console.log(
     `\nDone: ${Object.keys(USERS).length} users, ${PETS.length} pets, ${APPLICATIONS.length} applications, ` +
-      `${CONVERSATIONS.length} conversations, ${RATINGS.length} ratings.\n` +
+      `${CONVERSATIONS.length} conversations, ${RATINGS.length} ratings, ${REPORTS.length} open reports.\n` +
       `Sign in as any of ${Object.values(USERS)
         .map((user) => user.email)
         .join(', ')} with the demo password.`,

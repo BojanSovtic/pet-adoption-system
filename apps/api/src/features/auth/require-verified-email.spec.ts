@@ -24,6 +24,8 @@ import { notificationRouter } from '../notifications/notification.routes';
 import { PetModel } from '../pets/pet.model';
 import { petRouter } from '../pets/pet.routes';
 import { ratingRouter } from '../ratings/rating.routes';
+import { ReportModel } from '../reports/report.model';
+import { reportRouter } from '../reports/report.routes';
 import { UserModel } from '../users/user.model';
 import { authRouter } from './auth.routes';
 import { userRouter } from '../users/user.routes';
@@ -98,6 +100,7 @@ const counts = () =>
     ApplicationModel.countDocuments(),
     ConversationModel.countDocuments(),
     MessageModel.countDocuments(),
+    ReportModel.countDocuments(),
   ]);
 
 type Action = {
@@ -136,6 +139,16 @@ const RESTRICTED: Action[] = [
       by
         .post(`/api/conversations/${conversationId}/messages`)
         .send({ body: 'Hi again' }),
+  },
+  {
+    label: 'report a listing',
+    send: (by, scenario, otherPetId) =>
+      by.post(`/api/pets/${otherPetId}/reports`).send({ reason: 'spam' }),
+  },
+  {
+    label: 'report a member',
+    send: (by, { owner }) =>
+      by.post(`/api/users/${owner.userId}/reports`).send({ reason: 'spam' }),
   },
 ];
 
@@ -516,6 +529,7 @@ describe('route inventory', () => {
     ['/admin', adminRouter],
     ['/notifications', notificationRouter],
     ['', ratingRouter],
+    ['', reportRouter],
   ];
 
   /** Every route that isn't a GET, with its middleware in order. */
@@ -538,8 +552,10 @@ describe('route inventory', () => {
     'POST /applications/:id/rating',
     'POST /conversations/:id/messages',
     'POST /pets/',
+    'POST /pets/:id/reports',
     'POST /pets/:petId/applications',
     'POST /pets/:petId/conversations',
+    'POST /users/:id/reports',
   ];
   const open = [
     'DELETE /pets/:id',
@@ -547,6 +563,8 @@ describe('route inventory', () => {
     'DELETE /pets/:id/images/:imageId',
     'POST /admin/pets/:id/hide',
     'POST /admin/pets/:id/restore',
+    'POST /admin/reports/:id/dismiss',
+    'POST /admin/reports/:id/resolve',
     'POST /admin/users/:id/reinstate',
     'POST /admin/users/:id/suspend',
     'POST /applications/:id/accept',

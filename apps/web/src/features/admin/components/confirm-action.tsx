@@ -25,6 +25,8 @@ type ConfirmActionProps = {
   destructive?: boolean;
   /** Shows an optional reason field (kept in the audit log). */
   withReason?: boolean;
+  /** The reason field's label, when it isn't the audit-log reason. */
+  reasonLabel?: string;
   onConfirm: (reason?: string) => Promise<unknown>;
   successMessage: string;
 };
@@ -41,6 +43,7 @@ const ConfirmAction = ({
   confirmLabel,
   destructive = false,
   withReason = false,
+  reasonLabel,
   onConfirm,
   successMessage,
 }: ConfirmActionProps) => {
@@ -74,7 +77,9 @@ const ConfirmAction = ({
     >
       {withReason && (
         <div className="space-y-1.5">
-          <Label htmlFor={`${id}-reason`}>{t('reasonLabel')}</Label>
+          <Label htmlFor={`${id}-reason`}>
+            {reasonLabel ?? t('reasonLabel')}
+          </Label>
           <Textarea
             id={`${id}-reason`}
             value={reason}
