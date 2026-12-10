@@ -95,15 +95,15 @@ sequenceDiagram
 ## Confirming an email address
 
 - **Kind:** Implementation
-- **Question:** How does the confirmation link work, and why can't an unconfirmed user post, apply or send messages?
+- **Question:** How does the confirmation link work, and why can't an unconfirmed user post, apply, send messages, rate or report?
 - **Code:** [auth.controller.ts](../../apps/api/src/features/auth/auth.controller.ts), [email-verification.service.ts](../../apps/api/src/features/auth/email-verification.service.ts), [complete-email-verification.ts](../../apps/api/src/features/auth/complete-email-verification.ts), [require-auth.ts](../../apps/api/src/features/auth/require-auth.ts) (`requireVerifiedEmail`), [core/email](../../apps/api/src/core/email/index.ts), [verify-email-page.tsx](../../apps/web/src/features/auth/pages/verify-email-page.tsx)
 - **Rules:** [architecture.md §3a "Email verification"](../architecture.md#3a-register--login), [requirements.md "Accounts and sign-in"](../requirements.md#accounts-and-sign-in)
-- **Checked:** 2026-12-08, `9c72253`
+- **Checked:** 2026-12-10, `9c77eb3`
 
 ```mermaid
 sequenceDiagram
   accTitle: Confirming an email address
-  accDescr: Registration creates the account and a session, stores a hashed token in a transaction and sends the link after the commit. Until the address is confirmed, the five restricted routes answer 403. The verify-email page sends the token from the link when the user clicks, and one transaction deletes the token and marks the address confirmed.
+  accDescr: Registration creates the account and a session, stores a hashed token in a transaction and sends the link after the commit. Until the address is confirmed, the seven restricted routes answer 403. The verify-email page sends the token from the link when the user clicks, and one transaction deletes the token and marks the address confirmed.
 
   autonumber
   actor U as User (browser)
@@ -124,7 +124,7 @@ sequenceDiagram
   Note over EV,E: a failed send is logged,<br/>registration still succeeds
   API-->>U: 201 user, signed in
 
-  U->>API: POST /api/pets, apply,<br/>message or rate
+  U->>API: POST /api/pets, apply,<br/>message, rate or report
   API-->>U: 403 EMAIL_NOT_VERIFIED
 
   U->>U: VerifyEmailPage reads<br/>the token from the link
@@ -157,20 +157,20 @@ sequenceDiagram
 
 "Confirmed" means signed in with a confirmed email address. Being a pet's owner, an application's party or a conversation's participant is a relation to that record, not a role.
 
-| Action                                              | Signed out | Signed in, email not confirmed | Signed in, email confirmed | Only when                                                                                                      |
-| --------------------------------------------------- | ---------- | ------------------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Browse pets and view a pet                          | yes        | yes                            | yes                        | Hidden pets: only their owner and admins                                                                       |
-| Post a pet                                          | –          | no (403 `EMAIL_NOT_VERIFIED`)  | yes                        |                                                                                                                |
-| Edit, delete, manage photos                         | –          | yes                            | yes                        | Own pet, not adopted; delete also needs no pending or accepted application                                     |
-| Apply for a pet                                     | –          | no                             | yes                        | Not own pet, not hidden, not adopted; no earlier application by them for that pet unless it was withdrawn      |
-| Withdraw an application                             | –          | yes                            | yes                        | Their own application, still pending                                                                           |
-| Accept or reject an application                     | –          | yes                            | yes                        | Owner of the pet, application pending; accept refused if the applicant is suspended                            |
-| Start a conversation, reply                         | –          | no                             | yes                        | Not own pet; replies only as a participant; at most 5 unanswered messages                                      |
-| Read own conversations, notifications, applications | –          | yes                            | yes                        | Only their own (others get 404)                                                                                |
-| View profiles and received ratings                  | –          | yes                            | yes                        |                                                                                                                |
-| Rate the other party                                | –          | no                             | yes                        | Party to an accepted application, once per application                                                         |
-| Report a member or a listing                        | –          | no                             | yes                        | Not themselves or their own listings; one open report per target; hidden listings: only their owner and admins |
-| Admin area (`/api/admin`)                           | –          | admins only                    | admins only                | Role `admin`; admins have no shortcut around ownership or the state machines                                   |
+| Action                                              | Signed out | Signed in, email not confirmed | Signed in, email confirmed | Only when                                                                                                 |
+| --------------------------------------------------- | ---------- | ------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Browse pets and view a pet                          | yes        | yes                            | yes                        | Hidden pets: only their owner and admins                                                                  |
+| Post a pet                                          | –          | no (403 `EMAIL_NOT_VERIFIED`)  | yes                        |                                                                                                           |
+| Edit, delete, manage photos                         | –          | yes                            | yes                        | Own pet, not adopted; delete also needs no pending or accepted application                                |
+| Apply for a pet                                     | –          | no                             | yes                        | Not own pet, not hidden, not adopted; no earlier application by them for that pet unless it was withdrawn |
+| Withdraw an application                             | –          | yes                            | yes                        | Their own application, still pending                                                                      |
+| Accept or reject an application                     | –          | yes                            | yes                        | Owner of the pet, application pending; accept refused if the applicant is suspended                       |
+| Start a conversation, reply                         | –          | no                             | yes                        | Not own pet; replies only as a participant; at most 5 unanswered messages                                 |
+| Read own conversations, notifications, applications | –          | yes                            | yes                        | Only their own (others get 404)                                                                           |
+| View profiles and received ratings                  | –          | yes                            | yes                        |                                                                                                           |
+| Rate the other party                                | –          | no                             | yes                        | Party to an accepted application, once per application                                                    |
+| Report a member or a listing                        | –          | no                             | yes                        | Not themselves or their own listings; one open report per target; hidden listings: admins only            |
+| Admin area (`/api/admin`)                           | –          | admins only                    | admins only                | Role `admin`; admins have no shortcut around ownership or the state machines                              |
 
 - **Suspended accounts** can't use anything that needs a session: `requireAuth` ends the session and answers 403 `ACCOUNT_SUSPENDED`. Browsing stays public.
 - **The web app only hides what the API would refuse;** the API decides.

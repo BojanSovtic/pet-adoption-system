@@ -139,7 +139,7 @@ erDiagram
 - **Kind:** Implementation
 - **Question:** What does a report point to, and what keeps members from filing the same report twice?
 - **Code:** [report.model.ts](../../apps/api/src/features/reports/report.model.ts), [report.service.ts](../../apps/api/src/features/reports/report.service.ts), [report-review.service.ts](../../apps/api/src/features/admin/report-review.service.ts)
-- **Rules:** [requirements.md "Reports"](../requirements.md#reports), [architecture.md §5b](../architecture.md#5b-administration)
+- **Rules:** [requirements.md "Reports"](../requirements.md#reports), [architecture.md §4](../architecture.md#4-data-model) ("Reports") and [§5b](../architecture.md#5b-administration)
 - **Checked:** 2026-12-10, `bcdcc56`
 
 ```mermaid
