@@ -50,6 +50,12 @@ type ConfirmDialogProps = {
   children?: ReactNode;
   /** Called after the dialog closes, e.g. to reset a reason field. */
   onClose?: () => void;
+  /**
+   * Where focus goes when the dialog closes, for actions that remove their
+   * own trigger (focus would otherwise fall back to the page body). `null`
+   * keeps the default: back to the trigger.
+   */
+  focusAfterClose?: () => HTMLElement | null;
 };
 
 /**
@@ -70,6 +76,7 @@ const ConfirmDialog = ({
   beforeConfirm,
   children,
   onClose,
+  focusAfterClose,
 }: ConfirmDialogProps) => {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
@@ -121,7 +128,16 @@ const ConfirmDialog = ({
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          const target = focusAfterClose?.();
+
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+      >
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
 

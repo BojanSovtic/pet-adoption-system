@@ -507,6 +507,56 @@ describe('deciding a report', () => {
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(resolveReport).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', {
+          name: 'Resolve: report about Marko (Scam or fraud)',
+        }),
+      ),
+    );
+  });
+
+  // The decided report leaves the list together with its buttons, so focus
+  // can't return to the button that opened the dialog.
+  it('moves focus to the updated count once the decided report has left the list', async () => {
+    vi.mocked(getAdminReports).mockResolvedValue(
+      pageOf([memberReport(), petReport()]),
+    );
+    vi.mocked(resolveReport).mockResolvedValue(
+      memberReport({ status: 'resolved' }),
+    );
+    const dialog = await openDialog('Resolve');
+    vi.mocked(getAdminReports).mockResolvedValue(pageOf([petReport()]));
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Yes, resolve' }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByText('1 report')),
+    );
+  });
+
+  it('moves focus to the status filter when no report is left', async () => {
+    vi.mocked(dismissReport).mockResolvedValue(
+      memberReport({ status: 'dismissed' }),
+    );
+    const dialog = await openDialog('Dismiss');
+    vi.mocked(getAdminReports).mockResolvedValue(pageOf([]));
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Yes, dismiss' }),
+    );
+
+    expect(
+      await screen.findByText('No reports match these filters.'),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('combobox', { name: 'Filter by status' }),
+      ),
+    );
   });
 
   it('sends the decision only once while it is pending', async () => {

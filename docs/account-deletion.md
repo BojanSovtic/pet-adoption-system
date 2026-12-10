@@ -4,7 +4,7 @@ The app has no account deletion ([requirements.md](requirements.md) "Known limit
 
 **No retention period is defined** for accounts, applications, messages, audit entries or backups. Where this page says "kept", it means "kept until someone decides otherwise", not a policy.
 
-What the privacy notice promises (keep both in step): deleting an account removes the account, the user's pets with their photos, the user's applications, the conversations they took part in (including the other member's messages), their notifications, the ratings they gave and received, and the reports they filed, the reports about them and the reports about their pets; applications other members made for the user's pets go with the pets; audit entries stay but are no longer linked to the name or email (an admin's written reason may still describe the account); existing backups keep their copies.
+What the privacy notice promises (keep both in step): deleting an account removes the account, the user's pets with their photos, the user's applications, the conversations they took part in (including the other member's messages), their notifications, the ratings they gave and received, and the reports they filed, the reports about them and the reports about their pets; applications other members made for the user's pets go with the pets; audit entries stay but are no longer linked to the name or email (an admin's written reason may still describe the account), and the entry for a decided report keeps the report's id; for a former admin, the reports they decided and their notes stay, and the account record may be kept pseudonymised (option B); existing backups keep their copies.
 
 ## 1. Identify and verify the request
 
@@ -50,7 +50,7 @@ Consequences for other members (for the operator to know; not part of the reply 
 
 **Why shared records are deleted, not kept (owner's decision, 2026-12-04).** The app assumes accounts are never deleted: conversation and application views read the other participant's user document without a fallback (`conversation.service.ts`, `application.service.ts`). A conversation or application that still points at a deleted user would make the other member's pages fail. So with option A, **nothing may still reference the account**; §5 checks this. Keeping other members' messages or applications would only be safe with the account pseudonymised (option B) and the requester's own text redacted. That was considered and not chosen, because it is more manual work for a demo with few real users. In short:
 
-1. **Deleted:** the account (option A) and everything that is the requester's own: pets, photos, applications, messages, notifications, ratings given, sessions, token.
+1. **Deleted:** the account (option A) and everything that is the requester's own: pets, photos, applications, messages, notifications, ratings given, reports filed, sessions, token.
 2. **Shared records, deleted as well:** whole conversations (both sides), other members' applications for the requester's pets, the ratings other members gave the requester, and other members' reports about the requester or their pets (decided by the owner on 2026-12-09, with the reporting feature).
 3. **Audit entries:** kept unchanged. References to the account become "deleted user", or point at a pseudonymised document (option B).
 4. **Backups:** keep their copies. There is no backup retention process yet (§6), so they don't expire on their own.
@@ -227,17 +227,18 @@ Existing dump files can't be edited, so deleted data stays in them until they ar
 - Shared records: **decided 2026-12-04** to delete them (§3). Revisit if the site gets real users: keeping other members' messages and applications would need option B for every deletion and redaction of the requester's own text.
 - Whether pseudonymisation (option B) is acceptable instead of deletion when the account appears in the audit log, and whether free-text audit reasons about the person may be kept.
 - How long to keep backups and the private record of deletion requests.
+- Whether a copy of the data includes reports other members filed about the requester, which identify the reporter.
 - Response deadlines: none is defined in the project; data protection law may set one.
 - Whether to take a backup before deleting (§4 step 2).
 
 ## Related requests
 
-- **A copy of the data:** step 1's queries find everything linked to the account. Send the account's own fields, pets, its applications, its messages and the ratings it gave and received (as the profile shows them: names, no emails). Leave out other members' email addresses and anything about other members beyond what the requester could already see in the app.
+- **A copy of the data:** step 1's queries find everything linked to the account. Send the account's own fields, pets, its applications, its messages, the ratings it gave and received (as the profile shows them: names, no emails) and the reports it filed (reason, comment, date). Reports about the requester name the member who filed them, so whether to disclose them is a §7 question. Leave out other members' email addresses and anything about other members beyond what the requester could already see in the app.
 - **A correction:** names and emails can't be edited in the app. A name can be corrected with one `updateOne` on `users`; an email change also needs a fresh confirmation, which the app has no flow for: treat it case by case.
 
 ## Removing a single rating
 
-Ratings can't be edited or deleted in the app, and there is no reporting or admin tool for them ([requirements.md](requirements.md) "Ratings"). A member who finds a rating offensive, or one that contains personal information (a phone number, an address), asks by email. The operator decides by hand; nothing here is automatic.
+Ratings can't be edited or deleted in the app, and there is no admin tool for them ([requirements.md](requirements.md) "Ratings"); members can report a member or a listing, but not a single rating. A member who finds a rating offensive, or one that contains personal information (a phone number, an address), asks by email. The operator decides by hand; nothing here is automatic.
 
 1. **Find it (writes nothing).** The rated member's profile address `/users/<id>` gives the ratee id; the rater's name and the date shown identify the rating.
 

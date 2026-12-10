@@ -1,6 +1,6 @@
 {
   "title": "Obaveštenje o privatnosti",
-  "updated": "Poslednja izmena: 9. decembar 2026.",
+  "updated": "Poslednja izmena: 10. decembar 2026.",
   "intro": "Ova stranica objašnjava koje lične podatke sajt čuva, zašto, ko može da ih vidi i kako da kontaktiraš osobu koja vodi sajt. Opisuje kako aplikacija zaista radi; nije pravna potvrda usklađenosti.",
   "link": "Obaveštenje o privatnosti",
   "sections": {
@@ -156,7 +156,7 @@
         "Brisanje ljubimca briše i njegove fotografije, razgovore o njemu i njihove poruke, obaveštenja, prijave koje se na njega odnose i odbijene ili povučene zahteve. Ljubimac sa zahtevom na čekanju ili prihvaćenim zahtevom ne može da se obriše, pa se udomljeni ljubimci i njihovi zahtevi čuvaju.",
         "Povučeni zahtevi se čuvaju, označeni kao povučeni.",
         "Ocene ne mogu da se menjaju ni brišu u aplikaciji. Na zahtev, operater može ručno da ukloni neprikladan komentar ili ocenu.",
-        "Prijave se čuvaju i nakon što ih administrator reši ili odbaci, zajedno sa odlukom i napomenom administratora. Vremensko ograničenje ne postoji, a aplikacija ih briše samo zajedno sa ljubimcem na koga se odnose.",
+        "Prijave se čuvaju i nakon što ih administrator reši ili odbaci, zajedno sa odlukom i napomenom administratora; vremensko ograničenje ne postoji. U aplikaciji se prijava briše samo kada se obriše ljubimac na koga se odnosi. Brisanje naloga na zahtev briše i prijave vezane za taj nalog (vidi niže). Kada se obriše prijava o kojoj je doneta odluka, zapis te odluke u dnevniku revizije ostaje, sa identifikatorom prijave.",
         "Sesija prijave se završava kada se odjaviš ili 7 dana posle prijave. Istekle sesije se automatski brišu sa servera.",
         "Otisci linkova za potvrdu brišu se automatski oko nedelju dana pošto link istekne.",
         "Zapisi u dnevniku revizije čuvaju se trajno i ne mogu se izmeniti ni obrisati u aplikaciji.",
@@ -168,7 +168,7 @@
       "title": "Tvoji podaci: kopija, ispravka i brisanje",
       "paragraphs": [
         "Možeš da tražiš kopiju podataka koje sajt čuva o tebi, ispravku ili brisanje naloga. Sajt još ne omogućava da to uradiš sam, pa se zahtevi obrađuju ručno: piši na adresu iznad, po mogućstvu sa imejl adrese svog naloga, da bi se proverilo da zahtev šalje vlasnik naloga.",
-        "Brisanje naloga uklanja nalog i podatke koji mu pripadaju: tvoje ljubimce sa fotografijama, tvoje zahteve, razgovore u kojima si učestvovao (uključujući poruke drugog člana u njima), tvoja obaveštenja, ocene koje si dao i dobio, kao i prijave koje si podneo, prijave protiv tebe i prijave tvojih oglasa (uključujući one koje su podneli drugi članovi). Zahtevi koje su drugi članovi poslali za tvoje ljubimce uklanjaju se zajedno sa ljubimcima. Zapisi u dnevniku revizije ostaju, ali više nisu povezani sa tvojim imenom ni imejl adresom; razlog koji je administrator upisao u zapis i dalje može da opisuje nalog, a zapis o odluci o prijavi zadržava identifikator te prijave. Kopije u postojećim rezervnim kopijama ostaju dok se te rezervne kopije ne obrišu.",
+        "Brisanje naloga uklanja nalog i podatke koji mu pripadaju: tvoje ljubimce sa fotografijama, tvoje zahteve, razgovore u kojima si učestvovao (uključujući poruke drugog člana u njima), tvoja obaveštenja, ocene koje si dao i dobio, kao i prijave koje si podneo, prijave protiv tebe i prijave tvojih oglasa (uključujući one koje su podneli drugi članovi). Zahtevi koje su drugi članovi poslali za tvoje ljubimce uklanjaju se zajedno sa ljubimcima. Zapisi u dnevniku revizije ostaju, ali više nisu povezani sa tvojim imenom ni imejl adresom; razlog koji je administrator upisao u zapis i dalje može da opisuje nalog, a zapis o odluci o prijavi zadržava identifikator te prijave. Ako si bio administrator, prijave koje si rešio ili odbacio i napomene koje si na njih upisao ostaju, ali više ne prikazuju tvoje ime ni imejl adresu: zapis tvog naloga može da ostane, bez imena, imejl adrese i lozinke, da bi dnevnik revizije i te prijave i dalje upućivali na njega. Kopije u postojećim rezervnim kopijama ostaju dok se te rezervne kopije ne obrišu.",
         "Možeš da se obratiš i organu za zaštitu podataka u svojoj zemlji. U Srbiji je to Poverenik za informacije od javnog značaja i zaštitu podataka o ličnosti (poverenik.rs)."
       ]
     },

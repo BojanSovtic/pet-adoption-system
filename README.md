@@ -69,10 +69,15 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 - At most 5 messages can wait for a reply at once; answering someone is always possible.
 - In-app notifications behind a bell in the header: new messages, new applications for your pets, and decisions on your applications. Each opens the related conversation, applications page or pet page.
 
+### Reports
+
+- Signed-in members with a confirmed email address can report another member's profile or a pet listing to the admins, choosing a reason and adding optional details. One open report per member and target; nobody can report themselves or their own pets.
+- Only admins see reports. The reported member isn't notified, and a report hides or suspends nothing by itself.
+
 ### Administration
 
-- An admin area for users with the `admin` role: platform statistics and lists of all users, pets and applications.
-- Admins can grant or remove the admin role, suspend and reinstate accounts, and hide or restore listings. Applications are read-only for admins, and adoption decisions stay with the pet's owner.
+- An admin area for users with the `admin` role: platform statistics and lists of all users, pets and applications, and a queue of members' reports.
+- Admins can grant or remove the admin role, suspend and reinstate accounts, hide or restore listings, and resolve or dismiss reports with an internal note. Nobody decides a report about themselves. Applications are read-only for admins, and adoption decisions stay with the pet's owner.
 - Every admin change, refused change attempt and view of personal data is recorded in a hash-chained audit log, which `pnpm audit:verify` checks for tampering.
 - The first admin is created from the command line. Registration never assigns a role.
 
@@ -113,9 +118,9 @@ docs/                    Project documentation
 ```
 
 - **Monorepo.** Both apps depend on `@pet-adoption/models` and on nothing else in the workspace; the web app and the API never import each other. Linting rejects relative imports across projects, the library's `package.json` `exports` allow only its entry point, and pnpm links only declared workspace packages. Nx tags exist but don't restrict anything yet ([architecture.md §7](docs/architecture.md#7-nx-workspace-and-module-boundaries)).
-- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `notifications`, `users`, `auth`, `admin`), each with `api/` (one function per endpoint and its query keys), `pages/`, `components/` and, where needed, `hooks/`, `utils/` and `stores/`. It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling; React Router only chooses the page. State is kept by kind: server data in TanStack Query, shareable state (list filters, the comparison) in the URL, and the one piece of temporary UI state shared across pages, the comparison shortlist, in a small in-memory Zustand store.
+- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `notifications`, `users`, `reports`, `auth`, `admin`), each with `api/` (one function per endpoint and its query keys), `pages/`, `components/` and, where needed, `hooks/`, `utils/` and `stores/`. It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling; React Router only chooses the page. State is kept by kind: server data in TanStack Query, shareable state (list filters, the comparison) in the URL, and the one piece of temporary UI state shared across pages, the comparison shortlist, in a small in-memory Zustand store.
 - **API.** An Express app with routes, controllers, services and Mongoose models per feature. It validates every request with zod, authenticates and authorizes it, applies rate limits, runs adoption changes in transactions, and processes and stores photos. Errors go through one error handler that returns the shared error format.
-- **Database.** MongoDB stores users, sessions, pets, applications, conversations, messages and the admin audit log. It must run as a replica set because adoption decisions use transactions.
+- **Database.** MongoDB stores users, sessions, pets, applications, conversations, messages, notifications, ratings, reports and the admin audit log. It must run as a replica set because adoption decisions use transactions.
 - **Photo storage.** Photos go through a small `FileStorage` interface. Local development and Docker QA store them on disk. The live demo stores them in Cloudinary, because the API host has no persistent disk. MongoDB keeps only the storage keys.
 
 In the live demo, the browser loads the app from Cloudflare Pages and sends API requests to the same origin. A Pages Function forwards them to the API on Render, and the API refuses requests that don't come through the proxy. Keeping a single origin lets the `SameSite=Lax` session cookie work without cross-site cookies.
@@ -366,7 +371,7 @@ This is a portfolio project, not a service for real adoptions. It has no organiz
 
 - No password reset, account editing or self-service account deletion (deletion requests are handled by hand), and no fixed data-retention periods.
 - Messaging is basic: text only, with in-app notifications but no email notifications, per-conversation unread counts or live updates.
-- Users can't report listings or accounts. Admins act on what they find themselves.
+- Reports cover members and listings, not ratings or messages, and the reporter isn't told the outcome.
 - Rate limits are kept in memory, which suits a single API instance.
 
 The full list is in [docs/requirements.md](docs/requirements.md#known-limitations).

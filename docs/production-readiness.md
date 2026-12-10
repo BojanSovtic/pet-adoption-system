@@ -21,14 +21,14 @@ The application itself is in good shape for a small first release: the security 
 | Passwords | Argon2id, 64 MiB, 3 passes, pinned in `features/auth/password.ts`; dummy hash for unknown emails (timing) | Tested (`password.spec.ts`) |
 | Abuse limits | Per-IP sign-in/registration, per-IP+email failed logins, per-user write limits (burst + daily), per-admin limits, per-IP write backstop | Tested (`RATE_LIMITED`); memory only, one instance |
 | Authorization | Owner and sender ids from the session; owner-scoped queries; strangers get 404 for applications and conversations; role and suspension read from the database on every request | Tested |
-| Data integrity | Application/pet changes in transactions that lock the pet first; unique partial indexes (one active application per user and pet, one accepted per pet); unique email | Tested, including concurrent acceptances |
+| Data integrity | Application/pet changes in transactions that lock the pet first; unique partial indexes (one active application per user and pet, one accepted per pet, one open report per reporter and target); unique email | Tested, including concurrent acceptances |
 | Input validation | zod on every body and query; repeated query parameters rejected; ObjectId checks; 100 kB JSON limit | Tested |
 | Uploads | Auth, rate limit and ownership checked before parsing; type from magic bytes; re-encoded with sharp (no EXIF/GPS); 5 MB / 5 files; pixel limit; `nosniff`; random keys | Tested (`pet-image.spec.ts`) |
 | Errors and headers | JSON errors only (`{ code, details? }`), no stack traces to clients, JSON 404 for unknown `/api` routes, helmet headers, no `X-Powered-By` | Tested (`app.spec.ts`) |
 | Config | Env validated at startup (secrets ≥ 32 characters, `TRUST_PROXY` required in production, `LOG_LEVEL`); only `.env.example` files tracked | Tested (`trust-proxy.spec.ts`), `git ls-files` |
 | Observability | JSON logs with request ids, no bodies/PII; `/api/health` and `/api/ready` | Tested (`logging.spec.ts`, `app.spec.ts`) |
 | Lifecycle | Graceful shutdown on SIGINT/SIGTERM; clear startup failure when the port is taken or MongoDB isn't a replica set | `listen.spec.ts`; code |
-| Admin | `requireAdmin` on the whole `/api/admin` router; provisioning only via `admin:grant`; audited transactions; hash-chained, tamper-evident audit log | Tested (API, web, E2E) |
+| Admin | `requireAdmin` on the whole `/api/admin` router; provisioning only via `admin:grant`; audited transactions; hash-chained, tamper-evident audit log; nobody decides a report about themselves, and only admins can read reports | Tested (API, web, E2E) |
 | Frontend | Route error boundaries; identity changes clear per-user caches; return paths after sign-in limited to same-app paths | Tested |
 
 ## 2. Blockers
@@ -70,7 +70,7 @@ Not blockers, but cheap and worth doing early:
 - Error tracking (Sentry or similar, D3); central log storage.
 - ~~React Router 7~~: done 2026-12-02 (`react-router-dom` 7.18.7, released in `v1.2.0`; [progress.md](progress.md) "Status").
 - Code splitting (one 716 kB / 218 kB gzipped chunk as of 2026-11-16). Automated accessibility checks exist (`accessibility.spec.ts`, axe, architecture.md §6 "E2E tests"); a manual keyboard and screen-reader review doesn't yet.
-- User reports of listings/accounts; blocking in messaging.
+- ~~User reports of listings/accounts~~: done 2026-12-10 on `feature/admin-reporting` (members report members and listings, admins resolve or dismiss them; [requirements.md](requirements.md) "Reports"). Still open: blocking in messaging.
 - A shared rate-limit store and object storage for photos: only needed for several API instances or a host without persistent disk.
 - Scheduled `audit:verify` with the chain head stored outside the database.
 - Building images in CI and pushing them to a registry instead of building on the server.
@@ -81,6 +81,6 @@ Not blockers, but cheap and worth doing early:
 - **D1, hosting:** **Decided 2026-11-18: managed free tiers** (Cloudflare Pages, Render Free, Atlas Free, Cloudinary), because the Oracle VM needs a card. The earlier recommendation (2026-11-17): Oracle Cloud Always Free VM (existing Docker stack + Caddy) with MongoDB Atlas Free and a free DuckDNS name; fallback a Hetzner CX23 at about €6/month ([deployment.md](deployment.md) §1). Still yours to confirm: the Oracle signup (credit card for verification), the home region, and whether to buy a domain instead of DuckDNS.
 - **D2, email provider:** **Brevo, provisionally** (chosen during the email-confirmation work), used for confirmation emails since 2026-12-02: Render Free blocks SMTP, so it is called over HTTPS, and `pages.dev` offers no DNS for a sending domain. Real delivery is still unverified ([progress.md](progress.md) "Next steps"). Password reset and email notifications would use the same `emailSender`.
 - **D3, error tracking** or logs only (logs only is fine to start).
-- **D4, legal:** the operator identity and contact for the privacy notice (**decided 2026-12-04**: the owner, as a private individual in Serbia; the contact is in the notice); still open: how long applications, messages, suspended accounts and backups are kept.
+- **D4, legal:** the operator identity and contact for the privacy notice (**decided 2026-12-04**: the owner, as a private individual in Serbia; the contact is in the notice); still open: how long applications, messages, reports (kept after a decision, with no time limit), suspended accounts and backups are kept.
 - **D5, conversations about hidden listings:** starting one is refused (404), but replies in an existing conversation still work, because `sendReply` doesn't check the pet. Decide whether they continue, become read-only, or close.
 - **D6, suspended owners:** their pets stay listed, so people can still apply and message, but the owner can't sign in to answer. Decide whether suspension should also hide listings or block new contact.

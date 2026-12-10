@@ -1,6 +1,6 @@
 # Data model
 
-The MongoDB collections and how they reference each other, in three parts. These diagrams show identifiers, references, statuses and unique indexes only; the Mongoose schemas (`*.model.ts`) are the source of truth for every field, default and limit. The rules about the data are in [architecture.md §4](../architecture.md#4-data-model).
+The MongoDB collections and how they reference each other, in four parts. These diagrams show identifiers, references, statuses and unique indexes only; the Mongoose schemas (`*.model.ts`) are the source of truth for every field, default and limit. The rules about the data are in [architecture.md §4](../architecture.md#4-data-model).
 
 Back to the [diagram index](README.md).
 
@@ -134,6 +134,52 @@ erDiagram
 - **The `actor`** (who caused a notification) also references a user; its line is left out of the diagram to keep it readable.
 - **No message ids in notifications:** a message notification points to the conversation, which the web app opens.
 
+## Reports
+
+- **Kind:** Implementation
+- **Question:** What does a report point to, and what keeps members from filing the same report twice?
+- **Code:** [report.model.ts](../../apps/api/src/features/reports/report.model.ts), [report.service.ts](../../apps/api/src/features/reports/report.service.ts), [report-review.service.ts](../../apps/api/src/features/admin/report-review.service.ts)
+- **Rules:** [requirements.md "Reports"](../requirements.md#reports), [architecture.md §5b](../architecture.md#5b-administration)
+- **Checked:** 2026-12-10, `bcdcc56`
+
+```mermaid
+erDiagram
+  accTitle: Report data
+  accDescr: A member files a report about another member or about a pet listing. A report always references the reported member as targetUser, which for a listing is the pet's owner, and references the pet for listing reports. An admin who resolves or dismisses it is recorded as closedBy.
+
+  USER {
+    ObjectId _id PK
+  }
+  PET {
+    ObjectId _id PK
+  }
+  REPORT {
+    ObjectId _id PK
+    string targetType "user | pet"
+    ObjectId reporter FK "from the session"
+    ObjectId targetUser FK "member, or the pet's owner"
+    ObjectId targetPet FK "pet reports only"
+    string reason "fixed list"
+    string status "open | resolved | dismissed"
+    ObjectId closedBy FK "the deciding admin"
+  }
+
+  USER ||--o{ REPORT : "files (reporter)"
+  USER ||--o{ REPORT : "is reported (targetUser)"
+  PET |o--o{ REPORT : "is reported (targetPet)"
+  USER |o--o{ REPORT : "decides (closedBy)"
+```
+
+| Collection | Unique index                                                  | What it guarantees                                                                                            |
+| ---------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `reports`  | `{ reporter, targetUser }` where type is user and status open | One open report per member and reported member, also under concurrent requests (409 `ALREADY_REPORTED`)       |
+| `reports`  | `{ reporter, targetPet }` where type is pet and status open   | One open report per member and listing; once a report is decided, the same member can report the target again |
+
+- **`targetUser` is set on both kinds:** for a listing it is the pet's owner when the report was filed (pets never change owner). It is what the self-report check, the conflict-of-interest check (an admin can't decide a report about themselves) and account deletion use.
+- **Closed is final:** `resolved` and `dismissed` never change back, and the decision is written only while the report is still `open`.
+- **Left out of the diagram:** the reporter's `comment`, the admin's `adminNote` and `closedAt`, and the non-unique indexes for the admin queue (`{ status, createdAt, _id }`) and for deleting by `reporter`, `targetUser` or `targetPet`.
+- **Deleting:** a pet's reports are deleted with the pet; the audit entry of a decided report keeps its id in `metadata` (next section).
+
 ## Accounts, sessions and the audit log
 
 - **Kind:** Implementation
@@ -183,5 +229,5 @@ erDiagram
 
 - **Sessions** are managed by `connect-mongo` (collection `sessions`, no Mongoose model). The session stores the user id as a string, not a reference.
 - **The chain head** (`auditchainheads`, one document `admin-audit`) holds the last entry's `seq` and `hash`. It is not a reference: every append updates it in the same transaction, and `pnpm audit:verify` checks that it matches the last entry.
-- **Left out of the diagram:** the audit entry's `source` (`admin-ui` or `cli`) and `metadata`, and the `rolechangeguards` collection: one document (`user-roles`) with no references, which every role or suspension change writes first, so such changes run one at a time ([admin.md](admin.md)).
+- **Left out of the diagram:** the audit entry's `source` (`admin-ui` or `cli`) and `metadata` (for a report decision: the report's id and type, never its comment or note), and the `rolechangeguards` collection: one document (`user-roles`) with no references, which every role or suspension change writes first, so such changes run one at a time ([admin.md](admin.md)).
 - **One line for two references:** `actor` (the acting admin) and `targetUser` (the affected user) both point to users.

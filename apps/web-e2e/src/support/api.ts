@@ -48,6 +48,34 @@ const readVerificationToken = async (email: string): Promise<string> => {
 };
 
 /**
+ * Registers a user, which also signs them in, without confirming the email
+ * address: they can browse but not post, apply, message or report.
+ */
+export const registerUnverifiedUser = async (
+  request: APIRequestContext,
+  user: TestUser,
+): Promise<void> => {
+  const response = await request.post(`${E2E_API_URL}/auth/register`, {
+    data: user,
+  });
+
+  expect(response.status(), 'register').toBe(201);
+};
+
+/** Confirms the signed-in user's address with the newest emailed link. */
+export const confirmEmail = async (
+  request: APIRequestContext,
+  email: string,
+): Promise<void> => {
+  const confirmation = await request.post(
+    `${E2E_API_URL}/auth/email-verification/confirm`,
+    { data: { token: await readVerificationToken(email) } },
+  );
+
+  expect(confirmation.status(), 'confirm email').toBe(204);
+};
+
+/**
  * Registers a user, which also signs them in, and confirms their email
  * address with the emailed link, so they may post pets, apply and message.
  * With `page.request` the session cookie lands in the browser context, so the
@@ -57,19 +85,20 @@ export const registerUser = async (
   request: APIRequestContext,
   user: TestUser,
 ): Promise<void> => {
-  const response = await request.post(`${E2E_API_URL}/auth/register`, {
-    data: user,
-  });
-
-  expect(response.status(), 'register').toBe(201);
-
+  await registerUnverifiedUser(request, user);
   // The API writes the email before it answers the registration.
-  const confirmation = await request.post(
-    `${E2E_API_URL}/auth/email-verification/confirm`,
-    { data: { token: await readVerificationToken(user.email) } },
-  );
+  await confirmEmail(request, user.email);
+};
 
-  expect(confirmation.status(), 'confirm email').toBe(204);
+/** The id of the signed-in user of `request`. */
+export const currentUserId = async (
+  request: APIRequestContext,
+): Promise<string> => {
+  const response = await request.get(`${E2E_API_URL}/auth/me`);
+
+  expect(response.status(), 'current user').toBe(200);
+
+  return (await response.json())._id;
 };
 
 /** Creates a pet as the signed-in user of `request`. */

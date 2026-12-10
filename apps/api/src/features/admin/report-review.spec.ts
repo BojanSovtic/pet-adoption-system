@@ -65,8 +65,15 @@ const setUp = async (): Promise<Scenario> => {
   return { admin, owner, reporter, petId };
 };
 
-const reportIdOf = async (targetType: 'user' | 'pet') =>
-  (await ReportModel.findOne({ targetType }).lean())!._id.toString();
+const reportIdOf = async (targetType: 'user' | 'pet'): Promise<string> => {
+  const report = await ReportModel.findOne({ targetType }).lean();
+
+  if (!report) {
+    throw new Error(`No ${targetType} report`);
+  }
+
+  return report._id.toString();
+};
 
 const close = (
   by: SignedInAgent,
@@ -523,8 +530,11 @@ describe('admin reports', { timeout: 30_000 }, () => {
         const report = await ReportModel.findOne({
           targetUser: admin.userId,
         }).lean();
+        if (!report) {
+          throw new Error('No report about the admin');
+        }
 
-        const response = await close(other, report!._id.toString(), 'resolve');
+        const response = await close(other, report._id.toString(), 'resolve');
 
         expect(response.status).toBe(200);
       });

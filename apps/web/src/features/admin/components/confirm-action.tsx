@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -29,6 +29,12 @@ type ConfirmActionProps = {
   reasonLabel?: string;
   onConfirm: (reason?: string) => Promise<unknown>;
   successMessage: string;
+  /**
+   * Where focus goes after a successful action that removes this button
+   * (see ConfirmDialog `focusAfterClose`); after Cancel or an error it
+   * returns to the button.
+   */
+  focusAfterSuccess?: () => HTMLElement | null;
 };
 
 /**
@@ -46,15 +52,22 @@ const ConfirmAction = ({
   reasonLabel,
   onConfirm,
   successMessage,
+  focusAfterSuccess,
 }: ConfirmActionProps) => {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const id = useId();
+  const succeeded = useRef(false);
 
   const mutation = useMutation({
-    mutationFn: () => onConfirm(reason.trim() || undefined),
+    mutationFn: () => {
+      succeeded.current = false;
+
+      return onConfirm(reason.trim() || undefined);
+    },
     onSuccess: async () => {
+      succeeded.current = true;
       await queryClient.invalidateQueries({ queryKey: adminQueryKeys.all });
       toast.success(successMessage);
     },
@@ -74,6 +87,9 @@ const ConfirmAction = ({
       destructive={destructive}
       onConfirm={() => mutation.mutateAsync()}
       onClose={() => setReason('')}
+      focusAfterClose={() =>
+        succeeded.current ? (focusAfterSuccess?.() ?? null) : null
+      }
     >
       {withReason && (
         <div className="space-y-1.5">

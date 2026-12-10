@@ -89,7 +89,13 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-const ReportRow = ({ report }: { report: AdminReport }) => {
+type ReportRowProps = {
+  report: AdminReport;
+  /** Where focus goes once a decision has removed the row from the list. */
+  focusAfterDecision: () => HTMLElement | null;
+};
+
+const ReportRow = ({ report, focusAfterDecision }: ReportRowProps) => {
   const { t, i18n } = useTranslation('admin');
   const { t: tReports } = useTranslation('reports');
   const queryClient = useQueryClient();
@@ -212,6 +218,7 @@ const ReportRow = ({ report }: { report: AdminReport }) => {
               reasonLabel={t('reports.noteLabel')}
               onConfirm={close(resolveReport)}
               successMessage={t('reports.resolved')}
+              focusAfterSuccess={focusAfterDecision}
             />
             <ConfirmAction
               label={t('reports.dismiss')}
@@ -222,6 +229,7 @@ const ReportRow = ({ report }: { report: AdminReport }) => {
               reasonLabel={t('reports.noteLabel')}
               onConfirm={close(dismissReport)}
               successMessage={t('reports.dismissed')}
+              focusAfterSuccess={focusAfterDecision}
             />
           </div>
         </div>
@@ -252,6 +260,7 @@ const AdminReportsPage = () => {
   // As on the pet lists: a new page starts at the top of the results, and
   // focus moves there for keyboard and screen-reader users.
   const resultsTopRef = useRef<HTMLParagraphElement>(null);
+  const statusFilterRef = useRef<HTMLSelectElement>(null);
   const changePage = (next: number) => {
     update({ page: next });
     resultsTopRef.current?.scrollIntoView({
@@ -260,6 +269,12 @@ const AdminReportsPage = () => {
     });
     resultsTopRef.current?.focus({ preventScroll: true });
   };
+
+  // A decided report leaves the list with its buttons. Focus goes to the
+  // updated count, or to the filter when no report is left, rather than
+  // falling back to the page body.
+  const focusAfterDecision = () =>
+    resultsTopRef.current ?? statusFilterRef.current;
 
   const query = {
     status,
@@ -291,6 +306,7 @@ const AdminReportsPage = () => {
 
       <div className="grid gap-3 rounded-lg border bg-card p-3 shadow-card sm:max-w-lg sm:grid-cols-2">
         <NativeSelect
+          ref={statusFilterRef}
           value={status}
           onChange={(event) =>
             update({
@@ -373,7 +389,11 @@ const AdminReportsPage = () => {
             <Card className="py-0">
               <ul className="divide-y px-5">
                 {data.items.map((report) => (
-                  <ReportRow key={report._id} report={report} />
+                  <ReportRow
+                    key={report._id}
+                    report={report}
+                    focusAfterDecision={focusAfterDecision}
+                  />
                 ))}
               </ul>
             </Card>
