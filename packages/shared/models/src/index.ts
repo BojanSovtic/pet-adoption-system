@@ -5,4 +5,5 @@ export * from './lib/conversation.model.js';
 export * from './lib/notification.model.js';
 export * from './lib/pet.model.js';
 export * from './lib/rating.model.js';
+export * from './lib/report.model.js';
 export * from './lib/user.model.js';

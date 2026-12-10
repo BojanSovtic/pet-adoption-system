@@ -14,6 +14,7 @@ import {
   type AdminApplication,
   type AdminAuditEntry,
   type AdminPet,
+  type AdminReport,
   type AdminStats,
   type AdminUser,
   type Paginated,
@@ -29,6 +30,7 @@ import {
   getAdminApplications,
   getAdminAudit,
   getAdminPets,
+  getAdminReports,
   getAdminStats,
   getAdminUsers,
   hidePet,
@@ -42,6 +44,7 @@ import { AdminApplicationsPage } from './pages/admin-applications-page';
 import { AdminAuditPage } from './pages/admin-audit-page';
 import { AdminDashboardPage } from './pages/admin-dashboard-page';
 import { AdminPetsPage } from './pages/admin-pets-page';
+import { AdminReportsPage } from './pages/admin-reports-page';
 import { AdminUsersPage } from './pages/admin-users-page';
 
 vi.mock('./api/admin', async (importOriginal) => ({
@@ -51,6 +54,7 @@ vi.mock('./api/admin', async (importOriginal) => ({
   getAdminApplications: vi.fn(),
   getAdminPets: vi.fn(),
   getAdminAudit: vi.fn(),
+  getAdminReports: vi.fn(),
   updateUserRole: vi.fn(),
   suspendUser: vi.fn(),
   reinstateUser: vi.fn(),
@@ -101,6 +105,7 @@ const stats: AdminStats = {
     rejected: 4,
     withdrawn: 2,
   },
+  reports: { open: 0 },
   recentActivity: [
     {
       _id: 'audit-1',
@@ -134,6 +139,7 @@ const renderAt = (path: string, currentUser: User | null) => {
           { path: 'users', element: <AdminUsersPage /> },
           { path: 'applications', element: <AdminApplicationsPage /> },
           { path: 'pets', element: <AdminPetsPage /> },
+          { path: 'reports', element: <AdminReportsPage /> },
           { path: 'audit', element: <AdminAuditPage /> },
         ],
       },
@@ -214,7 +220,14 @@ describe('AdminLayout access', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Users', 'Pets', 'Applications', 'Audit log']);
+    ).toEqual([
+      'Overview',
+      'Users',
+      'Pets',
+      'Applications',
+      'Reports',
+      'Audit log',
+    ]);
     expect(
       within(nav)
         .getByRole('link', { name: 'Overview' })
@@ -561,6 +574,65 @@ describe('AdminAuditPage', () => {
     });
   });
 
+  it('describes report decisions, refusals and list views in words', async () => {
+    vi.mocked(getAdminAudit).mockResolvedValue(
+      pageOf([
+        entry({
+          _id: 'a',
+          seq: 3,
+          action: 'report.resolved',
+          metadata: { reportId: 'report-1', reportTargetType: 'user' },
+        }),
+        entry({
+          _id: 'b',
+          seq: 2,
+          action: 'report.dismissed',
+          outcome: 'denied',
+          metadata: {
+            reportId: 'report-2',
+            reportTargetType: 'pet',
+            code: 'CANNOT_REVIEW_OWN_REPORT',
+          },
+        }),
+        entry({
+          _id: 'c',
+          seq: 1,
+          action: 'reports.viewed',
+          targetUser: null,
+          metadata: { page: 1, resultCount: 3 },
+        }),
+      ]),
+    );
+    renderAt('/admin/audit', admin);
+
+    expect(
+      await screen.findByText('Ana resolved a report concerning Marko'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Ana dismissed a report concerning Marko'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "You can't decide a report about yourself or your own listing. Another administrator has to.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Ana viewed the report list')).toBeTruthy();
+    expect(screen.getByText('page 1, 3 rows')).toBeTruthy();
+
+    const actions = within(
+      screen.getByRole('combobox', { name: 'Filter by action' }),
+    )
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        'Resolved reports',
+        'Dismissed reports',
+        'Report list views',
+      ]),
+    );
+  });
+
   it('shows the empty state', async () => {
     vi.mocked(getAdminAudit).mockResolvedValue(pageOf([]));
     renderAt('/admin/audit', admin);
@@ -615,6 +687,19 @@ describe('admin list paging', () => {
     metadata: {},
     source: 'admin-ui',
     createdAt: '2026-01-02T00:00:00.000Z',
+  };
+
+  const report: AdminReport = {
+    _id: 'report-1',
+    targetType: 'user',
+    targetUser: { _id: 'u1', name: 'Ana', email: 'ana@example.com' },
+    targetPet: null,
+    reporter: { _id: 'u2', name: 'Jelena', email: 'jelena@example.com' },
+    reason: 'spam',
+    status: 'open',
+    createdAt: '2026-01-02T00:00:00.000Z',
+    closedBy: null,
+    closedAt: null,
   };
 
   type ListCase = {
@@ -684,6 +769,19 @@ describe('admin list paging', () => {
       empty: 'No entries match this filter.',
       pageOutOfRange: 'There are no entries on this page.',
     },
+    {
+      list: 'reports',
+      path: '/admin/reports',
+      respond: (withItem, overrides) =>
+        vi
+          .mocked(getAdminReports)
+          .mockResolvedValue(pageOf(withItem ? [report] : [], overrides)),
+      lastQuery: () => vi.mocked(getAdminReports).mock.lastCall?.[0],
+      itemText: 'Jelena (jelena@example.com)',
+      countText: '25 reports',
+      empty: 'No reports match these filters.',
+      pageOutOfRange: 'There are no reports on this page.',
+    },
   ];
 
   beforeEach(() => {
@@ -693,6 +791,7 @@ describe('admin list paging', () => {
     vi.mocked(getAdminPets).mockReset();
     vi.mocked(getAdminApplications).mockReset();
     vi.mocked(getAdminAudit).mockReset();
+    vi.mocked(getAdminReports).mockReset();
   });
 
   describe.each(lists)('$list', (list) => {

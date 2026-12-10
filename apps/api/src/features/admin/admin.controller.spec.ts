@@ -35,6 +35,7 @@ const ADMIN_READ_ENDPOINTS = [
   '/api/admin/users',
   '/api/admin/pets',
   '/api/admin/applications',
+  '/api/admin/reports',
 ];
 
 describe('admin access control', () => {

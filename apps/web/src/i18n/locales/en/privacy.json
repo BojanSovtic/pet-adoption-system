@@ -1,6 +1,6 @@
 {
   "title": "Privacy notice",
-  "updated": "Last updated: 8 December 2026",
+  "updated": "Last updated: 10 December 2026",
   "intro": "This page explains what personal data this site stores, why, who can see it and how to contact the person who runs it. It describes how the application actually works; it is not a legal certification.",
   "link": "Privacy notice",
   "sections": {
@@ -51,8 +51,12 @@
           "text": "after an adoption application is accepted, its owner and the adopter can rate each other once: a score from 1 to 5 and an optional comment, with who gave it, on which side of the adoption (owner or adopter) and when. Used to help members decide whom to deal with. The rating is linked to the application, but others never see which pet it was about."
         },
         {
+          "term": "Reports",
+          "text": "a member with a confirmed email address can report another member or a pet listing to the admins. A report stores who filed it, which member or listing it is about (for a listing, also the listing's owner), the reason chosen from a fixed list, an optional comment and when it was filed. When an admin resolves or dismisses it, the report also stores which admin decided, when, and an optional internal note. Used to moderate the site. The reported member or listing owner isn't notified."
+        },
+        {
           "term": "Admin actions",
-          "text": "when an admin changes a role, suspends or reinstates an account, or hides or restores a listing, an audit log records the admin, the affected account or pet and the reason given. It also records when admins view lists that contain personal data."
+          "text": "when an admin changes a role, suspends or reinstates an account, hides or restores a listing, or resolves or dismisses a report, an audit log records the admin, the affected account or pet and the reason given. For a report, it records the report's identifier and the member or listing it concerned, but not the report's comment or the admin's note. It also records when admins view lists that contain personal data."
         },
         {
           "term": "Server logs",
@@ -89,7 +93,7 @@
         },
         {
           "term": "Admins",
-          "text": "members who have been given the admin role. They can see all accounts (names, email addresses and account status), all listings including hidden ones, and all applications with the applicants' names and email addresses. They can't read conversations in the app."
+          "text": "members who have been given the admin role. They can see all accounts (names, email addresses and account status), all listings including hidden ones, all applications with the applicants' names and email addresses, and all reports with the names and email addresses of who filed them and whom they concern, their comments and the admins' notes. They can't read conversations in the app. Only admins can see reports, including reports about an admin; members can't see reports in the app, not even the ones they filed."
         },
         {
           "term": "The operator",
@@ -149,9 +153,10 @@
       "title": "How long data is kept",
       "items": [
         "There is no fixed retention period yet. Your account and the data linked to it are kept until the account is deleted on request. Nothing is deleted automatically after a period of time, including accounts whose email address was never confirmed.",
-        "Deleting a pet also deletes its photos, its conversations and their messages, its notifications, and its rejected or withdrawn applications. A pet with a pending or accepted application can't be deleted, so adopted pets and their applications are kept.",
+        "Deleting a pet also deletes its photos, its conversations and their messages, its notifications, the reports about it, and its rejected or withdrawn applications. A pet with a pending or accepted application can't be deleted, so adopted pets and their applications are kept.",
         "Withdrawn applications are kept, marked as withdrawn.",
         "Ratings can't be changed or deleted in the app. On request, the operator can remove an inappropriate comment or rating by hand.",
+        "Reports are kept after an admin resolves or dismisses them, together with the decision and the admin's note; there is no time limit. In the app, a report is deleted only when the pet it is about is deleted. Deleting an account on request also deletes the reports linked to it (see below). When a decided report is deleted, the audit log entry for the decision stays, with the report's identifier.",
         "A sign-in session ends when you sign out or 7 days after you sign in. Expired sessions are deleted from the server automatically.",
         "The fingerprints of confirmation links are deleted automatically about a week after the link expires.",
         "Audit log entries are kept permanently and can't be changed or deleted in the app.",
@@ -163,7 +168,7 @@
       "title": "Your data: copies, corrections and deletion",
       "paragraphs": [
         "You can ask for a copy of the data the site stores about you, for a correction, or for your account to be deleted. The site doesn't yet let you do this yourself, so requests are handled by hand: email the address above, preferably from your account's email address, so the operator can check that the request comes from the account's owner.",
-        "Deleting an account removes the account and the data that belongs to it: your pets with their photos, your applications, the conversations you took part in (including the other member's messages in them), your notifications, and the ratings you gave and received. Applications other members made for your pets are removed with your pets. Audit log entries stay, but are no longer linked to your name or email address; a reason an admin wrote in an entry may still describe the account. Copies in existing backups remain until those backups are deleted.",
+        "Deleting an account removes the account and the data that belongs to it: your pets with their photos, your applications, the conversations you took part in (including the other member's messages in them), your notifications, the ratings you gave and received, and the reports you filed, the reports about you and the reports about your pets (including reports other members filed). Applications other members made for your pets are removed with your pets. Audit log entries stay, but are no longer linked to your name or email address; a reason an admin wrote in an entry may still describe the account, and the entry for a decided report keeps that report's identifier. If you were an admin, the reports you resolved or dismissed and the notes you wrote on them stay, but no longer show your name or email address: your account record may be kept with its name, email address and password removed, so that the audit log and those reports still point to it. Copies in existing backups remain until those backups are deleted.",
         "You can also contact the data protection authority in your country. In Serbia, this is the Commissioner for Information of Public Importance and Personal Data Protection (poverenik.rs)."
       ]
     },

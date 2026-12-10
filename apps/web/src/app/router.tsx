@@ -14,6 +14,7 @@ import { AdminApplicationsPage } from '../features/admin/pages/admin-application
 import { AdminAuditPage } from '../features/admin/pages/admin-audit-page';
 import { AdminDashboardPage } from '../features/admin/pages/admin-dashboard-page';
 import { AdminPetsPage } from '../features/admin/pages/admin-pets-page';
+import { AdminReportsPage } from '../features/admin/pages/admin-reports-page';
 import { AdminUsersPage } from '../features/admin/pages/admin-users-page';
 import { ApplicationsPage } from '../features/applications/pages/applications-page';
 import { LoginPage } from '../features/auth/pages/login-page';
@@ -79,6 +80,7 @@ export const routes: RouteObject[] = [
               { path: 'users', element: <AdminUsersPage /> },
               { path: 'pets', element: <AdminPetsPage /> },
               { path: 'applications', element: <AdminApplicationsPage /> },
+              { path: 'reports', element: <AdminReportsPage /> },
               { path: 'audit', element: <AdminAuditPage /> },
             ],
           },

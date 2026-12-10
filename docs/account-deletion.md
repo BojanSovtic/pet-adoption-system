@@ -4,7 +4,7 @@ The app has no account deletion ([requirements.md](requirements.md) "Known limit
 
 **No retention period is defined** for accounts, applications, messages, audit entries or backups. Where this page says "kept", it means "kept until someone decides otherwise", not a policy.
 
-What the privacy notice promises (keep both in step): deleting an account removes the account, the user's pets with their photos, the user's applications, the conversations they took part in (including the other member's messages), their notifications, and the ratings they gave and received; applications other members made for the user's pets go with the pets; audit entries stay but are no longer linked to the name or email (an admin's written reason may still describe the account); existing backups keep their copies.
+What the privacy notice promises (keep both in step): deleting an account removes the account, the user's pets with their photos, the user's applications, the conversations they took part in (including the other member's messages), their notifications, the ratings they gave and received, and the reports they filed, the reports about them and the reports about their pets; applications other members made for the user's pets go with the pets; audit entries stay but are no longer linked to the name or email (an admin's written reason may still describe the account), and the entry for a decided report keeps the report's id; for a former admin, the reports they decided and their notes stay, and the account record may be kept pseudonymised (option B); existing backups keep their copies.
 
 ## 1. Identify and verify the request
 
@@ -36,6 +36,7 @@ Both are recorded in the audit log, like every admin change.
 | Messages | `messages` | `conversation` | Delete with their conversations |
 | Ratings | `ratings` | `rater`, `ratee`, `application` | Delete every rating the account gave or received, and any other rating of the deleted applications: they belong to those adoptions (rating views read the rater's name without a fallback) |
 | Notifications | `notifications` | `recipient`, `actor`, `pet`, `conversation`, `application` | Delete every one that involves the account, its pets, or the deleted conversations or applications (this includes other members' notifications about them) |
+| Reports | `reports` | `reporter`, `targetUser`, `targetPet` | Delete every report the account filed, every report about it and every report about its pets (`targetUser` is also the owner of a reported pet), open or closed, **including other members' reports**. `closedBy` on reports the account decided as an admin stays, like its audit entries (option B, below) |
 | Sessions | `sessions` (`session` is a JSON string with `"userId":"<id>"`) | the string | Delete |
 | Email confirmation token | `emailverificationtokens` | `user` | Delete |
 | Admin audit entries | `adminaudits` | `actor`, `targetUser`, `targetPet` | **Keep**, see below |
@@ -49,12 +50,12 @@ Consequences for other members (for the operator to know; not part of the reply 
 
 **Why shared records are deleted, not kept (owner's decision, 2026-12-04).** The app assumes accounts are never deleted: conversation and application views read the other participant's user document without a fallback (`conversation.service.ts`, `application.service.ts`). A conversation or application that still points at a deleted user would make the other member's pages fail. So with option A, **nothing may still reference the account**; §5 checks this. Keeping other members' messages or applications would only be safe with the account pseudonymised (option B) and the requester's own text redacted. That was considered and not chosen, because it is more manual work for a demo with few real users. In short:
 
-1. **Deleted:** the account (option A) and everything that is the requester's own: pets, photos, applications, messages, notifications, ratings given, sessions, token.
-2. **Shared records, deleted as well:** whole conversations (both sides), other members' applications for the requester's pets, and the ratings other members gave the requester.
+1. **Deleted:** the account (option A) and everything that is the requester's own: pets, photos, applications, messages, notifications, ratings given, reports filed, sessions, token.
+2. **Shared records, deleted as well:** whole conversations (both sides), other members' applications for the requester's pets, the ratings other members gave the requester, and other members' reports about the requester or their pets (decided by the owner on 2026-12-09, with the reporting feature).
 3. **Audit entries:** kept unchanged. References to the account become "deleted user", or point at a pseudonymised document (option B).
 4. **Backups:** keep their copies. There is no backup retention process yet (§6), so they don't expire on their own.
 
-**Audit log.** Entries are append-only and hash-chained (`admin-audit.service.ts`). The hash covers ids, metadata and dates, not names or emails, so deleting or renaming the user document doesn't break `pnpm audit:verify`, but **editing or deleting an entry does**. After deletion the admin audit page shows the account as "deleted user" where it is the target. Where the account was the **acting admin**, a missing user is shown as the command line (`audit-entry-item.tsx`), which misrepresents who acted: for accounts that appear as `actor`, use option B. Free-text `metadata.reason` values may describe the person; they can't be removed without breaking the chain. Whether keeping them is justified (accountability for moderation) is a legal question (§7).
+**Audit log.** Entries are append-only and hash-chained (`admin-audit.service.ts`). The hash covers ids, metadata and dates, not names or emails, so deleting or renaming the user document doesn't break `pnpm audit:verify`, but **editing or deleting an entry does**. After deletion the admin audit page shows the account as "deleted user" where it is the target. Where the account was the **acting admin**, a missing user is shown as the command line (`audit-entry-item.tsx`), which misrepresents who acted: for accounts that appear as `actor`, use option B. Free-text `metadata.reason` values may describe the person; they can't be removed without breaking the chain. Entries for decided reports keep the report's id and type in `metadata` after the report is deleted; report comments and admin notes are never in the log. Whether keeping them is justified (accountability for moderation) is a legal question (§7).
 
 ## 4. The procedure
 
@@ -92,6 +93,10 @@ const notificationFilter = {
 const ratingFilter = {
   $or: [{ rater: uid }, { ratee: uid }, { application: { $in: appIds } }],
 };
+// A listing report names its owner as targetUser too.
+const reportFilter = {
+  $or: [{ reporter: uid }, { targetUser: uid }, { targetPet: { $in: petIds } }],
+};
 const sessionFilter = { session: { $regex: `"userId":"${uid.toHexString()}"` } };
 
 printjson({
@@ -107,6 +112,8 @@ printjson({
   messages: db.messages.countDocuments({ conversation: { $in: convIds } }),
   notifications: db.notifications.countDocuments(notificationFilter),
   ratings: db.ratings.countDocuments(ratingFilter),
+  reports: db.reports.countDocuments(reportFilter),
+  reportsDecided: db.reports.countDocuments({ closedBy: uid }),
   sessions: db.sessions.countDocuments(sessionFilter),
   tokens: db.emailverificationtokens.countDocuments({ user: uid }),
   auditAsActor: db.adminaudits.countDocuments({ actor: uid }),
@@ -117,7 +124,7 @@ printjson({
 });
 ```
 
-Check: the right person; `role` is `user` and `suspendedAt` is set (§1, §2); which other members are affected (applications that aren't `ownApplication`, conversations); `auditAsActor` (above 0 → option B).
+Check: the right person; `role` is `user` and `suspendedAt` is set (§1, §2); which other members are affected (applications that aren't `ownApplication`, conversations, reports); `auditAsActor` (above 0 → option B). `reportsDecided` above 0 means the account decided reports as an admin, so `auditAsActor` is above 0 too.
 
 **Step 2 (optional): a backup first.** A fresh dump protects against a mistake but is one more copy of the data being deleted. The operator's decision (§6).
 
@@ -140,6 +147,7 @@ try {
     conversations: sdb.conversations.deleteMany({ _id: { $in: convIds } }).deletedCount,
     notifications: sdb.notifications.deleteMany(notificationFilter).deletedCount,
     ratings: sdb.ratings.deleteMany(ratingFilter).deletedCount,
+    reports: sdb.reports.deleteMany(reportFilter).deletedCount,
     applications: sdb.adoptionapplications.deleteMany({ _id: { $in: appIds } }).deletedCount,
     pets: sdb.pets.deleteMany({ _id: { $in: petIds } }).deletedCount,
     tokens: sdb.emailverificationtokens.deleteMany({ user: uid }).deletedCount,
@@ -197,6 +205,7 @@ Compare `result` with step 1's output. If a count is higher, something was added
      lastMessages: db.conversations.countDocuments({ 'lastMessage.sender': uid }),
      notifications: db.notifications.countDocuments({ $or: [{ recipient: uid }, { actor: uid }] }),
      ratings: db.ratings.countDocuments({ $or: [{ rater: uid }, { ratee: uid }] }),
+     reports: db.reports.countDocuments({ $or: [{ reporter: uid }, { targetUser: uid }] }),
      sessions: db.sessions.countDocuments({ session: { $regex: `"userId":"${uid.toHexString()}"` } }),
      tokens: db.emailverificationtokens.countDocuments({ user: uid }),
      auditEntries: db.adminaudits.countDocuments({ $or: [{ actor: uid }, { targetUser: uid }] }), // unchanged, expected
@@ -205,7 +214,7 @@ Compare `result` with step 1's output. If a count is higher, something was added
 
    Every count except `auditEntries` must be 0. With option A, a non-zero count means a record still points at a missing user and **will break another member's pages**: delete it (it belongs to the same request) before going on.
 2. `pnpm audit:verify` against the production database (read-only; `MONGODB_URI` from the terminal only) reports no problems.
-3. In the app, as an admin: the user list doesn't show the address; the audit page loads and shows "deleted user" (or "Deleted user") where the account appeared; Pets filtered by the old owner id shows nothing; the Applications page loads.
+3. In the app, as an admin: the user list doesn't show the address; the audit page loads and shows "deleted user" (or "Deleted user") where the account appeared; Pets filtered by the old owner id shows nothing; the Applications page loads; the Reports page loads with every status filter.
 4. The deleted pets' pages return "not found", and their photo URLs no longer load.
 5. Reply to the requester: what was deleted, and what remains (audit entries without name or email, existing backups, provider logs such as Render's and possibly Brevo's). Don't include other members' data in the reply.
 
@@ -218,17 +227,18 @@ Existing dump files can't be edited, so deleted data stays in them until they ar
 - Shared records: **decided 2026-12-04** to delete them (§3). Revisit if the site gets real users: keeping other members' messages and applications would need option B for every deletion and redaction of the requester's own text.
 - Whether pseudonymisation (option B) is acceptable instead of deletion when the account appears in the audit log, and whether free-text audit reasons about the person may be kept.
 - How long to keep backups and the private record of deletion requests.
+- Whether a copy of the data includes reports other members filed about the requester, which identify the reporter.
 - Response deadlines: none is defined in the project; data protection law may set one.
 - Whether to take a backup before deleting (§4 step 2).
 
 ## Related requests
 
-- **A copy of the data:** step 1's queries find everything linked to the account. Send the account's own fields, pets, its applications, its messages and the ratings it gave and received (as the profile shows them: names, no emails). Leave out other members' email addresses and anything about other members beyond what the requester could already see in the app.
+- **A copy of the data:** step 1's queries find everything linked to the account. Send the account's own fields, pets, its applications, its messages, the ratings it gave and received (as the profile shows them: names, no emails) and the reports it filed (reason, comment, date). Reports about the requester name the member who filed them, so whether to disclose them is a §7 question. Leave out other members' email addresses and anything about other members beyond what the requester could already see in the app.
 - **A correction:** names and emails can't be edited in the app. A name can be corrected with one `updateOne` on `users`; an email change also needs a fresh confirmation, which the app has no flow for: treat it case by case.
 
 ## Removing a single rating
 
-Ratings can't be edited or deleted in the app, and there is no reporting or admin tool for them ([requirements.md](requirements.md) "Ratings"). A member who finds a rating offensive, or one that contains personal information (a phone number, an address), asks by email. The operator decides by hand; nothing here is automatic.
+Ratings can't be edited or deleted in the app, and there is no admin tool for them ([requirements.md](requirements.md) "Ratings"); members can report a member or a listing, but not a single rating. A member who finds a rating offensive, or one that contains personal information (a phone number, an address), asks by email. The operator decides by hand; nothing here is automatic.
 
 1. **Find it (writes nothing).** The rated member's profile address `/users/<id>` gives the ratee id; the rater's name and the date shown identify the rating.
 

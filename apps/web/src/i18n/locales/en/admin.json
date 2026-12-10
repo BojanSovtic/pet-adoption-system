@@ -6,6 +6,7 @@
     "users": "Users",
     "pets": "Pets",
     "applications": "Applications",
+    "reports": "Reports",
     "audit": "Audit log"
   },
   "loading": "Loading...",
@@ -25,6 +26,8 @@
     "users": "Users",
     "pets": "Pets",
     "applications": "Applications",
+    "reports": "Open reports",
+    "reportsHint": "Reports from members waiting for a decision.",
     "viewAll": "View all",
     "recentActivity": "Recent admin activity",
     "noActivity": "No admin actions yet.",
@@ -114,6 +117,55 @@
     "owner": "Owner",
     "submitted": "Submitted {{date}}"
   },
+  "reports": {
+    "description": "Members' reports about other members and listings. Deciding a report changes nothing else: suspend a member or hide a listing separately.",
+    "filterByStatus": "Filter by status",
+    "filterByType": "Filter by type",
+    "allTypes": "Members and listings",
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "type": {
+      "user": "Member",
+      "pet": "Listing"
+    },
+    "typeFilter": {
+      "user": "Members",
+      "pet": "Listings"
+    },
+    "resultCount_one": "{{count}} report",
+    "resultCount_other": "{{count}} reports",
+    "empty": "No reports match these filters.",
+    "pageOutOfRange": "There are no reports on this page.",
+    "reportedMember": "Reported member",
+    "listing": "Listing",
+    "owner": "Owner",
+    "reporter": "Reported by",
+    "reportedOn": "Reported on",
+    "comment": "Comment",
+    "decidedBy": {
+      "resolved": "Resolved by",
+      "dismissed": "Dismissed by"
+    },
+    "decidedOn": "Decided on",
+    "note": "Internal note",
+    "deletedAccount": "This account no longer exists",
+    "deletedListing": "This listing no longer exists",
+    "deletedSubject": "deleted",
+    "ownReport": "This report is about you or your listing, so another administrator has to decide it.",
+    "resolve": "Resolve",
+    "dismiss": "Dismiss",
+    "actionName": "{{action}}: report about {{subject}} ({{reason}})",
+    "confirmResolve": "Resolve this report about {{subject}}? Use this when the report was valid and you have dealt with it. It changes nothing else, and it can't be undone.",
+    "confirmResolveButton": "Yes, resolve",
+    "confirmDismiss": "Dismiss this report about {{subject}}? Use this when nothing needs to be done. It can't be undone.",
+    "confirmDismissButton": "Yes, dismiss",
+    "noteLabel": "Internal note (optional, only administrators see it)",
+    "resolved": "The report is resolved.",
+    "dismissed": "The report is dismissed."
+  },
   "cancel": "Cancel",
   "reasonLabel": "Reason (optional, kept in the audit log)",
   "audit": {
@@ -140,9 +192,12 @@
       "user_email_verified": "Confirmed email addresses",
       "pet_hidden": "Hidden listings",
       "pet_restored": "Restored listings",
+      "report_resolved": "Resolved reports",
+      "report_dismissed": "Dismissed reports",
       "users_viewed": "User list views",
       "pets_viewed": "Pet list views",
-      "applications_viewed": "Application list views"
+      "applications_viewed": "Application list views",
+      "reports_viewed": "Report list views"
     },
     "events": {
       "user_role_changed": "{{actor}} changed {{target}} from {{from}} to {{to}}",
@@ -151,9 +206,12 @@
       "user_email_verified": "{{actor}} confirmed the email address of {{target}}",
       "pet_hidden": "{{actor}} hid the listing {{pet}}",
       "pet_restored": "{{actor}} restored the listing {{pet}}",
+      "report_resolved": "{{actor}} resolved a report concerning {{target}}",
+      "report_dismissed": "{{actor}} dismissed a report concerning {{target}}",
       "users_viewed": "{{actor}} viewed the user list",
       "pets_viewed": "{{actor}} viewed the pet list",
-      "applications_viewed": "{{actor}} viewed the application list"
+      "applications_viewed": "{{actor}} viewed the application list",
+      "reports_viewed": "{{actor}} viewed the report list"
     }
   }
 }

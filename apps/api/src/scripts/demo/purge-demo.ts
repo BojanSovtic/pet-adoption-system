@@ -20,6 +20,7 @@ import {
 import { NotificationModel } from '../../features/notifications/notification.model';
 import { PetModel } from '../../features/pets/pet.model';
 import { RatingModel } from '../../features/ratings/rating.model';
+import { ReportModel } from '../../features/reports/report.model';
 import { UserModel } from '../../features/users/user.model';
 import { describeDatabase } from '../admin/admin-role';
 import { USERS } from './demo-data';
@@ -34,8 +35,11 @@ import { USERS } from './demo-data';
  *
  * Demo data is what the four demo accounts (USERS, matched by exact email)
  * own: their pets, every application, conversation, message and notification
- * about those pets, the ratings given for those applications, and the pets'
- * photo files. The accounts themselves stay (accounts
+ * about those pets, the ratings given for those applications, the pets'
+ * photo files, and every report filed by or about a demo account or one of
+ * its pets, open or closed. A report from someone else about demo data is
+ * about the demo, so it is deleted rather than blocking the purge; reports
+ * that involve no demo account stay. The accounts themselves stay (accounts
  * can't be deleted, the audit log may name them, and the seed signs back in
  * with DEMO_PASSWORD), and so does everything else: other users and pets,
  * the demo accounts' applications to other users' pets, and the audit log.
@@ -136,6 +140,7 @@ export type PurgePlan = {
   messageIds: Types.ObjectId[];
   notificationIds: Types.ObjectId[];
   ratingIds: Types.ObjectId[];
+  reportIds: Types.ObjectId[];
   /** The demo accounts' applications and conversations about other pets. */
   keptElsewhere: { applications: number; conversations: number };
   problems: string[];
@@ -240,6 +245,21 @@ export const planDemoPurge = async (
     .session(session)
     .lean();
 
+  // A listing report names the owner as targetUser too; targetPet also
+  // catches one whose owner no longer matches.
+  const reports = await ReportModel.find(
+    {
+      $or: [
+        { reporter: { $in: ownerIds } },
+        { targetUser: { $in: ownerIds } },
+        { targetPet: { $in: petIds } },
+      ],
+    },
+    '_id',
+  )
+    .session(session)
+    .lean();
+
   const [keptApplications, keptConversations] = await Promise.all([
     ApplicationModel.countDocuments({
       applicant: { $in: ownerIds },
@@ -266,6 +286,7 @@ export const planDemoPurge = async (
     messageIds: messages.map((message) => message._id),
     notificationIds: notifications.map((notification) => notification._id),
     ratingIds: ratings.map((rating) => rating._id),
+    reportIds: reports.map((report) => report._id),
     keptElsewhere: {
       applications: keptApplications,
       conversations: keptConversations,
@@ -298,7 +319,8 @@ export const samePurgeTargets = (a: PurgePlan, b: PurgePlan): boolean =>
   sameIds(a.conversationIds, b.conversationIds) &&
   sameIds(a.messageIds, b.messageIds) &&
   sameIds(a.notificationIds, b.notificationIds) &&
-  sameIds(a.ratingIds, b.ratingIds);
+  sameIds(a.ratingIds, b.ratingIds) &&
+  sameIds(a.reportIds, b.reportIds);
 
 export type PurgeResult = {
   deleted: {
@@ -308,6 +330,7 @@ export type PurgeResult = {
     messages: number;
     notifications: number;
     ratings: number;
+    reports: number;
   };
   imageKeys: string[];
 };
@@ -339,6 +362,10 @@ export const applyDemoPurge = (checked: PurgePlan): Promise<PurgeResult> =>
       { _id: { $in: plan.ratingIds } },
       { session },
     );
+    const reports = await ReportModel.deleteMany(
+      { _id: { $in: plan.reportIds } },
+      { session },
+    );
     const messages = await MessageModel.deleteMany(
       { _id: { $in: plan.messageIds } },
       { session },
@@ -364,6 +391,7 @@ export const applyDemoPurge = (checked: PurgePlan): Promise<PurgeResult> =>
         messages: messages.deletedCount,
         notifications: notifications.deletedCount,
         ratings: ratings.deletedCount,
+        reports: reports.deletedCount,
       },
       imageKeys: plan.pets.flatMap((pet) => pet.imageKeys),
     };
@@ -406,7 +434,7 @@ const describePlan = (plan: PurgePlan): string => {
         : '') +
       `, ${plan.applicationIds.length} application(s), ${plan.conversationIds.length} conversation(s), ` +
       `${plan.messageIds.length} message(s), ${plan.notificationIds.length} notification(s), ` +
-      `${plan.ratingIds.length} rating(s), ${photos} photo file(s).`,
+      `${plan.ratingIds.length} rating(s), ${plan.reportIds.length} report(s), ${photos} photo file(s).`,
     `Kept: ${plan.keptElsewhere.applications} application(s) and ${plan.keptElsewhere.conversations} conversation(s) ` +
       "of demo accounts about other users' pets, and all other data.",
     `Problems (${plan.problems.length}):` +
@@ -464,7 +492,8 @@ const main = async () => {
     console.log(
       `\nDeleted ${result.deleted.pets} pet(s), ${result.deleted.applications} application(s), ` +
         `${result.deleted.conversations} conversation(s), ${result.deleted.messages} message(s), ` +
-        `${result.deleted.notifications} notification(s) and ${result.deleted.ratings} rating(s).`,
+        `${result.deleted.notifications} notification(s), ${result.deleted.ratings} rating(s) ` +
+        `and ${result.deleted.reports} report(s).`,
     );
 
     const failed = await deletePhotos(photoStore.storage, result.imageKeys);

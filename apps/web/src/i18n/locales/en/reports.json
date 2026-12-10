@@ -1,0 +1,39 @@
+{
+  "action": {
+    "pet": "Report listing",
+    "user": "Report member"
+  },
+  "dialog": {
+    "title": {
+      "pet": "Report the listing for {{name}}",
+      "user": "Report {{name}}"
+    },
+    "description": {
+      "pet": "Tell the administrators what's wrong with this listing. They review every report. The owner isn't notified.",
+      "user": "Tell the administrators what's wrong with this member's profile or behaviour. They review every report. {{name}} isn't notified."
+    }
+  },
+  "form": {
+    "reasonLabel": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "reasonRequired": "Choose a reason.",
+    "commentLabel": "Details (optional)",
+    "commentLabelRequired": "Details",
+    "commentHint": "What should the administrators look at? Details are required when you choose \"Other\".",
+    "commentRequired": "Describe the problem when you choose \"Other\".",
+    "commentTooLong": "Details can have at most 500 characters.",
+    "submit": "Send report",
+    "submitting": "Sending...",
+    "cancel": "Cancel",
+    "error": "Your report couldn't be sent. Please try again."
+  },
+  "reasons": {
+    "spam": "Spam",
+    "scam": "Scam or fraud",
+    "inappropriate": "Inappropriate content",
+    "misleading": "Misleading information",
+    "animal_welfare": "Animal welfare concern",
+    "other": "Other"
+  },
+  "success": "Report sent. An administrator will review it."
+}

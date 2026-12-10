@@ -95,15 +95,15 @@ sequenceDiagram
 ## Confirming an email address
 
 - **Kind:** Implementation
-- **Question:** How does the confirmation link work, and why can't an unconfirmed user post, apply or send messages?
+- **Question:** How does the confirmation link work, and why can't an unconfirmed user post, apply, send messages, rate or report?
 - **Code:** [auth.controller.ts](../../apps/api/src/features/auth/auth.controller.ts), [email-verification.service.ts](../../apps/api/src/features/auth/email-verification.service.ts), [complete-email-verification.ts](../../apps/api/src/features/auth/complete-email-verification.ts), [require-auth.ts](../../apps/api/src/features/auth/require-auth.ts) (`requireVerifiedEmail`), [core/email](../../apps/api/src/core/email/index.ts), [verify-email-page.tsx](../../apps/web/src/features/auth/pages/verify-email-page.tsx)
 - **Rules:** [architecture.md §3a "Email verification"](../architecture.md#3a-register--login), [requirements.md "Accounts and sign-in"](../requirements.md#accounts-and-sign-in)
-- **Checked:** 2026-12-08, `9c72253`
+- **Checked:** 2026-12-10, `9c77eb3`
 
 ```mermaid
 sequenceDiagram
   accTitle: Confirming an email address
-  accDescr: Registration creates the account and a session, stores a hashed token in a transaction and sends the link after the commit. Until the address is confirmed, the five restricted routes answer 403. The verify-email page sends the token from the link when the user clicks, and one transaction deletes the token and marks the address confirmed.
+  accDescr: Registration creates the account and a session, stores a hashed token in a transaction and sends the link after the commit. Until the address is confirmed, the seven restricted routes answer 403. The verify-email page sends the token from the link when the user clicks, and one transaction deletes the token and marks the address confirmed.
 
   autonumber
   actor U as User (browser)
@@ -124,7 +124,7 @@ sequenceDiagram
   Note over EV,E: a failed send is logged,<br/>registration still succeeds
   API-->>U: 201 user, signed in
 
-  U->>API: POST /api/pets, apply,<br/>message or rate
+  U->>API: POST /api/pets, apply,<br/>message, rate or report
   API-->>U: 403 EMAIL_NOT_VERIFIED
 
   U->>U: VerifyEmailPage reads<br/>the token from the link
@@ -144,16 +144,16 @@ sequenceDiagram
 - **The token is never stored or logged.** MongoDB holds only its SHA-256 hash; the token travels in the URL fragment, which browsers don't send to servers. The page removes it from the address bar and sends it only on a click, so a mail scanner can't confirm an address.
 - **Single use:** deleting the token is the confirmation, so of two simultaneous requests one gets 204 and the other 400.
 - **Resending** (`POST /api/auth/email-verification/resend`, signed in) issues a new token the same way; it answers 409 `EMAIL_ALREADY_VERIFIED` or, if sending fails, 503 `EMAIL_DELIVERY_FAILED`.
-- **Restricted routes:** `requireVerifiedEmail` runs after `requireAuth` and the rate limit on exactly five routes: new pet, apply, start a conversation, reply, and rate (see [request-lifecycle.md "Guards on a route"](request-lifecycle.md#guards-on-a-route)). Admins aren't exempt.
+- **Restricted routes:** `requireVerifiedEmail` runs after `requireAuth` and the rate limit on exactly seven routes: new pet, apply, start a conversation, reply, rate, and report a member or a listing (see [request-lifecycle.md "Guards on a route"](request-lifecycle.md#guards-on-a-route)). Admins aren't exempt.
 - **Operator path:** `pnpm users:verify <email> --yes` confirms an account without the email, in one transaction with an audit entry.
 
 ## Who can do what
 
 - **Kind:** Implementation (a table: it is a permission matrix, which reads better than a diagram)
 - **Question:** What may a visitor, an unconfirmed user, a confirmed user and an admin do?
-- **Code:** [require-auth.ts](../../apps/api/src/features/auth/require-auth.ts), the services that scope queries to the session user (`pet.service.ts`, `application.service.ts`, `conversation.service.ts`, `rating.service.ts`, `notification.service.ts`)
+- **Code:** [require-auth.ts](../../apps/api/src/features/auth/require-auth.ts), the services that scope queries to the session user (`pet.service.ts`, `application.service.ts`, `conversation.service.ts`, `rating.service.ts`, `report.service.ts`, `notification.service.ts`)
 - **Rules:** [requirements.md "User roles"](../requirements.md#user-roles), [architecture.md §3c](../architecture.md#3c-roles-and-authorization)
-- **Checked:** 2026-12-08, `9c72253`
+- **Checked:** 2026-12-10, `bcdcc56`
 
 "Confirmed" means signed in with a confirmed email address. Being a pet's owner, an application's party or a conversation's participant is a relation to that record, not a role.
 
@@ -169,6 +169,7 @@ sequenceDiagram
 | Read own conversations, notifications, applications | –          | yes                            | yes                        | Only their own (others get 404)                                                                           |
 | View profiles and received ratings                  | –          | yes                            | yes                        |                                                                                                           |
 | Rate the other party                                | –          | no                             | yes                        | Party to an accepted application, once per application                                                    |
+| Report a member or a listing                        | –          | no                             | yes                        | Not themselves or their own listings; one open report per target; hidden listings: admins only            |
 | Admin area (`/api/admin`)                           | –          | admins only                    | admins only                | Role `admin`; admins have no shortcut around ownership or the state machines                              |
 
 - **Suspended accounts** can't use anything that needs a session: `requireAuth` ends the session and answers 403 `ACCOUNT_SUSPENDED`. Browsing stays public.

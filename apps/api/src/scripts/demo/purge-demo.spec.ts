@@ -13,6 +13,7 @@ import {
 import { NotificationModel } from '../../features/notifications/notification.model';
 import { PetModel } from '../../features/pets/pet.model';
 import { RatingModel } from '../../features/ratings/rating.model';
+import { ReportModel } from '../../features/reports/report.model';
 import { UserModel } from '../../features/users/user.model';
 import {
   applyDemoPurge,
@@ -132,6 +133,26 @@ const insertRating = async (
   return _id;
 };
 
+const insertReport = async (
+  reporter: Types.ObjectId,
+  targetUser: Types.ObjectId,
+  targetPet?: Types.ObjectId,
+  status = 'open',
+) => {
+  const _id = new Types.ObjectId();
+  await ReportModel.collection.insertOne({
+    _id,
+    targetType: targetPet ? 'pet' : 'user',
+    targetUser,
+    ...(targetPet ? { targetPet } : {}),
+    reporter,
+    reason: 'spam',
+    status,
+    createdAt: new Date(),
+  });
+  return _id;
+};
+
 const counts = async () => ({
   users: await UserModel.countDocuments(),
   pets: await PetModel.countDocuments(),
@@ -140,6 +161,7 @@ const counts = async () => ({
   messages: await MessageModel.countDocuments(),
   notifications: await NotificationModel.countDocuments(),
   ratings: await RatingModel.countDocuments(),
+  reports: await ReportModel.countDocuments(),
 });
 
 /**
@@ -192,6 +214,18 @@ const seedLikeProduction = async () => {
     jelena,
     smoke,
   );
+  // Reports go when a demo account filed them or is their target (as the
+  // member, or as the owner of the listing), open or closed, whoever filed
+  // them. Reports between other accounts stay.
+  await insertReport(jelena, ana, max);
+  await insertReport(marko, ana);
+  await insertReport(luka, marko, bello, 'resolved');
+  await insertReport(smoke, ana, rex);
+  await insertReport(jelena, smoke);
+  const keptReports = [
+    await insertReport(admin, smoke),
+    await insertReport(admin, smoke, smokeRex, 'dismissed'),
+  ];
 
   return {
     ids: { ana, marko, jelena, luka, admin, smoke },
@@ -200,6 +234,7 @@ const seedLikeProduction = async () => {
     keptConversation,
     keptNotification,
     keptRating,
+    keptReports,
   };
 };
 
@@ -254,6 +289,7 @@ describe('planDemoPurge and applyDemoPurge', () => {
     expect(plan.messageIds).toHaveLength(2);
     expect(plan.notificationIds).toHaveLength(2);
     expect(plan.ratingIds).toHaveLength(2);
+    expect(plan.reportIds).toHaveLength(5);
     expect(plan.keptElsewhere).toEqual({ applications: 1, conversations: 1 });
     // A dry run changes nothing.
     expect(await counts()).toEqual(before);
@@ -267,6 +303,7 @@ describe('planDemoPurge and applyDemoPurge', () => {
       keptConversation,
       keptNotification,
       keptRating,
+      keptReports,
     } = await seedLikeProduction();
     await AdminAuditModel.collection.insertOne({
       seq: 1,
@@ -283,6 +320,7 @@ describe('planDemoPurge and applyDemoPurge', () => {
       messages: 2,
       notifications: 2,
       ratings: 2,
+      reports: 5,
     });
     expect(result.imageKeys.sort()).toEqual(
       ['pets/max-1.jpg', 'pets/max-2.jpg', 'pets/rex-1.jpg'].sort(),
@@ -309,6 +347,11 @@ describe('planDemoPurge and applyDemoPurge', () => {
     expect(
       (await RatingModel.find().lean()).map((r) => r._id.toString()),
     ).toEqual([keptRating.toString()]);
+    expect(
+      (await ReportModel.find().sort({ _id: 1 }).lean()).map((r) =>
+        r._id.toString(),
+      ),
+    ).toEqual(keptReports.map((id) => id.toString()));
     // The audit log is history: it keeps its entries.
     expect(await AdminAuditModel.countDocuments()).toBe(1);
   });
@@ -374,6 +417,30 @@ describe('planDemoPurge and applyDemoPurge', () => {
     expect(await counts()).toEqual(before);
   });
 
+  it('deletes nothing if the reports changed after the check', async () => {
+    const { ids } = await seedLikeProduction();
+    const plan = await planDemoPurge();
+    await insertReport(ids.luka, ids.jelena);
+    const before = await counts();
+
+    await expect(applyDemoPurge(plan)).rejects.toThrow(
+      'changed since the check',
+    );
+    expect(await counts()).toEqual(before);
+  });
+
+  it('purges demo data without reports, keeping the reports of others', async () => {
+    const { keptReports } = await seedLikeProduction();
+    await ReportModel.deleteMany({ _id: { $nin: keptReports } });
+
+    const plan = await planDemoPurge();
+    const result = await applyDemoPurge(plan);
+
+    expect(plan.reportIds).toEqual([]);
+    expect(result.deleted).toMatchObject({ pets: 3, reports: 0 });
+    expect(await ReportModel.countDocuments()).toBe(2);
+  });
+
   it('has nothing to do without demo accounts', async () => {
     await insertUser('someone@example.com');
 
@@ -382,6 +449,7 @@ describe('planDemoPurge and applyDemoPurge', () => {
     expect(plan.accounts).toEqual([]);
     expect(plan.missingEmails).toEqual(DEMO_EMAILS);
     expect(plan.pets).toEqual([]);
+    expect(plan.reportIds).toEqual([]);
   });
 });
 

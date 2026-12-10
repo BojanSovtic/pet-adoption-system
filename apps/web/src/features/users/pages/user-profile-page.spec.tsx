@@ -137,6 +137,30 @@ describe('UserProfilePage', () => {
     ).toBeTruthy();
   });
 
+  it("offers a way to report another member's profile", async () => {
+    renderProfile(viewer);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Report member' }),
+    );
+
+    expect(screen.getByRole('heading', { name: 'Report Ana' })).toBeTruthy();
+  });
+
+  it('offers no report action on the own profile', async () => {
+    vi.mocked(getUserProfile).mockResolvedValue({
+      ...profile,
+      _id: viewer._id,
+      name: viewer.name,
+    });
+    renderProfile(viewer, viewer._id);
+
+    expect(
+      await screen.findByRole('heading', { name: viewer.name }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Report member' })).toBeNull();
+  });
+
   it('shows an empty state when no pets are listed', async () => {
     vi.mocked(getUserPets).mockResolvedValue(pageOf([]));
     renderProfile(viewer);
@@ -161,6 +185,7 @@ describe('UserProfilePage', () => {
     renderProfile(null);
 
     expect(await screen.findByText('Login page')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Report member' })).toBeNull();
     expect(getUserProfile).not.toHaveBeenCalled();
     expect(getUserRatings).not.toHaveBeenCalled();
   });

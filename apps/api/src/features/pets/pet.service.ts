@@ -19,6 +19,7 @@ import {
 
 import { ApplicationModel } from '../applications/application.model';
 import { deletePetNotifications } from '../notifications/notification.service';
+import { deletePetReports } from '../reports/report.service';
 import { withTransaction } from '../../core/config/database';
 import {
   ConversationModel,
@@ -300,8 +301,9 @@ export const transitionPetStatus = async (
 
 /**
  * Deletes the pet only if `ownerId` owns it and it has no pending or accepted
- * applications. Its inactive (rejected/withdrawn) applications and its
- * conversations (with their messages) are deleted with it. Returns the
+ * applications. Its inactive (rejected/withdrawn) applications, its
+ * conversations (with their messages), notifications and reports are
+ * deleted with it. Returns the
  * deleted pet (so the caller can remove its photo after the transaction), or
  * `null` if no owned pet matched.
  */
@@ -337,6 +339,7 @@ export const deleteOwnedPet = (
     );
     await ConversationModel.deleteMany({ pet: pet._id }, { session });
     await deletePetNotifications(session, pet._id);
+    await deletePetReports(session, pet._id);
     await PetModel.deleteOne({ _id: pet._id }, { session });
 
     return pet;

@@ -14,6 +14,7 @@ const SECTIONS = [
   { to: '/admin/users', key: 'users', end: false },
   { to: '/admin/pets', key: 'pets', end: false },
   { to: '/admin/applications', key: 'applications', end: false },
+  { to: '/admin/reports', key: 'reports', end: false },
   { to: '/admin/audit', key: 'audit', end: false },
 ] as const;
 

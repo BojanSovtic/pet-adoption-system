@@ -35,8 +35,11 @@ const ALLOWED_REQUESTS: ReadonlyArray<{
   { method: 'POST', path: /^\/pets$/ },
   {
     method: 'POST',
-    path: new RegExp(`^/pets/${ID}/(images|applications|conversations)$`),
+    path: new RegExp(
+      `^/pets/${ID}/(images|applications|conversations|reports)$`,
+    ),
   },
+  { method: 'POST', path: new RegExp(`^/users/${ID}/reports$`) },
   {
     method: 'POST',
     path: new RegExp(`^/applications/${ID}/(accept|reject|withdraw|rating)$`),
@@ -152,3 +155,37 @@ export const demoNotificationsToMarkRead = (
       !notification.read &&
       seedUserIds.has(notification.actor._id),
   );
+
+export type ReportSubmission = 'created' | 'alreadyOpen' | 'unsupported';
+
+/**
+ * What the API's answer to a demo report means. Members can't read reports,
+ * so the seed can't look first: it sends the report, and "already reported"
+ * (the reporter's report about that target is still open) means it is
+ * there. Once an admin decides it, the next run files a new open one.
+ * `null`: anything else, which the seed treats as a failure.
+ */
+export const reportSubmission = (
+  status: number,
+  body: unknown,
+): ReportSubmission | null => {
+  const code =
+    typeof body === 'object' && body !== null && 'code' in body
+      ? body.code
+      : undefined;
+
+  if (status === 201) {
+    return 'created';
+  }
+
+  if (status === 409 && code === 'ALREADY_REPORTED') {
+    return 'alreadyOpen';
+  }
+
+  // An API without the report routes: a missing pet or member has its own code.
+  if (status === 404 && code === 'ROUTE_NOT_FOUND') {
+    return 'unsupported';
+  }
+
+  return null;
+};

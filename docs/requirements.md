@@ -11,7 +11,7 @@ People post pets that need a new home. Other people browse those pets and apply 
 Every account has one of two **roles**: `user` (every new account) or `admin`. Beyond that, what a person may do depends on the situation:
 
 - **Visitor** (not signed in): can browse and search pets and view pet details.
-- **Signed-in user:** can post pets, apply to adopt pets posted by others, message a pet's owner about the pet, and view other members' public profiles.
+- **Signed-in user:** can post pets, apply to adopt pets posted by others, message a pet's owner about the pet, view other members' public profiles, and report a member or a listing to the admins.
 - **Pet owner:** the signed-in user who posted a pet. Only they can edit or delete it and review its applications. This is per pet, not a role.
 - **Applicant:** a signed-in user who applied for a pet. Only they can withdraw their application.
 - **Admin:** everything a signed-in user can do, plus the administration area (see below). Being an admin gives **no** extra rights over other people's pets or applications.
@@ -30,16 +30,20 @@ The same user can be an owner of some pets and an applicant for others.
 - **Hiding a listing:** admins can hide a pet and restore it, with an optional reason.
   - A hidden pet disappears from the pet list and its page for everyone except its owner and admins. The owner sees a notice and can't unhide it.
   - It accepts no new applications. Existing applications are unaffected, and the owner can still decide them.
-- **Audit log:** every change (roles, suspensions, hidden listings), every change attempt the rules refused, and every view of the lists with people's names and emails is recorded: who, what, whom, when, app or command line, the outcome and the reason given.
-  - The search text and the listed data are not recorded.
+- **Audit log:** every change (roles, suspensions, hidden listings, report decisions), every change attempt the rules refused, and every view of the lists with people's names and emails is recorded: who, what, whom, when, app or command line, the outcome and the reason given.
+  - The search text and the listed data are not recorded. A report decision records the report's id and the member or listing it is about, never the report's details or the admin's note.
   - Admins can read the log in the app; nobody can change or delete entries through the app.
   - `pnpm audit:verify` checks that nobody changed it in the database.
 - **Limits:** each admin can make 300 requests to the admin area and 30 changes per 15 minutes; beyond that the server answers "too many attempts" until the window passes.
 - **The administration area** (`/admin`, only for admins; others see "Admins only", and the server refuses them too):
-  - **Overview:** numbers of users, admins and suspended users, pets by status and hidden, applications by status, and the latest admin changes.
+  - **Overview:** numbers of users, admins and suspended users, pets by status and hidden, applications by status, open reports (linked to the Reports page), and the latest admin changes.
   - **Users:** searchable by name or email, filterable by role and by active/suspended, 20 per page. Shows each user's role, suspension, join date, number of pets and applications; a pet count above 0 opens that user's pets in the admin pet list. Admins give or remove admin access and suspend or reinstate users after a confirmation.
   - **Pets:** every pet with its owner, filterable by status, by visible/hidden and by one owner (shown as a removable chip, kept in the page address; an owner without pets shows "no pets match"). The owner's name opens the user list searched by their email. Hide and restore after a confirmation.
   - **Applications:** every application with its pet, applicant and owner, filterable by status. Read-only, and the application message is not shown. Adoption decisions stay with the pet's owner.
+  - **Reports:** members' reports (see [Reports](#reports)), open ones by default, filterable by status (open, resolved, dismissed) and by type (members, listings), newest first, 20 per page. Each shows the type, status and reason, the reported member (or the listing and its owner), who reported it (names and emails, linked to the user list), the date and the details; a decided report also shows who decided it, when, and the note.
+    - Open reports can be **resolved** (the report was valid and has been dealt with) or **dismissed** (nothing needs to be done) after a confirmation, with an optional internal note (up to 500 characters, only admins see it). Both are final; decided reports offer no actions.
+    - Deciding a report changes nothing else: suspending a member or hiding a listing stays a separate action.
+    - An admin can't decide a report about themselves or their own listing (`CANNOT_REVIEW_OWN_REPORT`); the report says that another admin has to. If another admin decided it meanwhile, the page says so and refreshes.
   - **Audit log:** all entries, newest first, filterable by action.
 
 ## Accounts and sign-in
@@ -50,7 +54,7 @@ The same user can be an owner of some pets and an applicant for others.
 - Registering also sends an email with a confirmation link. The link works once, for 24 hours. If the email can't be sent, the registration still succeeds. The link opens a page where the user confirms with a button. Signed-in users can request a new link, which replaces the previous one. Accounts created before this existed count as confirmed.
 - Unconfirmed users see a notice on every page that says what they can't do yet and lets them request a new link. A form whose action is refused for this reason says so, keeps what was typed and offers the same.
 - An operator with access to the server can confirm the address of one account with `pnpm users:verify <email> --yes`, for accounts that can't receive the email (such as demo accounts). It is recorded in the audit log.
-- Until they confirm their email address, users can't post a new pet, apply for a pet, or send messages (neither start a conversation nor reply). This includes admins. Everything else stays available: browsing, profiles, reading their applications and conversations, deciding on or withdrawing applications, and managing the pets they already posted.
+- Until they confirm their email address, users can't post a new pet, apply for a pet, send messages (neither start a conversation nor reply), or report a member or a listing. This includes admins. Everything else stays available: browsing, profiles, reading their applications and conversations, deciding on or withdrawing applications, and managing the pets they already posted.
 - Users sign in with email and password and stay signed in for 7 days, or until they sign out.
 - Repeated sign-in attempts are slowed down: too many attempts in a short time are temporarily refused.
 - Pages that need an account (posting a pet, editing a pet, My pets, the applications page, messages, member profiles) send visitors to the sign-in page and return them afterwards.
@@ -90,7 +94,7 @@ The same user can be an owner of some pets and an applicant for others.
   - **Search, status and sort** work like the public list: a name search (part of the name, ignoring case and outer spaces; sent after a short pause in typing), a status filter (All statuses, Available, Pending, Adopted) and a sort by listing date (newest or oldest first, default newest) or name (A–Z, Z–A). They combine, are kept in the address (so a reload, a shared link or Back from a pet restores them), and any change goes back to page 1; paging keeps them. Active search and status show as removable chips (with "Clear all" for both), and clearing keeps the sort. When nothing matches, the page says so and offers Clear filters; the search controls are hidden for someone without any pets.
 - **Add a pet** is in the account menu, on My pets and on the pet list, and only signed-in users see it (visitors don't; the form still sends them to sign in). It opens the one pet form; after saving, the user lands on the new pet's page.
 - Users cannot set a pet's adoption status by hand; it changes automatically with its applications (see below).
-- A pet cannot be deleted while it has a pending or accepted application. Deleting a pet also deletes its rejected and withdrawn applications and its conversations (with all their messages).
+- A pet cannot be deleted while it has a pending or accepted application. Deleting a pet also deletes its rejected and withdrawn applications, its conversations (with all their messages) and the reports about it.
 
 ## Adoption applications
 
@@ -155,8 +159,19 @@ Members build trust by rating each other after an adoption. A rating describes t
 - **On profiles** (signed-in members only, like the profiles themselves): under the name, the average to one decimal and the number of ratings ("No ratings yet" without any). A **Ratings** section lists them newest first, 10 per page, each with the rater's name (linked to their profile), their side ("as owner" or "as adopter"), the stars, the comment and the date. It never shows which pet the adoption was about, the rater's email address or any other account data. Its page number is in the address, separately from the pet list's.
 - **Suspended members** keep their ratings, given and received, and can still be rated by the other party of an accepted adoption.
 - **Visible immediately:** a rating appears on the profile as soon as it is sent, so the other party may see it before rating back, and a retaliatory rating is possible. Accepted for this version; there is no delayed or mutual publication.
-- **Inappropriate comments:** there is no reporting in the app (see [Known limitations](#known-limitations)). A member can ask the operator by email (the contact address in the privacy notice); the operator removes its comment, or the whole rating, by hand ([account-deletion.md](account-deletion.md), "Removing a single rating").
+- **Inappropriate comments:** ratings can't be reported in the app ([Reports](#reports) cover members and listings). A member can ask the operator by email (the contact address in the privacy notice); the operator removes its comment, or the whole rating, by hand ([account-deletion.md](account-deletion.md), "Removing a single rating").
 - **No notifications** are sent for ratings.
+
+## Reports
+
+Members can ask the admins to look at another member or a pet listing. A report only puts it in the admins' queue (see [Administration](#administration)): nothing is hidden, suspended or changed unless an admin does that separately.
+
+- **Where:** **Report member** on another member's profile and **Report listing** on another member's pet page, for signed-in users only. Neither is offered on one's own profile or pets. A dialog asks for a reason and optional details, and says that the admins review every report and that the reported member (or the listing's owner) isn't notified.
+- **Reasons:** spam, scam or fraud, inappropriate content, misleading information, or other; listings also have animal welfare concern. The details are plain text of up to 500 characters (trimmed) and are required for "Other".
+- **Rules:** the reporter is always the signed-in user, and the member or listing comes from the page; the request can't choose either. Nobody can report themselves or their own listings (`CANNOT_REPORT_SELF`). A listing hidden by an admin can't be reported by other members (it is "not found" for them, as everywhere). Suspended members can be reported. Reporting needs a confirmed email address; otherwise the dialog keeps what was typed and offers a new confirmation link.
+- **One open report per member and target:** a member can't report the same member or listing again while their earlier report is still open ("already reported", `ALREADY_REPORTED`, also for two submissions at the same moment). Once an admin has decided it, they can report again.
+- **Private:** only admins see reports. Members can't see, change or withdraw reports, not even their own. Nobody is notified, before or after a decision.
+- **Deletion:** deleting a pet deletes its reports, open or decided. Accounts can't be deleted in the app; the manual procedure also deletes the reports an account filed, the reports about it and the reports about its pets ([account-deletion.md](account-deletion.md)).
 
 ## Messaging
 
@@ -191,13 +206,13 @@ In-app notifications about another member's action, shown from a bell in the hea
 - The interface is available in English and Serbian. A language selector in the header switches it, and the browser remembers the choice. English is the default.
 - **Privacy notice** at `/privacy` (English and Serbian), linked from the footer and from the registration form: who runs the site and how to contact them, what is stored and why, who can see what, the `sid` cookie and the `language` browser storage, the service providers, retention, and how to ask for a copy, a correction or deletion (by email, handled by hand: [account-deletion.md](account-deletion.md)). Its statements describe the implemented behaviour; change them together with it.
 - The server sends error codes, not text; the app turns them into translated messages.
-- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day (see also the unanswered-message limit); other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications, rating the other party of an adoption, marking notifications read) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
+- **Rate limits** (per account; refused with "too many requests", `RATE_LIMITED`, and a `Retry-After` time): adoption applications 10 per 10 minutes and 30 per day; new pets 10 per 10 minutes and 30 per day; photo uploads 20 requests (up to 5 photos each) per 10 minutes and 100 per day; messages (starting a conversation or replying) 30 per 10 minutes and 300 per day (see also the unanswered-message limit); reports 5 per 10 minutes and 20 per day; other changes (editing or deleting pets and photos, accepting, rejecting or withdrawing applications, rating the other party of an adoption, marking notifications read) 60 per 10 minutes and 500 per day. All changes from one IP address: 500 per 10 minutes. Requesting another verification email: 3 per 15 minutes and 10 per day. Per IP address: 20 new accounts per day and 20 email confirmations per 15 minutes. Sign-in, registration and the admin area have their own limits. Refused attempts count too.
 
 ## Known limitations
 
 Not supported today:
 
-- Users can't report listings, accounts or ratings to admins; admins act on what they find themselves (see [Administration](#administration)). Admins have no tools for ratings: an inappropriate comment is removed by the operator by hand.
+- Members can report members and listings, but not ratings or messages. A report doesn't hide or suspend anything by itself, and the reporter isn't told the outcome. Admins have no tools for ratings: an inappropriate comment is removed by the operator by hand.
 - Ratings can't be edited, deleted or answered, are visible as soon as they are sent (so retaliation is possible), and there is no protection against several accounts adopting from each other to raise a rating beyond what every adoption costs (a confirmed email address, a listing that stays adopted).
 - No password reset, account editing or account deletion. Deletion requests are handled by hand ([account-deletion.md](account-deletion.md)).
 - No sign-in with Google, GitHub or other providers.
@@ -215,4 +230,4 @@ Not implemented yet, and required before real users register (see [production-re
 
 - Password reset, unless the first release is limited to a small group of known users.
 
-Later ideas (sign-in with Google or GitHub, email notifications, reports) are not planned work; see [progress.md](progress.md) "Optional future ideas".
+Later ideas (sign-in with Google or GitHub, email notifications) are not planned work; see [progress.md](progress.md) "Optional future ideas".

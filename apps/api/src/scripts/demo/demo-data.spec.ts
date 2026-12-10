@@ -13,11 +13,16 @@ import { sendMessageSchema } from '../../features/conversations/conversation.sch
 import { createPetSchema } from '../../features/pets/pet.schema';
 import { createRatingSchema } from '../../features/ratings/rating.schema';
 import {
+  createPetReportSchema,
+  createUserReportSchema,
+} from '../../features/reports/report.schema';
+import {
   APPLICATIONS,
   applicationMessage,
   CONVERSATIONS,
   PETS,
   RATINGS,
+  REPORTS,
   USERS,
   type ApplicationSpec,
   type Outcome,
@@ -328,6 +333,42 @@ describe('demo dataset', () => {
           (pet) => RATINGS.filter((spec) => spec.pet === pet).length < 2,
         ),
       ).toBe(true);
+    });
+  });
+
+  describe('reports', () => {
+    it('sends reports the API accepts', () => {
+      for (const spec of REPORTS) {
+        const schema =
+          'pet' in spec ? createPetReportSchema : createUserReportSchema;
+
+        expect(
+          schema.safeParse({ reason: spec.reason, comment: spec.comment })
+            .success,
+          `${spec.by} → ${'pet' in spec ? spec.pet : spec.user}`,
+        ).toBe(true);
+      }
+    });
+
+    // The API refuses reports about oneself or one's own listing.
+    it('reports existing demo listings and profiles of other members', () => {
+      for (const spec of REPORTS) {
+        const targetOwner =
+          'pet' in spec ? petNamed(spec.pet).owner : spec.user;
+
+        expect(userKeys).toContain(targetOwner);
+        expect(targetOwner).not.toBe(spec.by);
+      }
+    });
+
+    it('shows one open report of each kind, at most one per reporter and target', () => {
+      expect(REPORTS.filter((spec) => 'pet' in spec)).toHaveLength(1);
+      expect(REPORTS.filter((spec) => 'user' in spec)).toHaveLength(1);
+
+      const pairs = REPORTS.map(
+        (spec) => `${spec.by}|${'pet' in spec ? spec.pet : spec.user}`,
+      );
+      expect(new Set(pairs).size).toBe(pairs.length);
     });
   });
 
