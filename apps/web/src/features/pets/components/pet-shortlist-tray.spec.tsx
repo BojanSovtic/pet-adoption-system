@@ -21,6 +21,9 @@ import { PetShortlistTray } from './pet-shortlist-tray';
 vi.mock('../api/get-pets', () => ({ getPets: vi.fn() }));
 vi.mock('../api/get-pet', () => ({ getPet: vi.fn() }));
 vi.mock('../api/get-my-pets', () => ({ getMyPets: vi.fn() }));
+vi.mock('../api/get-pet-countries', () => ({
+  getPetCountries: vi.fn().mockResolvedValue([]),
+}));
 
 // The details page includes the adoption and contact sections.
 vi.mock('../../applications/api/applications', async (importOriginal) => ({
@@ -67,7 +70,8 @@ const makePet = (index: number, owner = 'owner-1'): Pet => ({
   species: 'dog',
   age: 2,
   description: 'A pet.',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,

@@ -51,6 +51,10 @@ vi.mock('../features/pets/api/get-pets', () => ({
   }),
 }));
 
+vi.mock('../features/pets/api/get-pet-countries', () => ({
+  getPetCountries: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('../features/pets/api/get-my-pets', () => ({
   getMyPets: vi.fn().mockResolvedValue(pageOf([])),
 }));

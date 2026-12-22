@@ -44,6 +44,10 @@ vi.mock('../features/pets/api/get-pets', () => ({
   }),
 }));
 
+vi.mock('../features/pets/api/get-pet-countries', () => ({
+  getPetCountries: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('../features/auth/api/get-current-user', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../features/auth/api/get-current-user')

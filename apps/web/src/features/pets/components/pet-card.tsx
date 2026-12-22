@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { Check, MapPin, PawPrint, UserRound } from 'lucide-react';
+import { Check, MapPin, PawPrint, Truck, UserRound } from 'lucide-react';
 import { PET_COMPATIBILITY_TARGETS, type Pet } from '@pet-adoption/models';
 
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
+import { formatCountry } from '../../../lib/format-country';
 import { formatDate } from '../../../lib/format-date';
 import { toPetListReturnState } from '../utils/pet-list-params';
 import { CompareToggleButton } from './compare-toggle-button';
@@ -29,6 +30,9 @@ type PetCardProps = {
 const PetCard = ({ pet, isOwn = false, canCompare = false }: PetCardProps) => {
   const { t, i18n } = useTranslation('pets');
   const listedOn = formatDate(pet.createdAt, i18n.language);
+  const place = pet.location
+    ? `${pet.location.locality}, ${formatCountry(pet.location.country, i18n.language)}`
+    : null;
   // The list's page, search and filters, so "Back to pets" can return to them.
   const location = useLocation();
   // Only confirmed matches become chips; "no" and "not known" are on the details page.
@@ -91,22 +95,30 @@ const PetCard = ({ pet, isOwn = false, canCompare = false }: PetCardProps) => {
           {meta.join(' · ')}
         </p>
 
-        {(pet.location || listedOn) && (
+        {(place || listedOn) && (
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             {/* Pets listed before locations existed show only the date. */}
-            {pet.location && (
+            {place && (
               <span className="inline-flex items-center gap-1 font-medium">
                 <MapPin aria-hidden="true" className="size-3.5" />
                 <span className="sr-only">{t('locationLabel')} </span>
-                {t(`locations.${pet.location}`)}
+                {place}
               </span>
             )}
-            {pet.location && listedOn && <span aria-hidden="true">·</span>}
+            {place && listedOn && <span aria-hidden="true">·</span>}
             {listedOn && (
               <time dateTime={pet.createdAt}>
                 {t('listedOn', { date: listedOn })}
               </time>
             )}
+          </p>
+        )}
+
+        {/* Only a hint on the card: delivery never changes which filters match. */}
+        {pet.handover.includes('delivery') && (
+          <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <Truck aria-hidden="true" className="size-3.5" />
+            {t('canDeliver')}
           </p>
         )}
 

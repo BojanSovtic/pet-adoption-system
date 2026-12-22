@@ -1,17 +1,18 @@
 import {
+  COUNTRY_CODES,
   PET_AGE_MAX,
   PET_ALONE_TIMES,
   PET_COMPATIBILITY_TARGETS,
   PET_LIST_DEFAULT_PAGE_SIZE,
-  PET_LOCATIONS,
+  PET_LOCALITY_MAX_LENGTH,
   PET_SEX_FILTERS,
   PET_SORT_OPTIONS,
   PET_SPECIES,
   PET_STATUSES,
+  type CountryCode,
   type PetAloneTimeKnown,
   type PetCompatibilityTarget,
   type PetListQuery,
-  type PetLocation,
   type PetSexFilter,
   type PetSort,
   type PetSpecies,
@@ -28,7 +29,13 @@ export type PetListParams = {
   search: string;
   species?: PetSpecies;
   status?: PetStatus;
-  location?: PetLocation;
+  country?: CountryCode;
+  /**
+   * The text typed in the locality filter ('' for none), sent as it is: the
+   * API matches it by its locality key, so it needn't be a suggestion. Only
+   * with a country.
+   */
+  locality: string;
   sex?: PetSexFilter;
   /** In PET_COMPATIBILITY_TARGETS order, without duplicates. */
   goodWith: PetCompatibilityTarget[];
@@ -44,7 +51,8 @@ export const DEFAULT_PET_LIST_FILTERS: Omit<PetListParams, 'sort' | 'page'> = {
   search: '',
   species: undefined,
   status: undefined,
-  location: undefined,
+  country: undefined,
+  locality: '',
   sex: undefined,
   goodWith: [],
   ageMin: undefined,
@@ -85,12 +93,21 @@ export const parsePetListParams = (
   const page = Number(searchParams.get('page'));
   const ageMin = parseAge(searchParams.get('ageMin'));
   const ageMax = parseAge(searchParams.get('ageMax'));
+  const country = pick(searchParams.get('country'), COUNTRY_CODES);
 
   return {
     search: searchParams.get('search')?.trim() ?? '',
     species: pick(searchParams.get('species'), PET_SPECIES),
     status: pick(searchParams.get('status'), PET_STATUSES),
-    location: pick(searchParams.get('location'), PET_LOCATIONS),
+    country,
+    // The API refuses a locality without a country, or a longer one than a
+    // pet can have; an old "?location=" link is ignored like any unknown one.
+    locality: country
+      ? (searchParams.get('locality')?.trim() ?? '').slice(
+          0,
+          PET_LOCALITY_MAX_LENGTH,
+        )
+      : '',
     sex: pick(searchParams.get('sex'), PET_SEX_FILTERS),
     goodWith: normalizeGoodWith(searchParams.get('goodWith')?.split(',') ?? []),
     ageMin,
@@ -110,7 +127,8 @@ export const toPetListSearchParams = ({
   search,
   species,
   status,
-  location,
+  country,
+  locality,
   sex,
   goodWith,
   ageMin,
@@ -123,7 +141,8 @@ export const toPetListSearchParams = ({
     ['search', search || undefined],
     ['species', species],
     ['status', status],
-    ['location', location],
+    ['country', country],
+    ['locality', country ? locality || undefined : undefined],
     ['sex', sex],
     ['goodWith', goodWith.length > 0 ? goodWith.join(',') : undefined],
     ['ageMin', ageMin?.toString()],
@@ -143,7 +162,8 @@ export const toPetListQuery = (params: PetListParams): PetListQuery => ({
   search: params.search || undefined,
   species: params.species,
   status: params.status,
-  location: params.location,
+  country: params.country,
+  locality: (params.country && params.locality) || undefined,
   sex: params.sex,
   goodWith: params.goodWith.length > 0 ? params.goodWith : undefined,
   ageMin: params.ageMin,
@@ -185,13 +205,21 @@ const ageLabel = (ageMin?: number, ageMax?: number): Label => {
 /**
  * Every filter that narrows the list, in the order of the controls. Sort and
  * page are not filters, so "Clear all" keeps the sort.
+ *
+ * Country names don't come from translations, so the country chip carries the
+ * name from `formatCountryName`; the page passes one for the current language
+ * and renders again when it changes.
  */
-export const getActiveFilters = (params: PetListParams): ActiveFilter[] => {
+export const getActiveFilters = (
+  params: PetListParams,
+  formatCountryName: (code: CountryCode) => string = (code) => code,
+): ActiveFilter[] => {
   const {
     search,
     species,
     status,
-    location,
+    country,
+    locality,
     sex,
     goodWith,
     ageMin,
@@ -224,11 +252,23 @@ export const getActiveFilters = (params: PetListParams): ActiveFilter[] => {
     });
   }
 
-  if (location) {
+  if (country) {
     filters.push({
-      id: 'location',
-      label: { key: `locations.${location}` },
-      remove: { location: undefined },
+      id: 'country',
+      label: {
+        key: 'filters.countryChip',
+        options: { country: formatCountryName(country) },
+      },
+      // A locality means nothing without its country.
+      remove: { country: undefined, locality: '' },
+    });
+  }
+
+  if (country && locality) {
+    filters.push({
+      id: 'locality',
+      label: { key: 'filters.localityChip', options: { locality } },
+      remove: { locality: '' },
     });
   }
 

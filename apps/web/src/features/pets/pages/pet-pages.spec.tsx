@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,7 +11,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PET_PROFILE, type Pet, type User } from '@pet-adoption/models';
 
-import '../../../i18n/config';
+import { i18n } from '../../../i18n/config';
 import { ApiError } from '../../../lib/api-client';
 import { pageOf } from '../../../lib/testing/page-of';
 import { getCurrentUser } from '../../auth/api/get-current-user';
@@ -21,6 +22,9 @@ import { PetFormPage } from './pet-form-page';
 
 vi.mock('../api/get-pet', () => ({ getPet: vi.fn() }));
 vi.mock('../api/update-pet', () => ({ updatePet: vi.fn() }));
+vi.mock('../api/search-localities', () => ({
+  searchLocalities: vi.fn().mockResolvedValue([]),
+}));
 
 // The details page includes the adoption section, which loads applications.
 vi.mock('../../applications/api/applications', async (importOriginal) => ({
@@ -72,7 +76,8 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -339,19 +344,40 @@ describe('PetDetailsPage', () => {
     expect(screen.queryByText('Breed')).toBeNull();
   });
 
-  it('shows the location as a fact, translated', async () => {
+  const fact = async (label: string) =>
+    (await screen.findByText(label, { selector: 'dt' })).nextElementSibling
+      ?.textContent;
+
+  it('shows the place, the country in the interface language and the handover options', async () => {
+    vi.mocked(getPet).mockResolvedValue({
+      ...pet,
+      handover: ['pickup', 'delivery'],
+    });
     renderAt('/pets/pet-1', null);
 
-    const label = await screen.findByText('Location');
-    expect(label.nextElementSibling?.textContent).toBe('Belgrade');
+    expect(await fact('Place')).toBe('Beograd');
+    expect(await fact('Country')).toBe('Serbia');
+    expect(await fact('Handover')).toBe('Pickup, Delivery');
+    expect(
+      screen.getByText(
+        'Agree on the time and a public meeting place in messages. Never share a home address.',
+      ),
+    ).toBeTruthy();
   });
 
-  it('leaves out the location of a pet listed before locations existed', async () => {
-    vi.mocked(getPet).mockResolvedValue({ ...pet, location: null });
+  it('leaves out the location and handover of a pet listed before they existed', async () => {
+    vi.mocked(getPet).mockResolvedValue({
+      ...pet,
+      location: null,
+      handover: [],
+    });
     renderAt('/pets/pet-1', null);
 
     await screen.findByRole('heading', { name: 'Milo' });
-    expect(screen.queryByText('Location')).toBeNull();
+    expect(screen.queryByText('Place')).toBeNull();
+    expect(screen.queryByText('Country')).toBeNull();
+    expect(screen.queryByText('Handover')).toBeNull();
+    expect(screen.queryByText(/public meeting place/)).toBeNull();
   });
 });
 
@@ -480,7 +506,8 @@ describe('PetFormPage', () => {
         species: 'dog',
         age: 3,
         description: 'A friendly dog.',
-        location: 'beograd',
+        location: { country: 'RS', locality: 'Beograd' },
+        handover: ['meet'],
         sex: 'female',
         breed: 'Collie mix',
         compatibility: { children: 'yes', dogs: 'yes', cats: 'unknown' },
@@ -489,53 +516,93 @@ describe('PetFormPage', () => {
     });
   });
 
-  it('loads the location and lets the owner change it', async () => {
+  const countryField = () =>
+    screen.getByLabelText('Country') as HTMLSelectElement;
+  const localityField = () =>
+    screen.getByLabelText('Town, village or neighbourhood') as HTMLInputElement;
+  const handoverBox = (name: string) =>
+    screen.getByRole('checkbox', { name }) as HTMLInputElement;
+
+  it('loads the location and handover and lets the owner change them', async () => {
     vi.mocked(updatePet).mockClear();
     vi.mocked(updatePet).mockResolvedValue(pet);
     renderAt('/pets/pet-1/edit', owner);
 
-    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
-    await waitFor(() => expect(city.value).toBe('beograd'));
+    await screen.findByDisplayValue('A friendly dog.');
+    expect(countryField().value).toBe('RS');
+    expect(localityField().value).toBe('Beograd');
+    expect(handoverBox('Meet nearby').checked).toBe(true);
+    expect(handoverBox('Pickup').checked).toBe(false);
 
-    fireEvent.change(city, { target: { value: 'nis' } });
+    fireEvent.change(countryField(), { target: { value: 'XK' } });
+    fireEvent.change(localityField(), { target: { value: '  Prizren  ' } });
+    fireEvent.click(handoverBox('Delivery'));
+    fireEvent.click(handoverBox('Pickup'));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(updatePet).toHaveBeenCalledWith(
         'pet-1',
-        expect.objectContaining({ location: 'nis' }),
+        expect.objectContaining({
+          location: { country: 'XK', locality: 'Prizren' },
+          // In a fixed order, whatever the order of the clicks.
+          handover: ['pickup', 'meet', 'delivery'],
+        }),
       );
     });
   });
 
-  it('asks for a city when editing a pet listed before locations existed', async () => {
+  it('asks for a location and handover when editing a pet listed before they existed', async () => {
     vi.mocked(updatePet).mockClear();
-    vi.mocked(getPet).mockResolvedValue({ ...pet, location: null });
+    vi.mocked(getPet).mockResolvedValue({
+      ...pet,
+      location: null,
+      handover: [],
+    });
     renderAt('/pets/pet-1/edit', owner);
 
-    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
     await screen.findByDisplayValue('A friendly dog.');
-    expect(city.value).toBe('');
+    expect(countryField().value).toBe('');
+    expect(localityField().value).toBe('');
+    for (const name of ['Pickup', 'Meet nearby', 'Delivery']) {
+      expect(handoverBox(name).checked).toBe(false);
+    }
 
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(
-      await screen.findByText('Choose the city where the pet is.'),
+      await screen.findByText('Choose the country where the pet is.'),
     ).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(city));
+    expect(
+      screen.getByText(
+        'Enter the town, village or neighbourhood where the pet is.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Choose at least one handover option.'),
+    ).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(countryField()));
     expect(updatePet).not.toHaveBeenCalled();
   });
 
-  it('requires a city for a new pet and lists the cities alphabetically', async () => {
+  it('requires a country, a locality and a handover option for a new pet, choosing none of them', async () => {
     renderAt('/pets/new', owner);
 
-    const city = (await screen.findByLabelText('City')) as HTMLSelectElement;
-    const names = Array.from(city.options, (option) => option.text);
-    expect(names[0]).toBe('Choose a city');
-    expect(names.slice(1, 4)).toEqual(['Belgrade', 'Čačak', 'Jagodina']);
-    expect(city.required).toBe(true);
+    await screen.findByLabelText('Name');
+    const country = countryField();
+    const names = Array.from(country.options, (option) => option.text);
+    expect(country.value).toBe('');
+    expect(names[0]).toBe('Choose a country');
+    // Every country, alphabetical by its English name, Kosovo included.
+    expect(names.indexOf('Germany')).toBeLessThan(names.indexOf('Serbia'));
+    expect(names).toContain('Kosovo');
+    expect(country.required).toBe(true);
+    expect(localityField().required).toBe(true);
+    for (const name of ['Pickup', 'Meet nearby', 'Delivery']) {
+      expect(handoverBox(name).checked).toBe(false);
+    }
 
-    fireEvent.change(await screen.findByLabelText('Name'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Rex' },
     });
     fireEvent.change(screen.getByLabelText('Age (years)'), {
@@ -547,9 +614,115 @@ describe('PetFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create pet' }));
 
     expect(
-      await screen.findByText('Choose the city where the pet is.'),
+      await screen.findByText('Choose the country where the pet is.'),
     ).toBeTruthy();
-    expect(city.getAttribute('aria-invalid')).toBe('true');
+    expect(country.getAttribute('aria-invalid')).toBe('true');
+    expect(localityField().getAttribute('aria-invalid')).toBe('true');
+    expect(handoverBox('Pickup').getAttribute('aria-invalid')).toBe('true');
+    expect(
+      screen
+        .getByRole('group', { name: 'Handover options' })
+        .getAttribute('aria-describedby'),
+    ).toContain('handover-error');
+  });
+
+  it('lists the countries in Serbian in the Latin script', async () => {
+    await act(() => i18n.changeLanguage('sr'));
+
+    try {
+      renderAt('/pets/new', owner);
+      await screen.findByLabelText('Država');
+      const names = Array.from(
+        (screen.getByLabelText('Država') as HTMLSelectElement).options,
+        (option) => option.text,
+      );
+
+      expect(names).toContain('Srbija');
+      expect(names).toContain('Nemačka');
+      expect(names).toContain('Kosovo');
+      // Sorted by the Serbian names: Nemačka (N) before Srbija (S).
+      expect(names.indexOf('Nemačka')).toBeLessThan(names.indexOf('Srbija'));
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
+  });
+
+  it.each([
+    ['a', 'Enter at least 2 characters.'],
+    ['12', 'Enter the name of a place, using letters.'],
+    ['x'.repeat(81), 'Use at most 80 characters.'],
+  ])('refuses the locality %j', async (locality, message) => {
+    vi.mocked(updatePet).mockClear();
+    renderAt('/pets/pet-1/edit', owner);
+    await screen.findByDisplayValue('Beograd');
+
+    fireEvent.change(localityField(), { target: { value: locality } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(updatePet).not.toHaveBeenCalled();
+  });
+
+  it('warns about a street address without blocking the save', async () => {
+    vi.mocked(updatePet).mockClear();
+    vi.mocked(updatePet).mockResolvedValue(pet);
+    renderAt('/pets/pet-1/edit', owner);
+    await screen.findByDisplayValue('Beograd');
+    const warning =
+      'This may contain a street address or house number. Enter only the town, village or neighbourhood: it is shown publicly.';
+    expect(screen.queryByText(warning)).toBeNull();
+
+    fireEvent.change(localityField(), {
+      target: { value: 'Bulevar oslobođenja 12' },
+    });
+
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(localityField().getAttribute('aria-describedby')).toContain(
+      'locality-warning',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updatePet).toHaveBeenCalledWith(
+        'pet-1',
+        expect.objectContaining({
+          location: { country: 'RS', locality: 'Bulevar oslobođenja 12' },
+        }),
+      );
+    });
+  });
+
+  it('explains each handover option, naming the entered place, and the meeting-place rule', async () => {
+    renderAt('/pets/pet-1/edit', owner);
+    await screen.findByDisplayValue('Beograd');
+
+    expect(
+      screen.getByText(
+        'The adopter collects the pet in Beograd, at a safe meeting place you agree on.',
+      ),
+    ).toBeTruthy();
+    expect(handoverBox('Pickup').getAttribute('aria-describedby')).toBe(
+      'handover-pickup-hint',
+    );
+    expect(
+      screen.getByText(
+        "You bring the pet to the adopter's area, to a public meeting place.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Agree on the time and a public meeting place in messages. Never share a home address.',
+      ),
+    ).toBeTruthy();
+
+    fireEvent.change(localityField(), { target: { value: '' } });
+
+    expect(
+      screen.getByText(
+        'The adopter collects the pet in the listed place, at a safe meeting place you agree on.',
+      ),
+    ).toBeTruthy();
   });
 
   it('focuses the first invalid field when saving fails validation', async () => {
