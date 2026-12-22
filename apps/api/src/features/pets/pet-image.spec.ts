@@ -43,7 +43,7 @@ const createPet = async ({ agent }: SignedInAgent): Promise<string> => {
   const response = await agent.post('/api/pets').send({
     name: 'Milo',
     species: 'dog',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
     age: 3,
     description: 'A friendly dog.',
   });

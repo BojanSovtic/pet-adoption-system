@@ -7,8 +7,12 @@ import {
 } from 'mongoose';
 import {
   canTransitionPetStatus,
+  isCountryCode,
+  LOCALITY_SUGGESTION_LIMIT,
   PET_ALONE_TIMES,
   PET_IMAGE_MAX_COUNT,
+  toLocalityKey,
+  type CountryCode,
   type CreatePetInput,
   type Paginated,
   type PetImageType,
@@ -60,7 +64,8 @@ const toPetListFilter = ({
   search,
   species,
   status,
-  location,
+  country,
+  locality,
   sex,
   goodWith,
   ageMin,
@@ -81,8 +86,14 @@ const toPetListFilter = ({
     filter.status = status;
   }
 
-  if (location) {
-    filter.location = location;
+  // Only the pet's own locality matches: offering delivery doesn't make a
+  // pet appear under other places. `locality` is already a key (pet.schema).
+  if (country) {
+    filter['location.country'] = country;
+  }
+
+  if (locality) {
+    filter['location.localityKey'] = locality;
   }
 
   if (sex) {
@@ -143,6 +154,70 @@ export const listPets = async (
   }
 
   return findPetPage(filter, query);
+};
+
+/** The countries with at least one visible listing, for the country filter. */
+export const listPetCountries = async (): Promise<CountryCode[]> => {
+  const values: unknown[] = await PetModel.distinct('location.country', {
+    hiddenAt: null,
+  });
+
+  return values.filter(isCountryCode).sort();
+};
+
+export type LocalitySuggestion = { key: string; label: string };
+
+/**
+ * Localities of visible listings in `country` with a word starting with
+ * `queryKey` (a `toLocalityKey` result: "sad" finds "Novi Sad"), at most
+ * LOCALITY_SUGGESTION_LIMIT. Each key appears once, with the spelling most of
+ * its listings use. Keys that start with the query come first, then the most
+ * listed, then alphabetically, so a rarely used locality is still found by
+ * typing more of its name. Hidden listings are left out, so their places
+ * aren't revealed.
+ */
+export const searchLocalities = async (
+  country: CountryCode,
+  queryKey: string,
+): Promise<LocalitySuggestion[]> => {
+  if (!queryKey) {
+    return [];
+  }
+
+  return PetModel.aggregate<LocalitySuggestion>([
+    {
+      $match: {
+        hiddenAt: null,
+        'location.country': country,
+        'location.localityKey': {
+          $regex: new RegExp(`(?:^|-)${escapeRegex(queryKey)}`),
+        },
+      },
+    },
+    {
+      $group: {
+        _id: { key: '$location.localityKey', label: '$location.locality' },
+        count: { $sum: 1 },
+      },
+    },
+    // The most used spelling first, so `$first` below picks it.
+    { $sort: { count: -1, '_id.label': 1 } },
+    {
+      $group: {
+        _id: '$_id.key',
+        label: { $first: '$_id.label' },
+        count: { $sum: '$count' },
+      },
+    },
+    {
+      $addFields: {
+        startsWithQuery: { $eq: [{ $indexOfCP: ['$_id', queryKey] }, 0] },
+      },
+    },
+    { $sort: { startsWithQuery: -1, count: -1, label: 1, _id: 1 } },
+    { $limit: LOCALITY_SUGGESTION_LIMIT },
+    { $project: { _id: 0, key: '$_id', label: 1 } },
+  ]);
 };
 
 type PageRequest = { sort: PetSort; page: number; pageSize: number };
@@ -234,12 +309,34 @@ export const isPetEditableBy = async (
 ): Promise<boolean> =>
   (await PetModel.exists(editablePetFilter(id, ownerId))) !== null;
 
+/**
+ * The input as stored: the location gets its `localityKey`, derived here and
+ * never taken from the client. An omitted `location` or `handover` (clients
+ * released before them) is left out entirely rather than set to `undefined`,
+ * so an update keeps the stored value: `findOneAndUpdate` only sets the keys
+ * it is given.
+ */
+const toStoredPetFields = ({
+  location,
+  handover,
+  ...fields
+}: CreatePetInput) => ({
+  ...fields,
+  ...(location && {
+    location: { ...location, localityKey: toLocalityKey(location.locality) },
+  }),
+  ...(handover && { handover }),
+});
+
 export const createPet = async (
   input: CreatePetInput,
   ownerId: string,
 ): Promise<PetRecord> => {
   // `owner` comes last so nothing in the input can override it.
-  const pet = await PetModel.create({ ...input, owner: ownerId });
+  const pet = await PetModel.create({
+    ...toStoredPetFields(input),
+    owner: ownerId,
+  });
 
   return pet.toObject();
 };
@@ -254,10 +351,11 @@ export const updateOwnedPet = async (
   ownerId: string,
   input: UpdatePetInput,
 ): Promise<PetRecord | null> => {
-  return PetModel.findOneAndUpdate(editablePetFilter(id, ownerId), input, {
-    returnDocument: 'after',
-    runValidators: true,
-  }).lean();
+  return PetModel.findOneAndUpdate(
+    editablePetFilter(id, ownerId),
+    toStoredPetFields(input),
+    { returnDocument: 'after', runValidators: true },
+  ).lean();
 };
 
 /**

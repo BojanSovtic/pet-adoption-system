@@ -29,6 +29,14 @@ const REGISTRATIONS_PER_IP_AND_DAY = authAttemptsOverride ?? 20;
  */
 const EMAIL_CONFIRMATIONS_PER_IP = authAttemptsOverride ?? 20;
 const FAILED_LOGINS_PER_ACCOUNT_AND_IP = 5;
+/**
+ * Locality suggestions per IP address and 15 minutes. Reads are otherwise not
+ * limited, but this one is public and runs an aggregation for each request
+ * while someone types. The web debounces it, so one search costs a few
+ * requests; 600 (40 a minute) leaves room for many searches and for users
+ * sharing an IP behind NAT, while capping a script.
+ */
+export const LOCALITY_SEARCHES_PER_IP = 600;
 
 /**
  * Admin limits, per admin account (not per IP). They run after
@@ -169,6 +177,14 @@ export const registrationDailyRateLimit = rateLimit({
   limit: REGISTRATIONS_PER_IP_AND_DAY,
   identifier: 'registrations-per-ip',
   skipFailedRequests: true,
+  store: createStore(),
+});
+
+/** GET /api/pets/localities. See LOCALITY_SEARCHES_PER_IP. */
+export const localitySearchRateLimit = rateLimit({
+  ...sharedOptions,
+  limit: LOCALITY_SEARCHES_PER_IP,
+  identifier: 'locality-searches-per-ip',
   store: createStore(),
 });
 

@@ -9,16 +9,22 @@ import {
   deleteOwnedPet,
   getPetById,
   isPetEditableBy,
+  listPetCountries,
   listPets,
   listPetsByOwner,
   petImageKeys,
   removePetImageById,
   removePetImages,
+  searchLocalities,
   setMainPetImage,
   setPetImage,
   updateOwnedPet,
 } from './pet.service';
-import { myPetsQuerySchema, petListQuerySchema } from './pet.schema';
+import {
+  localitySearchQuerySchema,
+  myPetsQuerySchema,
+  petListQuerySchema,
+} from './pet.schema';
 import { processPetImage, tooManyImagesError } from './pet-image';
 import { PetModel } from './pet.model';
 import { toPetView } from './pet-view';
@@ -78,6 +84,28 @@ export const getPetsController = async (
   const page = await listPets(query);
 
   res.json({ ...page, items: page.items.map(toPetView) });
+};
+
+/** GET /api/pets/countries: country codes with visible listings (public). */
+export const getPetCountriesController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  res.json({ items: await listPetCountries() });
+};
+
+/**
+ * GET /api/pets/localities?country=RS&q=…: locality suggestions from visible
+ * listings (public). Suggestions only help with spelling: the list filter
+ * accepts any locality, suggested or not.
+ */
+export const getLocalitySuggestionsController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const { country, q } = parseInput(localitySearchQuerySchema, req.query);
+
+  res.json({ items: await searchLocalities(country, q) });
 };
 
 /**

@@ -1,8 +1,9 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { PET_AGE_MAX } from '@pet-adoption/models';
+import { PET_AGE_MAX, toLocalityKey } from '@pet-adoption/models';
 
 import { app } from '../../app';
+import { LOCALITY_SEARCHES_PER_IP } from '../../core/middleware/rate-limit';
 import {
   createSignedInAgent,
   type SignedInAgent,
@@ -15,7 +16,21 @@ const validPet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
-  location: 'novi-sad',
+  location: { country: 'RS', locality: 'Novi Sad' },
+  handover: ['meet'],
+};
+
+/** A location as stored, for pets inserted directly with `seedPets`. */
+const storedLocation = (country: string, locality: string) => ({
+  country,
+  locality,
+  localityKey: toLocalityKey(locality),
+});
+
+/** `validPet` as stored, for `PetModel.insertMany`, which skips the API. */
+const storedValidPet = {
+  ...validPet,
+  location: storedLocation('RS', 'Novi Sad'),
 };
 
 const missingPetId = '507f1f77bcf86cd799439011';
@@ -34,10 +49,13 @@ type SeedPet = {
   species?: string;
   status?: string;
   age?: number;
-  location?: string;
+  /** A stored location, or anything else an old document may hold. */
+  location?: unknown;
+  handover?: string[];
   sex?: string;
   compatibility?: Record<string, string>;
   aloneTime?: string;
+  hiddenAt?: Date;
   createdAt?: Date;
 };
 
@@ -172,7 +190,7 @@ describe('GET /api/pets', () => {
       await seedPets([{}]);
 
       const response = await request(app).get(
-        '/api/pets?page=&pageSize=&species=&status=&sort=&search=&location=&sex=&goodWith=&ageMin=&ageMax=&aloneTime=',
+        '/api/pets?page=&pageSize=&species=&status=&sort=&search=&country=&locality=&sex=&goodWith=&ageMin=&ageMax=&aloneTime=',
       );
 
       expect(response.status).toBe(200);
@@ -193,9 +211,15 @@ describe('GET /api/pets', () => {
       ['status=lost', 'status', 'invalid_value'],
       ['sort=price', 'sort', 'invalid_value'],
       [`search=${'a'.repeat(101)}`, 'search', 'too_big'],
-      ['location=atlantis', 'location', 'invalid_value'],
-      ['location=Beograd', 'location', 'invalid_value'],
-      ['location=nis&location=beograd', 'location', 'invalid_value'],
+      ['country=XX', 'country', 'invalid_value'],
+      ['country=rs', 'country', 'invalid_value'],
+      ['country=Serbia', 'country', 'invalid_value'],
+      ['country=RS&country=XK', 'country', 'invalid_value'],
+      [`country=RS&locality=${'a'.repeat(81)}`, 'locality', 'too_big'],
+      ['country=RS&locality=---', 'locality', 'too_small'],
+      ['country=RS&locality=nis&locality=cacak', 'locality', 'invalid_type'],
+      // The same name exists in many countries.
+      ['locality=nis', 'locality', 'custom'],
       ['sex=unknown', 'sex', 'invalid_value'],
       ['goodWith=children,lizards', 'goodWith.1', 'invalid_value'],
       ['goodWith=children&goodWith=dogs', 'goodWith', 'invalid_type'],
@@ -282,38 +306,90 @@ describe('GET /api/pets', () => {
   describe('advanced filters', () => {
     const yes = { children: 'yes', dogs: 'yes', cats: 'yes' };
 
-    it('filters by exact location, leaving out pets without one', async () => {
+    it('filters by country, leaving out pets without a location', async () => {
       await seedPets([
-        { name: 'Rex', location: 'beograd' },
-        { name: 'Luna', location: 'novi-sad' },
-        { name: 'Max', location: 'beograd' },
+        { name: 'Rex', location: storedLocation('RS', 'Beograd') },
+        { name: 'Hans', location: storedLocation('DE', 'Berlin') },
+        { name: 'Max', location: storedLocation('RS', 'Niš') },
         // Listed before locations existed.
         { name: 'Legacy' },
+        // The earlier, never released string format (development data).
+        { name: 'Old format', location: 'beograd' },
       ]);
 
-      const beograd = await request(app).get('/api/pets?location=beograd');
+      const serbia = await request(app).get('/api/pets?country=RS');
       const all = await request(app).get('/api/pets');
 
-      expect(names(beograd)).toEqual(['Max', 'Rex']);
-      expect(beograd.body.totalItems).toBe(2);
-      expect(all.body.totalItems).toBe(4);
+      expect(names(serbia)).toEqual(['Max', 'Rex']);
+      expect(serbia.body.totalItems).toBe(2);
+      expect(all.body.totalItems).toBe(5);
+    });
+
+    it('filters by locality within the country, whatever the spelling', async () => {
+      await seedPets([
+        { name: 'Latin', location: storedLocation('RS', 'Čačak') },
+        { name: 'Cyrillic', location: storedLocation('RS', 'Чачак') },
+        { name: 'Plain', location: storedLocation('RS', 'Cacak') },
+        { name: 'Elsewhere', location: storedLocation('RS', 'Kraljevo') },
+        { name: 'Same name abroad', location: storedLocation('ME', 'Čačak') },
+      ]);
+
+      for (const query of ['Čačak', 'cacak', 'ЧАЧАК', ' čačak ']) {
+        const response = await request(app).get(
+          `/api/pets?country=RS&locality=${encodeURIComponent(query)}`,
+        );
+
+        expect(names(response)).toEqual(['Plain', 'Cyrillic', 'Latin']);
+      }
+    });
+
+    it('matches only the listed locality, also for pets offering delivery', async () => {
+      await seedPets([
+        {
+          name: 'Delivers',
+          location: storedLocation('RS', 'Mrčajevci'),
+          handover: ['pickup', 'delivery'],
+        },
+        { name: 'Local', location: storedLocation('RS', 'Čačak') },
+      ]);
+
+      const cacak = await request(app).get(
+        '/api/pets?country=RS&locality=cacak',
+      );
+
+      expect(names(cacak)).toEqual(['Local']);
     });
 
     it('combines the location with other filters, sorting and paging', async () => {
+      const nis = storedLocation('RS', 'Niš');
       await seedPets([
-        { name: 'Ada', location: 'nis', species: 'cat', age: 5 },
-        { name: 'Bea', location: 'nis', species: 'cat', age: 1 },
-        { name: 'Cleo', location: 'nis', species: 'cat', age: 3 },
-        { name: 'Dog', location: 'nis', species: 'dog', age: 4 },
-        { name: 'Elsewhere', location: 'beograd', species: 'cat', age: 2 },
+        { name: 'Ada', location: nis, species: 'cat', age: 5 },
+        { name: 'Bea', location: nis, species: 'cat', age: 1 },
+        { name: 'Cleo', location: nis, species: 'cat', age: 3 },
+        { name: 'Dog', location: nis, species: 'dog', age: 4 },
+        {
+          name: 'Elsewhere',
+          location: storedLocation('RS', 'Beograd'),
+          species: 'cat',
+          age: 2,
+        },
       ]);
 
       const response = await request(app).get(
-        '/api/pets?location=nis&species=cat&sort=age&pageSize=2&page=2',
+        '/api/pets?country=RS&locality=nis&species=cat&sort=age&pageSize=2&page=2',
       );
 
       expect(response.body).toMatchObject({ totalItems: 3, totalPages: 2 });
       expect(names(response)).toEqual(['Ada']);
+    });
+
+    it('ignores the earlier `location` parameter', async () => {
+      await seedPets([{ name: 'Rex', location: storedLocation('RS', 'Niš') }]);
+
+      const response = await request(app).get('/api/pets?location=beograd');
+
+      expect(response.status).toBe(200);
+      expect(response.body.totalItems).toBe(1);
     });
 
     it('filters by sex', async () => {
@@ -531,15 +607,20 @@ describe('GET /api/pets/mine', { timeout: 20_000 }, () => {
     const other = await createSignedInAgent('other@example.com');
 
     await PetModel.insertMany([
-      { ...validPet, name: 'Mine', owner: owner.userId },
-      { ...validPet, name: 'Adopted', owner: owner.userId, status: 'adopted' },
+      { ...storedValidPet, name: 'Mine', owner: owner.userId },
       {
-        ...validPet,
+        ...storedValidPet,
+        name: 'Adopted',
+        owner: owner.userId,
+        status: 'adopted',
+      },
+      {
+        ...storedValidPet,
         name: 'Hidden',
         owner: owner.userId,
         hiddenAt: new Date(),
       },
-      { ...validPet, name: 'Theirs', owner: other.userId },
+      { ...storedValidPet, name: 'Theirs', owner: other.userId },
     ]);
 
     const response = await owner.agent.get('/api/pets/mine');
@@ -560,7 +641,7 @@ describe('GET /api/pets/mine', { timeout: 20_000 }, () => {
     const owner = await createSignedInAgent('owner@example.com');
     const other = await createSignedInAgent('other@example.com');
     await PetModel.insertMany([
-      { ...validPet, name: 'Theirs', owner: other.userId },
+      { ...storedValidPet, name: 'Theirs', owner: other.userId },
     ]);
 
     const response = await owner.agent.get(
@@ -575,7 +656,7 @@ describe('GET /api/pets/mine', { timeout: 20_000 }, () => {
     const owner = await createSignedInAgent();
     await PetModel.insertMany(
       Array.from({ length: 3 }, (_, index) => ({
-        ...validPet,
+        ...storedValidPet,
         name: `Pet ${index}`,
         owner: owner.userId,
       })),
@@ -685,7 +766,7 @@ describe('GET /api/pets/mine', { timeout: 20_000 }, () => {
     });
 
     it('ignores the public list filters', async () => {
-      const response = await mine('species=cat&location=nis');
+      const response = await mine('species=cat&country=RS&locality=nis');
 
       expect(response.body.totalItems).toBe(5);
     });
@@ -773,17 +854,69 @@ describe('POST /api/pets', () => {
         { field: 'species', code: 'invalid_value' },
         { field: 'age', code: 'too_small' },
         { field: 'description', code: 'too_small' },
-        { field: 'location', code: 'invalid_value' },
       ],
     });
   });
 
   it.each([
-    ['missing', undefined],
-    ['empty', ''],
-    ['unknown', 'atlantis'],
-    ['a display name instead of the id', 'Novi Sad'],
-  ])('rejects a %s location', async (_case, location) => {
+    ['the earlier id format', 'novi-sad', 'location', 'invalid_type'],
+    ['an empty location', {}, 'location.country', 'invalid_value'],
+    ['null', null, 'location', 'invalid_type'],
+    [
+      'an unknown country',
+      { country: 'XX', locality: 'Novi Sad' },
+      'location.country',
+      'invalid_value',
+    ],
+    [
+      'a lowercase country',
+      { country: 'rs', locality: 'Novi Sad' },
+      'location.country',
+      'invalid_value',
+    ],
+    [
+      'a missing locality',
+      { country: 'RS' },
+      'location.locality',
+      'invalid_type',
+    ],
+    [
+      'an empty locality',
+      { country: 'RS', locality: '   ' },
+      'location.locality',
+      'too_small',
+    ],
+    [
+      'a one-letter locality',
+      { country: 'RS', locality: ' N ' },
+      'location.locality',
+      'too_small',
+    ],
+    [
+      'a too long locality',
+      { country: 'RS', locality: 'a'.repeat(81) },
+      'location.locality',
+      'too_big',
+    ],
+    [
+      'a locality of digits only',
+      { country: 'RS', locality: '11000' },
+      'location.locality',
+      'invalid_format',
+    ],
+    [
+      'a locality of punctuation only',
+      { country: 'RS', locality: '--?!' },
+      'location.locality',
+      'invalid_format',
+    ],
+    [
+      'a control character',
+      { country: 'RS', locality: 'Novi\u0000Sad' },
+      'location.locality',
+      'invalid_format',
+    ],
+  ])('rejects %s', async (_case, location, field, code) => {
     const owner = await createSignedInAgent();
 
     const response = await owner.agent
@@ -791,24 +924,93 @@ describe('POST /api/pets', () => {
       .send({ ...validPet, location });
 
     expect(response.status).toBe(400);
-    expect(response.body.details).toEqual([
-      { field: 'location', code: 'invalid_value' },
-    ]);
+    expect(response.body.details).toContainEqual({ field, code });
     expect(await PetModel.countDocuments()).toBe(0);
   });
 
-  it('stores and returns the location', async () => {
+  it.each([
+    ['empty', [], 'handover', 'too_small'],
+    ['an unknown option', ['home'], 'handover.0', 'invalid_value'],
+    ['a string', 'pickup', 'handover', 'invalid_type'],
+  ])('rejects %s handover', async (_case, handover, field, code) => {
     const owner = await createSignedInAgent();
 
     const response = await owner.agent
       .post('/api/pets')
-      .send({ ...validPet, location: 'nis' });
+      .send({ ...validPet, handover });
 
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual([{ field, code }]);
+    expect(await PetModel.countDocuments()).toBe(0);
+  });
+
+  it('stores the locality as written, with a key derived on the server', async () => {
+    const owner = await createSignedInAgent();
+
+    const response = await owner.agent.post('/api/pets').send({
+      ...validPet,
+      location: {
+        country: 'RS',
+        locality: '  Mrčajevci \n (Čačak) ',
+        // Never accepted from clients.
+        localityKey: 'beograd',
+      },
+    });
+
+    const expected = {
+      country: 'RS',
+      locality: 'Mrčajevci (Čačak)',
+      localityKey: 'mrcajevci-cacak',
+    };
     expect(response.status).toBe(201);
-    expect(response.body.location).toBe('nis');
+    expect(response.body.location).toEqual(expected);
     expect(
       (await request(app).get(`/api/pets/${response.body._id}`)).body.location,
-    ).toBe('nis');
+    ).toEqual(expected);
+  });
+
+  it('accepts XK as a country', async () => {
+    const owner = await createSignedInAgent();
+
+    const response = await owner.agent
+      .post('/api/pets')
+      .send({ ...validPet, location: { country: 'XK', locality: 'Prizren' } });
+
+    expect(response.status).toBe(201);
+    expect(response.body.location.country).toBe('XK');
+  });
+
+  it('stores the handover options once each, in the fixed order', async () => {
+    const owner = await createSignedInAgent();
+
+    const response = await owner.agent.post('/api/pets').send({
+      ...validPet,
+      handover: ['delivery', 'pickup', 'delivery'],
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.handover).toEqual(['pickup', 'delivery']);
+  });
+
+  // Clients released before locations existed send neither field; until
+  // they are gone the API accepts their listings.
+  it('accepts a pet without location and handover from older clients', async () => {
+    const owner = await createSignedInAgent();
+    const {
+      location: _location,
+      handover: _handover,
+      ...oldClientPet
+    } = validPet;
+
+    const response = await owner.agent.post('/api/pets').send(oldClientPet);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ location: null, handover: [] });
+    const stored = await PetModel.collection.findOne({
+      _id: new mongoose.Types.ObjectId(response.body._id),
+    });
+    expect(stored).not.toHaveProperty('location');
+    expect(stored).not.toHaveProperty('handover');
   });
 
   it.each([0, 1, PET_AGE_MAX])('accepts age %s', async (age) => {
@@ -928,12 +1130,17 @@ describe('pet profile facts', () => {
       name: 'Old timer',
       ...defaults,
       location: null,
+      handover: [],
     });
 
     const details = await request(app).get(
       `/api/pets/${list.body.items[0]._id}`,
     );
-    expect(details.body).toMatchObject({ ...defaults, location: null });
+    expect(details.body).toMatchObject({
+      ...defaults,
+      location: null,
+      handover: [],
+    });
   });
 
   it('rejects invalid facts', async () => {
@@ -993,7 +1200,8 @@ describe('PUT /api/pets/:id', () => {
       species: 'other',
       age: 4,
       description: 'An even friendlier dog.',
-      location: 'subotica',
+      location: { country: 'RS', locality: 'Subotica' },
+      handover: ['pickup', 'delivery'],
     });
 
     expect(response.status).toBe(200);
@@ -1004,7 +1212,12 @@ describe('PUT /api/pets/:id', () => {
       species: 'other',
       age: 4,
       description: 'An even friendlier dog.',
-      location: 'subotica',
+      location: {
+        country: 'RS',
+        locality: 'Subotica',
+        localityKey: 'subotica',
+      },
+      handover: ['pickup', 'delivery'],
       status: 'available',
       imageUrl: null,
       images: [],
@@ -1071,7 +1284,7 @@ describe('PUT /api/pets/:id', () => {
     expect(response.body.code).toBe('VALIDATION_FAILED');
     expect(
       response.body.details.map((issue: { field: string }) => issue.field),
-    ).toEqual(['species', 'age', 'description', 'location']);
+    ).toEqual(['species', 'age', 'description']);
   });
 
   it('does not allow status to be updated', async () => {
@@ -1106,25 +1319,108 @@ describe('PUT /api/pets/:id', () => {
     expect(response.body).toEqual({ code: 'INVALID_PET_ID' });
   });
 
-  it('requires a location, also to update a pet listed before locations existed', async () => {
+  // An older client's edit form sends neither field: its update must not
+  // clear what a current client stored.
+  it('keeps the stored location and handover when an update omits them', async () => {
+    const owner = await createSignedInAgent();
+    const petId = await createPetAs(owner, {
+      ...validPet,
+      location: { country: 'RS', locality: 'Čačak' },
+      handover: ['pickup', 'meet'],
+    });
+    const {
+      location: _location,
+      handover: _handover,
+      ...oldClientPet
+    } = validPet;
+
+    const response = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send({ ...oldClientPet, name: 'Renamed' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      name: 'Renamed',
+      location: { country: 'RS', locality: 'Čačak', localityKey: 'cacak' },
+      handover: ['pickup', 'meet'],
+    });
+    const stored = await PetModel.findById(petId).lean();
+    expect(stored?.location).toEqual({
+      country: 'RS',
+      locality: 'Čačak',
+      localityKey: 'cacak',
+    });
+    expect(stored?.handover).toEqual(['pickup', 'meet']);
+  });
+
+  it('replaces the location and recomputes its key', async () => {
     const owner = await createSignedInAgent();
     const petId = await createPetAs(owner);
-    await PetModel.updateOne({ _id: petId }, { $unset: { location: 1 } });
-    const { location: _omitted, ...withoutLocation } = validPet;
 
-    const rejected = await owner.agent
-      .put(`/api/pets/${petId}`)
-      .send(withoutLocation);
-    const accepted = await owner.agent
-      .put(`/api/pets/${petId}`)
-      .send({ ...validPet, location: 'cacak' });
+    const response = await owner.agent.put(`/api/pets/${petId}`).send({
+      ...validPet,
+      location: { country: 'RS', locality: 'Ђурђево', localityKey: 'x' },
+    });
 
-    expect(rejected.status).toBe(400);
-    expect(rejected.body.details).toEqual([
-      { field: 'location', code: 'invalid_value' },
+    expect(response.status).toBe(200);
+    expect(response.body.location).toEqual({
+      country: 'RS',
+      locality: 'Ђурђево',
+      localityKey: 'djurdjevo',
+    });
+  });
+
+  it('updates a pet listed before locations existed, with or without one', async () => {
+    const owner = await createSignedInAgent();
+    const petId = await createPetAs(owner);
+    await PetModel.updateOne(
+      { _id: petId },
+      { $unset: { location: 1, handover: 1 } },
+    );
+    const {
+      location: _location,
+      handover: _handover,
+      ...oldClientPet
+    } = validPet;
+
+    const withoutLocation = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send(oldClientPet);
+    expect(withoutLocation.status).toBe(200);
+    expect(withoutLocation.body).toMatchObject({
+      location: null,
+      handover: [],
+    });
+
+    const withLocation = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send(validPet);
+    expect(withLocation.status).toBe(200);
+    expect(withLocation.body).toMatchObject({
+      location: {
+        country: 'RS',
+        locality: 'Novi Sad',
+        localityKey: 'novi-sad',
+      },
+      handover: ['meet'],
+    });
+  });
+
+  it('rejects an invalid location on update and keeps the stored one', async () => {
+    const owner = await createSignedInAgent();
+    const petId = await createPetAs(owner);
+
+    const response = await owner.agent
+      .put(`/api/pets/${petId}`)
+      .send({ ...validPet, location: { country: 'ZZ', locality: 'Nowhere' } });
+
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual([
+      { field: 'location.country', code: 'invalid_value' },
     ]);
-    expect(accepted.status).toBe(200);
-    expect(accepted.body.location).toBe('cacak');
+    expect((await PetModel.findById(petId).lean())?.location).toMatchObject({
+      locality: 'Novi Sad',
+    });
   });
 
   it('rejects invalid update data', async () => {
@@ -1313,5 +1609,257 @@ describe('DELETE /api/pets/:id', () => {
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ code: 'INVALID_PET_ID' });
+  });
+});
+
+// The string format of an unreleased version, which only development and QA
+// databases can hold. Lean reads return it unchanged, so the API must not.
+describe('pets with an earlier string location', { timeout: 20_000 }, () => {
+  const insertOldFormatPet = async (owner: string) => {
+    const { insertedId } = await PetModel.collection.insertOne({
+      owner: new mongoose.Types.ObjectId(owner),
+      name: 'Old format',
+      species: 'dog',
+      status: 'available',
+      age: 2,
+      description: 'Stored before the location format changed.',
+      location: 'cacak',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    return insertedId.toString();
+  };
+
+  it('returns it as no location everywhere', async () => {
+    const owner = await createSignedInAgent('owner@example.com');
+    const admin = await createSignedInAgent('admin@example.com');
+    await UserModel.updateOne({ _id: admin.userId }, { role: 'admin' });
+    const petId = await insertOldFormatPet(owner.userId);
+    const expected = { _id: petId, location: null, handover: [] };
+
+    expect((await request(app).get('/api/pets')).body.items).toEqual([
+      expect.objectContaining(expected),
+    ]);
+    expect((await request(app).get(`/api/pets/${petId}`)).body).toMatchObject(
+      expected,
+    );
+    expect(
+      (await owner.agent.get('/api/pets/mine')).body.items[0],
+    ).toMatchObject(expected);
+    expect(
+      (await admin.agent.get('/api/admin/pets')).body.items[0],
+    ).toMatchObject(expected);
+  });
+
+  it('is left out of the location filters and suggestions', async () => {
+    const owner = await createSignedInAgent();
+    await insertOldFormatPet(owner.userId);
+
+    const filtered = await request(app).get(
+      '/api/pets?country=RS&locality=cacak',
+    );
+    const countries = await request(app).get('/api/pets/countries');
+    const suggestions = await request(app).get(
+      '/api/pets/localities?country=RS&q=cacak',
+    );
+
+    expect(filtered.body.totalItems).toBe(0);
+    expect(countries.body).toEqual({ items: [] });
+    expect(suggestions.body).toEqual({ items: [] });
+  });
+
+  it('is replaced by an update that sends a location', async () => {
+    const owner = await createSignedInAgent();
+    const petId = await insertOldFormatPet(owner.userId);
+
+    const response = await owner.agent.put(`/api/pets/${petId}`).send({
+      ...validPet,
+      location: { country: 'RS', locality: 'Čačak' },
+    });
+
+    expect(response.status).toBe(200);
+    expect((await PetModel.findById(petId).lean())?.location).toEqual({
+      country: 'RS',
+      locality: 'Čačak',
+      localityKey: 'cacak',
+    });
+  });
+});
+
+describe('GET /api/pets/countries', () => {
+  it('is public, registered before /:id, and lists countries with visible listings once each', async () => {
+    await seedPets([
+      { location: storedLocation('RS', 'Beograd') },
+      { location: storedLocation('RS', 'Niš') },
+      { location: storedLocation('XK', 'Prizren') },
+      { location: storedLocation('DE', 'Berlin') },
+      // Hidden by an admin: its country must not appear.
+      { location: storedLocation('AT', 'Wien'), hiddenAt: new Date() },
+      {},
+    ]);
+
+    const response = await request(app).get('/api/pets/countries');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ items: ['DE', 'RS', 'XK'] });
+  });
+
+  it('includes countries with only adopted pets, like the list', async () => {
+    await seedPets([
+      { location: storedLocation('HR', 'Zagreb'), status: 'adopted' },
+    ]);
+
+    const response = await request(app).get('/api/pets/countries');
+
+    expect(response.body).toEqual({ items: ['HR'] });
+  });
+});
+
+describe('GET /api/pets/localities', () => {
+  const suggest = (query: string) =>
+    request(app).get(`/api/pets/localities?${query}`);
+
+  it('is public and registered before /:id', async () => {
+    const response = await suggest('country=RS&q=no');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ items: [] });
+  });
+
+  it('finds localities by the start of any word, in any spelling', async () => {
+    await seedPets([
+      { location: storedLocation('RS', 'Novi Sad') },
+      { location: storedLocation('RS', 'Sadovo') },
+      { location: storedLocation('RS', 'Čačak') },
+      { location: storedLocation('RS', 'Kosadica') },
+    ]);
+
+    const sad = await suggest('country=RS&q=sad');
+    const cyrillic = await suggest(`country=RS&q=${encodeURIComponent('Чач')}`);
+    const latin = await suggest(`country=RS&q=${encodeURIComponent('čač')}`);
+
+    // "Kosadica" contains "sad" only inside a word, so it doesn't match.
+    expect(sad.body.items).toEqual([
+      { key: 'sadovo', label: 'Sadovo' },
+      { key: 'novi-sad', label: 'Novi Sad' },
+    ]);
+    expect(cyrillic.body.items).toEqual([{ key: 'cacak', label: 'Čačak' }]);
+    expect(latin.body.items).toEqual(cyrillic.body.items);
+  });
+
+  it('lists each key once, with the spelling most listings use', async () => {
+    await seedPets([
+      { location: storedLocation('RS', 'Čačak') },
+      { location: storedLocation('RS', 'Čačak') },
+      { location: storedLocation('RS', 'Cacak') },
+      { location: storedLocation('RS', 'Чачак') },
+    ]);
+
+    const response = await suggest('country=RS&q=ca');
+
+    expect(response.body.items).toEqual([{ key: 'cacak', label: 'Čačak' }]);
+  });
+
+  it('ranks keys starting with the query first, then the most listed', async () => {
+    await seedPets([
+      { location: storedLocation('RS', 'Banja Koviljača') },
+      { location: storedLocation('RS', 'Banja Koviljača') },
+      { location: storedLocation('RS', 'Banja Koviljača') },
+      { location: storedLocation('RS', 'Kovin') },
+      { location: storedLocation('RS', 'Kovilj') },
+      { location: storedLocation('RS', 'Kovilj') },
+    ]);
+
+    const response = await suggest('country=RS&q=kov');
+
+    expect(
+      response.body.items.map(({ label }: { label: string }) => label),
+    ).toEqual(['Kovilj', 'Kovin', 'Banja Koviljača']);
+  });
+
+  it('returns at most 10, and still finds a rare locality by typing more', async () => {
+    const popular = Array.from({ length: 12 }, (_, index) => ({
+      location: storedLocation('RS', `Selo ${String.fromCharCode(65 + index)}`),
+    }));
+    await seedPets([
+      ...popular,
+      ...popular,
+      { location: storedLocation('RS', 'Selo Retko') },
+    ]);
+
+    const broad = await suggest('country=RS&q=selo');
+    const narrow = await suggest('country=RS&q=selo-re');
+
+    expect(broad.body.items).toHaveLength(10);
+    expect(broad.body.items).not.toContainEqual(
+      expect.objectContaining({ label: 'Selo Retko' }),
+    );
+    expect(narrow.body.items).toEqual([
+      { key: 'selo-retko', label: 'Selo Retko' },
+    ]);
+  });
+
+  it('only searches the given country and visible listings', async () => {
+    await seedPets([
+      { location: storedLocation('ME', 'Bar') },
+      { location: storedLocation('RS', 'Barajevo'), hiddenAt: new Date() },
+      { location: storedLocation('RS', 'Bački Jarak') },
+    ]);
+
+    const response = await suggest('country=RS&q=ba');
+
+    expect(response.body.items).toEqual([
+      { key: 'backi-jarak', label: 'Bački Jarak' },
+    ]);
+  });
+
+  it('matches the query literally, not as a pattern', async () => {
+    await seedPets([{ location: storedLocation('RS', 'Novi Sad') }]);
+
+    const response = await suggest(`country=RS&q=${encodeURIComponent('.*')}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.items).toEqual([]);
+  });
+
+  it('returns nothing for a query without letters or digits', async () => {
+    await seedPets([{ location: storedLocation('RS', 'Novi Sad') }]);
+
+    const response = await suggest('country=RS&q=---');
+
+    expect(response.status).toBe(200);
+    expect(response.body.items).toEqual([]);
+  });
+
+  it.each([
+    ['q=no', 'country', 'invalid_value'],
+    ['country=XX&q=no', 'country', 'invalid_value'],
+    ['country=RS', 'q', 'invalid_type'],
+    [`country=RS&q=${'a'.repeat(81)}`, 'q', 'too_big'],
+    ['country=RS&q=no&q=ni', 'q', 'invalid_type'],
+  ])('rejects %s', async (query, field, code) => {
+    const response = await suggest(query);
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+    expect(response.body.details).toContainEqual({ field, code });
+  });
+
+  it('is rate-limited per IP address', async () => {
+    for (let index = 0; index < LOCALITY_SEARCHES_PER_IP; index += 1) {
+      const response = await suggest('country=RS&q=no');
+
+      if (response.status !== 200) {
+        throw new Error(`Request ${index + 1} got ${response.status}`);
+      }
+    }
+
+    const blocked = await suggest('country=RS&q=no');
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual({ code: 'RATE_LIMITED' });
+    // Other reads have no such limit.
+    expect((await request(app).get('/api/pets/countries')).status).toBe(200);
   });
 });

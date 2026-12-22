@@ -15,7 +15,7 @@ import { USER_WRITE_LIMITS, WRITES_PER_IP } from './rate-limit';
 const validPet = {
   name: 'Milo',
   species: 'dog',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
   age: 3,
   description: 'A friendly dog.',
 };
