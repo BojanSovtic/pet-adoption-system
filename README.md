@@ -48,6 +48,7 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 - Email confirmation: new accounts confirm their address through a single-use link before they can list a pet, apply or send messages.
 - An account menu with My pets, Add a pet, Applications, Messages and My profile.
 - A privacy notice (`/privacy`) describing what is stored, who sees it, the one session cookie and how to ask for a copy or deletion.
+- Public About (`/about`), Terms of use (`/terms`) and Contact (`/contact`) pages, linked from the footer.
 - Public member profiles (visible to signed-in users) that show only the name, join date and currently listed pets.
 
 ### Listing pets

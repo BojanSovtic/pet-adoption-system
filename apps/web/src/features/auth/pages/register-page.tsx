@@ -161,6 +161,16 @@ const RegisterPage = () => {
           </Link>
         </p>
 
+        <p id="register-terms" className="text-sm text-muted-foreground">
+          {t('register.termsNote')}{' '}
+          <Link
+            to="/terms"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            {t('info:links.terms')}
+          </Link>
+        </p>
+
         {errorMessage && (
           <p role="alert" className="text-sm text-destructive">
             {errorMessage}
@@ -170,7 +180,7 @@ const RegisterPage = () => {
         <Button
           type="submit"
           disabled={mutation.isPending}
-          aria-describedby="register-privacy"
+          aria-describedby="register-privacy register-terms"
         >
           {mutation.isPending ? t('register.submitting') : t('register.submit')}
         </Button>

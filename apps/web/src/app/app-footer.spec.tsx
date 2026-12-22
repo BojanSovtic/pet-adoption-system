@@ -42,4 +42,26 @@ describe('AppFooter', () => {
       ).toBe('/privacy');
     },
   );
+
+  it.each([
+    ['en', ['About', 'Terms of use', 'Contact']],
+    ['sr', ['O projektu', 'Uslovi korišćenja', 'Kontakt']],
+  ])(
+    'links to the about, terms and contact pages in %s',
+    async (lng, [about, terms, contact]) => {
+      await act(() => i18n.changeLanguage(lng));
+      render(
+        <MemoryRouter>
+          <AppFooter />
+        </MemoryRouter>,
+      );
+
+      const href = (name: string) =>
+        screen.getByRole('link', { name }).getAttribute('href');
+
+      expect(href(about)).toBe('/about');
+      expect(href(terms)).toBe('/terms');
+      expect(href(contact)).toBe('/contact');
+    },
+  );
 });

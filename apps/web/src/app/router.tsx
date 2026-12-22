@@ -5,10 +5,13 @@ import {
   type RouteObject,
 } from 'react-router-dom';
 
+import { AboutPage } from './about-page';
 import { AppShell } from './app-shell';
+import { ContactPage } from './contact-page';
 import { NotFoundPage } from './not-found-page';
 import { PrivacyPage } from './privacy-page';
 import { RouteErrorPage } from './route-error-page';
+import { TermsPage } from './terms-page';
 import { AdminLayout } from '../features/admin/components/admin-layout';
 import { AdminApplicationsPage } from '../features/admin/pages/admin-applications-page';
 import { AdminAuditPage } from '../features/admin/pages/admin-audit-page';
@@ -88,7 +91,10 @@ export const routes: RouteObject[] = [
           { path: '/register', element: <RegisterPage /> },
           // The link in the confirmation email (the API builds it).
           { path: '/verify-email', element: <VerifyEmailPage /> },
+          { path: '/about', element: <AboutPage /> },
+          { path: '/terms', element: <TermsPage /> },
           { path: '/privacy', element: <PrivacyPage /> },
+          { path: '/contact', element: <ContactPage /> },
           {
             path: '*',
             element: <NotFoundPage />,
