@@ -1,0 +1,169 @@
+{
+  "links": {
+    "about": "About",
+    "terms": "Terms of use",
+    "contact": "Contact"
+  },
+  "about": {
+    "title": "About Pet Adoption",
+    "intro": "Pet Adoption is a demo web application where people list pets that need a new home and other people apply to adopt them.",
+    "browseLink": "Browse the pets",
+    "sourceLink": "Source code on GitHub",
+    "sections": {
+      "whatItIs": {
+        "title": "What this is",
+        "paragraphs": [
+          "An independent portfolio project, built and run by one developer, Bojan Sovtić, to show a complete web application: a React and TypeScript front end, an Express API and a MongoDB database.",
+          "It is not an animal shelter, a rescue organisation or an official adoption service, and it isn't connected to any of them. No real adoptions are arranged here. Listings are sample data or posts by people trying the demo, so don't rely on them to find or rehome a real pet."
+        ]
+      },
+      "audience": {
+        "title": "Who it's for",
+        "paragraphs": [
+          "Anyone curious how an adoption platform can work: people who want to try listing a pet or applying for one, and developers or recruiters looking at the project."
+        ]
+      },
+      "howItWorks": {
+        "title": "How it works",
+        "items": [
+          {
+            "term": "Browse",
+            "text": "anyone can search and filter the listings, open a pet's page and compare up to 3 pets side by side, without an account."
+          },
+          {
+            "term": "Create an account",
+            "text": "register with a name and an email address, then confirm the address through the link the site emails you. A confirmed address is needed to list a pet, apply, send messages or report a problem."
+          },
+          {
+            "term": "For pet owners",
+            "text": "list a pet with its details and up to 5 photos, read the applications you receive, accept one applicant or reject applications with a reason, and answer messages about your pets."
+          },
+          {
+            "term": "For adopters",
+            "text": "apply for a pet with a short message, follow your application's status, withdraw it while it is pending, and message a pet's owner."
+          },
+          {
+            "term": "After an adoption",
+            "text": "once an application is accepted, the owner and the adopter can rate each other once."
+          },
+          {
+            "term": "Keeping it safe",
+            "text": "members can report listings and other members to the administrators, who can hide listings and suspend accounts."
+          }
+        ]
+      },
+      "project": {
+        "title": "More about the project",
+        "paragraphs": [
+          "The code is public, and the pages below explain the rules, how personal data is handled and how to get in touch."
+        ]
+      }
+    }
+  },
+  "terms": {
+    "title": "Terms of use",
+    "updated": "Last updated: 22 December 2026",
+    "intro": "These terms explain how this site may be used. They are written in plain language for a demo project; they are not a professionally reviewed legal document.",
+    "sections": {
+      "demo": {
+        "title": "A demo, not an adoption service",
+        "paragraphs": [
+          "Pet Adoption is a portfolio demo run by a private individual (see About). No real adoptions are arranged here, and members, listings and pets are not verified. Don't use the site to give away, find, buy or sell a real animal."
+        ]
+      },
+      "account": {
+        "title": "Your account",
+        "items": [
+          "Register with an email address you can access. Your name can be any name you like, but don't pretend to be another real person or an organisation.",
+          "Keep your password to yourself. You are responsible for what is done with your account.",
+          "Don't use another person's account, and don't create accounts automatically or in bulk."
+        ]
+      },
+      "content": {
+        "title": "What you post",
+        "paragraphs": [
+          "You are responsible for the listings, photos, applications, messages, ratings and reports you post. Post only photos and information that you have the right to share, and don't include other people's personal data or sensitive information.",
+          "You keep whatever rights you have in what you post. By posting it, you allow the site to store it, re-encode photos and show it to others as described in the privacy notice, for as long as it stays on the site."
+        ]
+      },
+      "conduct": {
+        "title": "Not allowed",
+        "items": [
+          "Fake, fraudulent or misleading listings, and asking anyone for money, payment or a deposit.",
+          "Harassment, threats, hate speech or abusive messages, applications or ratings.",
+          "Spam and advertising.",
+          "Illegal, sexual or violent content, or content that encourages harm to animals.",
+          "Using other members' details, such as an applicant's email address, for anything other than the adoption they were shared for.",
+          "Trying to break, overload or get around the site's security or limits, including automated scraping."
+        ]
+      },
+      "moderation": {
+        "title": "Moderation",
+        "paragraphs": [
+          "Administrators can hide listings and suspend accounts that break these terms, and the operator can remove content that breaks them. The site isn't monitored all the time, so problems may be missed: please report them with Report listing or Report member, or as described on the Contact page."
+        ]
+      },
+      "availability": {
+        "title": "Availability",
+        "paragraphs": [
+          "The site runs on free hosting plans. It can be slow to start, unavailable, changed or shut down at any time without notice, and content you post may be lost. Keep your own copy of anything important."
+        ]
+      },
+      "noGuarantees": {
+        "title": "No guarantees",
+        "paragraphs": [
+          "The site is offered as it is, without any promise that it is accurate, secure, error-free or available. The operator doesn't check what members post and isn't a party to anything members agree between themselves. Nothing in these terms takes away rights you have under the law."
+        ]
+      },
+      "leaving": {
+        "title": "Leaving the site",
+        "paragraphs": [
+          "You can stop using the site at any time. The site doesn't yet let you delete your account yourself; the privacy notice explains how to ask for it."
+        ]
+      },
+      "changes": {
+        "title": "Changes to these terms",
+        "paragraphs": [
+          "If these terms change, the date at the top of the page changes with them."
+        ]
+      }
+    }
+  },
+  "contact": {
+    "title": "Contact and feedback",
+    "intro": "Found a bug, a wrong or inappropriate listing, or have a question about your data? Here is how to reach the person who runs the site.",
+    "issuesLink": "Open an issue on GitHub",
+    "sections": {
+      "reports": {
+        "title": "Inappropriate listings or members",
+        "paragraphs": [
+          "If you are signed in with a confirmed email address, use Report listing on the pet's page or Report member on the member's profile. Reports go to the administrators, and the reported member isn't notified. Messages and ratings can't be reported in the app yet: email the address below instead."
+        ]
+      },
+      "bugs": {
+        "title": "Bugs and suggestions",
+        "paragraphs": [
+          "Open an issue in the project's GitHub repository (you need a GitHub account). Issues are public, so don't include personal data, passwords or screenshots that show other members' details."
+        ]
+      },
+      "privacy": {
+        "title": "Privacy requests",
+        "paragraphs": [
+          "To ask for a copy of your data, a correction or the deletion of your account, email the address below, preferably from your account's email address. The privacy notice explains what is stored and what deletion removes."
+        ]
+      },
+      "email": {
+        "title": "Email",
+        "paragraphs": [
+          "For anything else, or anything you'd rather not post publicly. This is a one-person project, so replies may take a while."
+        ]
+      },
+      "emergencies": {
+        "title": "Emergencies",
+        "paragraphs": [
+          "This site can't help in an emergency involving an animal or a person. Contact a vet, a local animal shelter or the emergency services."
+        ]
+      }
+    }
+  }
+}

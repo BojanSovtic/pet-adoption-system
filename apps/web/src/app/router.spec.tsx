@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { User } from '@pet-adoption/models';
@@ -88,6 +94,35 @@ describe('routes', () => {
       screen.getByRole('link', { name: 'Back to pets' }).getAttribute('href'),
     ).toBe('/pets');
   });
+
+  it.each([
+    ['/about', 'About Pet Adoption'],
+    ['/terms', 'Terms of use'],
+    ['/privacy', 'Privacy notice'],
+    ['/contact', 'Contact and feedback'],
+  ])(
+    'opens %s directly for a signed-out visitor, with the footer links',
+    async (path, title) => {
+      const router = renderAt(path);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: title }),
+      ).toBeTruthy();
+      expect(router.state.location.pathname).toBe(path);
+
+      const footerNav = screen.getByRole('navigation', {
+        name: 'Site information',
+      });
+      fireEvent.click(within(footerNav).getByRole('link', { name: 'About' }));
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'About Pet Adoption',
+        }),
+      ).toBeTruthy();
+      expect(router.state.location.pathname).toBe('/about');
+    },
+  );
 
   it.each([
     ['leaves a signed-in-only page for sign-in', '/applications', '/login'],

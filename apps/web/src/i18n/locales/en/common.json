@@ -103,7 +103,8 @@
   "closeNotification": "Close notification",
   "footer": {
     "demoNotice": "This is a demo portfolio project, not a real adoption service. Please don't enter real personal data.",
-    "sourceCode": "Source code on GitHub"
+    "sourceCode": "Source code on GitHub",
+    "navLabel": "Site information"
   },
   "language": {
     "label": "Language"
