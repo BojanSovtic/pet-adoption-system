@@ -62,16 +62,25 @@ The same user can be an owner of some pets and an applicant for others.
 ## Browsing and searching pets
 
 - Anyone can see the list of pets and each pet's details, without an account.
-- Each pet has a name, species (dog, cat, rabbit, bird, rodent or other), age in whole years (0 to 100; the limit only catches typos, since some birds and tortoises live for decades), a description, a location, optional photos and an adoption status.
-- The location is one of 25 larger Serbian cities (Belgrade, Novi Sad, Niš, Kragujevac and others), chosen from a list; owners elsewhere choose the nearest city. It is required when posting or editing a pet. Pets posted before locations existed have none: their cards and pages simply leave it out, and the owner must choose a city the next time they edit the pet.
+- Each pet has a name, species (dog, cat, rabbit, bird, rodent or other), age in whole years (0 to 100; the limit only catches typos, since some birds and tortoises live for decades), a description, a location, handover options, optional photos and an adoption status.
+- The location is a country and a locality:
+  - the country is chosen from every ISO 3166-1 country plus Kosovo (XK), named in the interface language (Serbian in the Latin script), with none preselected;
+  - the locality is typed by the owner: a town, village or neighbourhood, 2–80 characters with at least one letter, stored and shown as written (outer spaces removed, inner runs of spaces collapsed). The hint asks for no street address and suggests adding the municipality to a common place name ("Kovilj, Novi Sad"). Text with a digit or a street word ("ulica", "street", …) shows a warning, but can still be saved. Suggestions from existing listings in the chosen country appear while typing; any text is accepted.
+  - There are no maps, coordinates or geocoding, and the site doesn't check that the place exists. Places with the same name in one country can't be told apart unless the owner adds the municipality.
+- Each pet has one or more handover options, none preselected:
+  - **pickup:** the adopter collects the pet in the listed locality, at a safe meeting place they agree on;
+  - **meet:** owner and adopter meet at a public place nearby;
+  - **delivery:** the owner brings the pet to the adopter's area, to a public meeting place. It is only shown on the card and the pet page, and never makes the pet match another locality in the filters.
+  - The form and the pet page say to agree on the time and a public meeting place in messages, and never to share a home address. Handover is never at someone's home, and there are no public pickup instructions.
+- Country, locality and at least one handover option are required when posting or editing a pet in the app. Pets posted before they existed have none: their cards and pages leave them out, they never match the country or locality filter, and the owner must fill them in the next time they edit the pet.
 - Pets also have profile facts that help adopters judge whether a pet suits their home. Each one may be left as "not sure" (unknown), and pets posted before these facts existed show them as unknown:
   - sex (male, female or unknown) and an optional breed or type (free text, up to 60 characters);
   - whether the pet gets along with children, dogs and cats (yes, no or unknown, for each);
   - how long it is comfortable being left alone (up to about 2 hours, up to about 5 hours, a full working day, or unknown).
-- Pet cards show the sex, the confirmed "good with" answers, the city and the date the pet was listed. The pet page shows all profile facts, the city and the listing date.
+- Pet cards show the sex, the confirmed "good with" answers, the locality and country ("Beograd, Serbia"), "Can bring to you" when the owner offers delivery, and the date the pet was listed. The pet page shows all profile facts, the place, the country, the handover options with the meeting-place reminder, and the listing date.
 - The list can be:
   - searched by pet name,
-  - filtered by species, by status and by city (an exact match; pets without a location never match),
+  - filtered by species, by status, by country (only countries with visible listings are offered; a country from a shared link stays selected even without listings) and, once a country is chosen, by locality. The locality filter takes any typed text, with suggestions from existing listings, and matches the whole place name regardless of case, Latin diacritics, Serbian Cyrillic or Latin script, spacing and punctuation: "Чачак", "Čačak" and "cacak" find the same pets, while "Novi" doesn't find "Novi Sad". Removing or changing the country clears the locality. Pets without a location never match,
   - under **More filters** (collapsed unless the address already uses them): filtered by sex, by "gets along with" children, dogs and/or cats, by an age range (minimum and/or maximum, in whole years) and by how long the pet can stay home alone (at least about 2 hours, about 5 hours, or a full working day),
   - sorted by listing date (newest or oldest first, newest is the default), by name (A–Z or Z–A) or by age (youngest or oldest first); pets with the same name or age show the newest listing first,
   - paged, 12 pets per page. Moving to another page starts at the top of the results.
@@ -221,7 +230,7 @@ Not supported today:
 - Public profiles show only the name, join date, ratings and listed pets; there is no bio or other profile information.
 - An accepted adoption cannot be undone, and a rejected applicant cannot reapply for the same pet.
 - The application lists cannot be searched. The owner's list can only be narrowed to pending applications; the applicant's list has no filter.
-- Search covers pet names only; breed can be entered but isn't searchable, location is a city from a fixed list (no distance or radius search, no maps), and there is no size field.
+- Search covers pet names only; breed can be entered but isn't searchable, location is a country plus a typed locality (no distance or radius search, nearby places or maps), and there is no size field.
 - Pets created before ownership was introduced have no owner: they are visible, but nobody can edit, delete or apply for them.
 - A fresh installation starts empty. Optional demo data can be created with `pnpm dev:seed` or `pnpm qa:seed` (see the README).
 

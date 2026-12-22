@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
@@ -163,6 +163,32 @@ const toPetInput = ({
   compatibility: { children, dogs, cats },
 });
 
+/**
+ * The API reports location issues on its nested fields ("location.locality");
+ * the form's controls are flat. Renamed so the issue shows on, and focuses,
+ * the control the user can fix, instead of only the form's general message.
+ * A missing location object as a whole goes to the country, the first of
+ * the two controls.
+ */
+const toFormFieldError = (error: Error | null): Error | null => {
+  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_FAILED') {
+    return error;
+  }
+
+  return new ApiError(
+    error.status,
+    error.code,
+    error.details.map((issue) => ({
+      ...issue,
+      field: issue.field.startsWith('location.locality')
+        ? 'locality'
+        : issue.field.startsWith('location')
+          ? 'country'
+          : issue.field,
+    })),
+  );
+};
+
 // Words that suggest a street address rather than a town or neighbourhood.
 const STREET_WORDS = new Set([
   'ulica',
@@ -322,10 +348,16 @@ const PetFormPage = () => {
     },
   });
 
+  const formServerError = useMemo(
+    () => toFormFieldError(mutation.error),
+    [mutation.error],
+  );
+
   const validation = useFormValidation({
     schema: petFormSchema,
     values,
-    serverError: mutation.error,
+    // Memoized: a new error object would count as a new server error.
+    serverError: formServerError,
     translate: (key) => t(key),
   });
   const { reset: resetValidation } = validation;

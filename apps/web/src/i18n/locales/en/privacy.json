@@ -1,6 +1,6 @@
 {
   "title": "Privacy notice",
-  "updated": "Last updated: 10 December 2026",
+  "updated": "Last updated: 22 December 2026",
   "intro": "This page explains what personal data this site stores, why, who can see it and how to contact the person who runs it. It describes how the application actually works; it is not a legal certification.",
   "link": "Privacy notice",
   "sections": {
@@ -32,7 +32,7 @@
         },
         {
           "term": "Pets you list",
-          "text": "the details you enter (name, species, age, description, breed, sex, city, compatibility and time alone) and photos. Photos are re-encoded when you upload them, which removes embedded information such as the camera's location (GPS)."
+          "text": "the details you enter (name, species, age, description, breed, sex, country, town or village, how the pet can be handed over, compatibility and time alone) and photos. Enter only a town, village or neighbourhood, never a street or home address: the handover takes place at a public meeting place you agree on in messages. Photos are re-encoded when you upload them, which removes embedded information such as the camera's location (GPS)."
         },
         {
           "term": "Adoption applications",
@@ -73,7 +73,7 @@
       "items": [
         {
           "term": "Everyone, including visitors who aren't signed in",
-          "text": "pet listings with their details and photos."
+          "text": "pet listings with their details and photos, including the country, the town or village and the handover options (pickup, meeting nearby or delivery)."
         },
         {
           "term": "Signed-in members",

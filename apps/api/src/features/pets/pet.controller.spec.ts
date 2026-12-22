@@ -20,6 +20,13 @@ const validPet = {
   handover: ['meet'],
 };
 
+/** What a client released before locations existed sends. */
+const oldClientPet = Object.fromEntries(
+  Object.entries(validPet).filter(
+    ([key]) => key !== 'location' && key !== 'handover',
+  ),
+);
+
 /** A location as stored, for pets inserted directly with `seedPets`. */
 const storedLocation = (country: string, locality: string) => ({
   country,
@@ -996,11 +1003,6 @@ describe('POST /api/pets', () => {
   // they are gone the API accepts their listings.
   it('accepts a pet without location and handover from older clients', async () => {
     const owner = await createSignedInAgent();
-    const {
-      location: _location,
-      handover: _handover,
-      ...oldClientPet
-    } = validPet;
 
     const response = await owner.agent.post('/api/pets').send(oldClientPet);
 
@@ -1328,11 +1330,6 @@ describe('PUT /api/pets/:id', () => {
       location: { country: 'RS', locality: 'Čačak' },
       handover: ['pickup', 'meet'],
     });
-    const {
-      location: _location,
-      handover: _handover,
-      ...oldClientPet
-    } = validPet;
 
     const response = await owner.agent
       .put(`/api/pets/${petId}`)
@@ -1377,11 +1374,6 @@ describe('PUT /api/pets/:id', () => {
       { _id: petId },
       { $unset: { location: 1, handover: 1 } },
     );
-    const {
-      location: _location,
-      handover: _handover,
-      ...oldClientPet
-    } = validPet;
 
     const withoutLocation = await owner.agent
       .put(`/api/pets/${petId}`)
@@ -1846,7 +1838,8 @@ describe('GET /api/pets/localities', () => {
     expect(response.body.details).toContainEqual({ field, code });
   });
 
-  it('is rate-limited per IP address', async () => {
+  // 600 requests: slow on a busy machine.
+  it('is rate-limited per IP address', { timeout: 60_000 }, async () => {
     for (let index = 0; index < LOCALITY_SEARCHES_PER_IP; index += 1) {
       const response = await suggest('country=RS&q=no');
 

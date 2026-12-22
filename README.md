@@ -37,8 +37,8 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 
 ### Browsing (no account needed)
 
-- Paginated pet list with name search, species, status and city filters, collapsible profile filters (sex, good with children/dogs/cats, age range, time alone) shown as removable chips, and sorting by listing date, name or age in either direction. The search state lives in the URL, so the Back button and shared links keep it.
-- Pet pages with a photo gallery and profile facts: species, age, sex, breed, how the pet gets along with children, dogs and cats, and how long it can be left alone.
+- Paginated pet list with name search, species, status, country and locality filters (the locality matches any spelling: case, diacritics and Serbian Cyrillic or Latin), collapsible profile filters (sex, good with children/dogs/cats, age range, time alone) shown as removable chips, and sorting by listing date, name or age in either direction. The search state lives in the URL, so the Back button and shared links keep it.
+- Pet pages with a photo gallery and profile facts: species, age, sex, breed, how the pet gets along with children, dogs and cats, how long it can be left alone, where it is (country and town, village or neighbourhood, never an address) and how it can be handed over (pickup, meeting nearby or delivery, always at a public meeting place).
 - A comparison of up to 3 pets side by side. Pets are picked from the list or their pages into a bar at the bottom of the page; the comparison itself has its own link, so it can be shared or reloaded.
 - English and Serbian interface, switchable from the header.
 

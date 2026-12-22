@@ -801,6 +801,33 @@ describe('PetFormPage', () => {
     );
   });
 
+  it.each([
+    ['location.locality', 'Town, village or neighbourhood'],
+    ['location.country', 'Country'],
+  ])(
+    'shows and focuses the API rejecting %s on its own field',
+    async (field, label) => {
+      vi.mocked(updatePet).mockRejectedValue(
+        new ApiError(400, 'VALIDATION_FAILED', [{ field, code: 'too_small' }]),
+      );
+      renderAt('/pets/pet-1/edit', owner);
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Save changes' }),
+      );
+
+      const control = screen.getByLabelText(label);
+      expect(
+        await screen.findByText('This value is too short or too small.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Some fields are invalid. Please check the form.'),
+      ).toBeTruthy();
+      await waitFor(() => expect(document.activeElement).toBe(control));
+      expect(control.getAttribute('aria-invalid')).toBe('true');
+    },
+  );
+
   it('keeps the list state through edit and save, for "Back to pets"', async () => {
     vi.mocked(getPet).mockResolvedValue(pet);
     vi.mocked(updatePet).mockResolvedValue(pet);
