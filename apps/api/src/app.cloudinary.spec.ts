@@ -107,6 +107,7 @@ const createPetWithPhotos = async () => {
     name: 'Milo',
     species: 'dog',
     location: { country: 'RS', locality: 'Beograd' },
+    handover: ['meet'],
     age: 3,
     description: 'A friendly dog.',
   });
@@ -179,6 +180,7 @@ describe('app with Cloudinary storage', { timeout: 20_000 }, () => {
       name: 'Milo',
       species: 'dog',
       location: { country: 'RS', locality: 'Beograd' },
+      handover: ['meet'],
       age: 3,
       description: 'A friendly dog.',
     });

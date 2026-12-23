@@ -72,7 +72,7 @@ The same user can be an owner of some pets and an applicant for others.
   - **meet:** owner and adopter meet at a public place nearby;
   - **delivery:** the owner brings the pet to the adopter's area, to a public meeting place. It is only shown on the card and the pet page, and never makes the pet match another locality in the filters.
   - The form and the pet page say to agree on the time and a public meeting place in messages, and never to share a home address. Handover is never at someone's home, and there are no public pickup instructions.
-- Country, locality and at least one handover option are required when posting or editing a pet in the app. Pets posted before they existed have none: their cards and pages leave them out, they never match the country or locality filter, and the owner must fill them in the next time they edit the pet.
+- Country, locality and at least one handover option are required when posting or editing a pet (the API refuses a listing without them). Pets posted before they existed have none: their cards and pages leave them out, they never match the country or locality filter, and the owner must fill them in the next time they edit the pet.
 - Pets also have profile facts that help adopters judge whether a pet suits their home. Each one may be left as "not sure" (unknown), and pets posted before these facts existed show them as unknown:
   - sex (male, female or unknown) and an optional breed or type (free text, up to 60 characters);
   - whether the pet gets along with children, dogs and cats (yes, no or unknown, for each);

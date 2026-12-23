@@ -144,20 +144,15 @@ export type Pet = PetProfile & {
 /**
  * The photo is not part of this input; it has its own endpoint. Profile facts
  * are optional (older clients don't send them); omitted ones are stored as
- * their DEFAULT_PET_PROFILE value.
- *
- * `location` and `handover` are optional only while clients released before
- * them may still be open: the API accepts their requests, and an update that
- * omits either keeps the stored value. Current clients always send both; the
- * API will require them again once old clients are gone.
+ * their DEFAULT_PET_PROFILE value. `location` and `handover` are required.
  */
 export type CreatePetInput = {
   name: string;
   species: PetSpecies;
   age: number;
   description: string;
-  location?: PetLocationInput;
-  handover?: PetHandoverOption[];
+  location: PetLocationInput;
+  handover: PetHandoverOption[];
   sex?: PetSex;
   breed?: string;
   compatibility?: Partial<PetCompatibility>;
@@ -166,8 +161,7 @@ export type CreatePetInput = {
 
 /**
  * `PUT` replaces every client-editable field, so it takes the same input as
- * create: an omitted profile fact is reset to its default (an omitted
- * `location` or `handover` is kept, see CreatePetInput). Photos, `status`
+ * create: an omitted profile fact is reset to its default. Photos, `status`
  * and timestamps are server-managed and never part of the input.
  */
 export type UpdatePetInput = CreatePetInput;

@@ -75,10 +75,8 @@ export const createPetSchema = z.object({
   species: z.enum(PET_SPECIES),
   age: z.number().int().min(0).max(PET_AGE_MAX),
   description: z.string().trim().min(1).max(PET_DESCRIPTION_MAX_LENGTH),
-  // Optional only for clients released before them (see CreatePetInput);
-  // the service keeps the stored values when an update omits them.
-  location: petLocationInput.optional(),
-  handover: handoverOptions.optional(),
+  location: petLocationInput,
+  handover: handoverOptions,
   sex: z.enum(PET_SEXES).default(DEFAULT_PET_PROFILE.sex),
   breed: z
     .string()

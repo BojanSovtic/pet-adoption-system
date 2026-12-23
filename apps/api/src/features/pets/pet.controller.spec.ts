@@ -851,6 +851,8 @@ describe('POST /api/pets', () => {
       species: 'dragon',
       age: -5,
       description: '',
+      location: validPet.location,
+      handover: validPet.handover,
     });
 
     expect(response.status).toBe(400);
@@ -999,20 +1001,18 @@ describe('POST /api/pets', () => {
     expect(response.body.handover).toEqual(['pickup', 'delivery']);
   });
 
-  // Clients released before locations existed send neither field; until
-  // they are gone the API accepts their listings.
-  it('accepts a pet without location and handover from older clients', async () => {
+  it('rejects a pet without location and handover', async () => {
     const owner = await createSignedInAgent();
 
     const response = await owner.agent.post('/api/pets').send(oldClientPet);
 
-    expect(response.status).toBe(201);
-    expect(response.body).toMatchObject({ location: null, handover: [] });
-    const stored = await PetModel.collection.findOne({
-      _id: new mongoose.Types.ObjectId(response.body._id),
-    });
-    expect(stored).not.toHaveProperty('location');
-    expect(stored).not.toHaveProperty('handover');
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+    expect(response.body.details).toEqual([
+      { field: 'location', code: 'invalid_type' },
+      { field: 'handover', code: 'invalid_type' },
+    ]);
+    expect(await PetModel.countDocuments()).toBe(0);
   });
 
   it.each([0, 1, PET_AGE_MAX])('accepts age %s', async (age) => {
@@ -1286,7 +1286,7 @@ describe('PUT /api/pets/:id', () => {
     expect(response.body.code).toBe('VALIDATION_FAILED');
     expect(
       response.body.details.map((issue: { field: string }) => issue.field),
-    ).toEqual(['species', 'age', 'description']);
+    ).toEqual(['species', 'age', 'description', 'location', 'handover']);
   });
 
   it('does not allow status to be updated', async () => {
@@ -1321,9 +1321,7 @@ describe('PUT /api/pets/:id', () => {
     expect(response.body).toEqual({ code: 'INVALID_PET_ID' });
   });
 
-  // An older client's edit form sends neither field: its update must not
-  // clear what a current client stored.
-  it('keeps the stored location and handover when an update omits them', async () => {
+  it('rejects an update without location and handover and keeps the pet', async () => {
     const owner = await createSignedInAgent();
     const petId = await createPetAs(owner, {
       ...validPet,
@@ -1335,13 +1333,10 @@ describe('PUT /api/pets/:id', () => {
       .put(`/api/pets/${petId}`)
       .send({ ...oldClientPet, name: 'Renamed' });
 
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({
-      name: 'Renamed',
-      location: { country: 'RS', locality: 'Čačak', localityKey: 'cacak' },
-      handover: ['pickup', 'meet'],
-    });
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('VALIDATION_FAILED');
     const stored = await PetModel.findById(petId).lean();
+    expect(stored?.name).toBe('Milo');
     expect(stored?.location).toEqual({
       country: 'RS',
       locality: 'Čačak',
@@ -1367,7 +1362,7 @@ describe('PUT /api/pets/:id', () => {
     });
   });
 
-  it('updates a pet listed before locations existed, with or without one', async () => {
+  it('updates a pet listed before locations existed only with a location', async () => {
     const owner = await createSignedInAgent();
     const petId = await createPetAs(owner);
     await PetModel.updateOne(
@@ -1378,11 +1373,8 @@ describe('PUT /api/pets/:id', () => {
     const withoutLocation = await owner.agent
       .put(`/api/pets/${petId}`)
       .send(oldClientPet);
-    expect(withoutLocation.status).toBe(200);
-    expect(withoutLocation.body).toMatchObject({
-      location: null,
-      handover: [],
-    });
+    expect(withoutLocation.status).toBe(400);
+    expect(withoutLocation.body.code).toBe('VALIDATION_FAILED');
 
     const withLocation = await owner.agent
       .put(`/api/pets/${petId}`)
@@ -1668,6 +1660,7 @@ describe('pets with an earlier string location', { timeout: 20_000 }, () => {
     const response = await owner.agent.put(`/api/pets/${petId}`).send({
       ...validPet,
       location: { country: 'RS', locality: 'Čačak' },
+      handover: ['meet'],
     });
 
     expect(response.status).toBe(200);
