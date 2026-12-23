@@ -79,6 +79,31 @@ describe('parsePetListParams', () => {
     );
   });
 
+  it.each(['-', '...', ' ?! '])(
+    'ignores a locality with no letters or digits (%j), which the API would refuse',
+    (locality) => {
+      const params = parse(
+        `country=RS&locality=${encodeURIComponent(locality)}`,
+      );
+
+      expect(params).toEqual({ ...defaults, country: 'RS' });
+      expect(toPetListQuery(params).locality).toBeUndefined();
+      expect(getActiveFilters(params, (code) => code)).toHaveLength(1);
+    },
+  );
+
+  it.each(['Niš', 'Ниш', '12', 'Novi Sad'])(
+    'keeps a locality with letters or digits (%j)',
+    (locality) => {
+      const params = parse(
+        `country=RS&locality=${encodeURIComponent(locality)}`,
+      );
+
+      expect(params.locality).toBe(locality);
+      expect(toPetListQuery(params)).toMatchObject({ country: 'RS', locality });
+    },
+  );
+
   it('keeps only known "good with" targets, once each', () => {
     expect(parse('goodWith=dogs,lizards,dogs,').goodWith).toEqual(['dogs']);
   });

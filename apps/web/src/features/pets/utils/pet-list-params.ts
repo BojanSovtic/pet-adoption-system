@@ -17,6 +17,7 @@ import {
   type PetSort,
   type PetSpecies,
   type PetStatus,
+  toLocalityKey,
 } from '@pet-adoption/models';
 
 /**
@@ -65,6 +66,13 @@ const pick = <T extends string>(
   allowed: readonly T[],
 ): T | undefined => (allowed.includes(value as T) ? (value as T) : undefined);
 
+// The API refuses a locality longer than a pet can have, or one with no letters
+// or digits ("-", "..."), whose key would be empty.
+const parseLocality = (value: string | null): string => {
+  const locality = (value?.trim() ?? '').slice(0, PET_LOCALITY_MAX_LENGTH);
+  return toLocalityKey(locality) ? locality : '';
+};
+
 const parseAge = (value: string | null): number | undefined => {
   if (value === null || value === '') {
     return undefined;
@@ -100,14 +108,9 @@ export const parsePetListParams = (
     species: pick(searchParams.get('species'), PET_SPECIES),
     status: pick(searchParams.get('status'), PET_STATUSES),
     country,
-    // The API refuses a locality without a country, or a longer one than a
-    // pet can have; an old "?location=" link is ignored like any unknown one.
-    locality: country
-      ? (searchParams.get('locality')?.trim() ?? '').slice(
-          0,
-          PET_LOCALITY_MAX_LENGTH,
-        )
-      : '',
+    // The API refuses a locality without a country; an old "?location=" link
+    // is ignored like any unknown one.
+    locality: country ? parseLocality(searchParams.get('locality')) : '',
     sex: pick(searchParams.get('sex'), PET_SEX_FILTERS),
     goodWith: normalizeGoodWith(searchParams.get('goodWith')?.split(',') ?? []),
     ageMin,

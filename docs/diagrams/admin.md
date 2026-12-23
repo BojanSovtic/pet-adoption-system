@@ -35,7 +35,7 @@ sequenceDiagram
   API->>S: target from the URL,<br/>actor from the session
   rect rgba(128, 128, 128, 0.12)
     Note over S,DB: one transaction
-    S->>DB: write the role-change guard<br/>(listings: lock the pet; reports: none)
+    S->>DB: write the role-change guard<br/>(listings: lock the pet, reports: none)
     S->>DB: actor still an active admin?<br/>else 403 ADMIN_REQUIRED
     S->>DB: check the rules
     S->>DB: apply the change,<br/>append the audit entry
