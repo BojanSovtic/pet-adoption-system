@@ -254,6 +254,7 @@ describe('request ids and request logs', () => {
       name: 'Milo',
       species: 'dog',
       location: { country: 'RS', locality: 'Beograd' },
+      handover: ['meet'],
       age: 3,
       description: 'A friendly dog.',
     });
@@ -333,6 +334,7 @@ describe('sensitive data', () => {
         name: 'Milo',
         species: 'dog',
         location: { country: 'RS', locality: 'Beograd' },
+        handover: ['meet'],
         age: 3,
         description: secrets.description,
       });

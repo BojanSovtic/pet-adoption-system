@@ -162,6 +162,7 @@ describe('trusted proxy and per-IP rate limits', () => {
           name: `Pet ${index}`,
           species: 'dog',
           location: { country: 'RS', locality: 'Beograd' },
+          handover: ['meet'],
           age: 2,
           description: 'A pet.',
         });
@@ -175,6 +176,7 @@ describe('trusted proxy and per-IP rate limits', () => {
         name: 'One more',
         species: 'dog',
         location: { country: 'RS', locality: 'Beograd' },
+        handover: ['meet'],
         age: 2,
         description: 'A pet.',
       });

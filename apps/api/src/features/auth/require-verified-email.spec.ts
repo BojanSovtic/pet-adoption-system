@@ -35,6 +35,7 @@ const PET = {
   name: 'Milo',
   species: 'dog',
   location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   age: 3,
   description: 'A friendly dog.',
 } as const;
@@ -91,7 +92,12 @@ type Scenario = Awaited<ReturnType<typeof setUp>>;
 /** A second pet of the owner, which the adopter has no contact about yet. */
 const insertOtherPet = async (owner: SignedInAgent): Promise<string> =>
   (
-    await PetModel.create({ ...PET, name: 'Luna', owner: owner.userId })
+    await PetModel.create({
+      ...PET,
+      handover: [...PET.handover],
+      name: 'Luna',
+      owner: owner.userId,
+    })
   )._id.toString();
 
 const counts = () =>

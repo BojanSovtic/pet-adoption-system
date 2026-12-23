@@ -44,6 +44,7 @@ const createPet = async ({ agent }: SignedInAgent): Promise<string> => {
     name: 'Milo',
     species: 'dog',
     location: { country: 'RS', locality: 'Beograd' },
+    handover: ['meet'],
     age: 3,
     description: 'A friendly dog.',
   });
