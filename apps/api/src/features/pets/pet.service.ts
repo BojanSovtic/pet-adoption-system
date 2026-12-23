@@ -311,21 +311,11 @@ export const isPetEditableBy = async (
 
 /**
  * The input as stored: the location gets its `localityKey`, derived here and
- * never taken from the client. An omitted `location` or `handover` (clients
- * released before them) is left out entirely rather than set to `undefined`,
- * so an update keeps the stored value: `findOneAndUpdate` only sets the keys
- * it is given.
+ * never taken from the client.
  */
-const toStoredPetFields = ({
-  location,
-  handover,
-  ...fields
-}: CreatePetInput) => ({
+const toStoredPetFields = ({ location, ...fields }: CreatePetInput) => ({
   ...fields,
-  ...(location && {
-    location: { ...location, localityKey: toLocalityKey(location.locality) },
-  }),
-  ...(handover && { handover }),
+  location: { ...location, localityKey: toLocalityKey(location.locality) },
 });
 
 export const createPet = async (

@@ -13,6 +13,7 @@ const validPet = {
   name: 'Milo',
   species: 'dog',
   location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   age: 3,
   description: 'A friendly dog.',
 };
