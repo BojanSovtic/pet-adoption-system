@@ -4,6 +4,7 @@ import { requireAuth, requireVerifiedEmail } from '../auth/require-auth';
 import { validateBody } from '../../core/middleware/validate';
 import { asyncHandler } from '../../core/middleware/async-handler';
 import {
+  localitySearchRateLimit,
   otherWriteRateLimit,
   petCreateRateLimit,
   photoUploadRateLimit,
@@ -17,8 +18,10 @@ import {
   deletePetImageByIdController,
   setMainPetImageController,
   deletePetImageController,
+  getLocalitySuggestionsController,
   getMyPetsController,
   getPetByIdController,
+  getPetCountriesController,
   getPetsController,
   requirePetImageCapacity,
   requirePetOwner,
@@ -30,8 +33,16 @@ export const petRouter: Router = Router();
 
 // Browsing is public.
 petRouter.get('/', asyncHandler(getPetsController));
-// The signed-in user's own pets. Before '/:id', which would read "mine" as an id.
+// The fixed paths below come before '/:id', which would read them as an id.
+// The signed-in user's own pets.
 petRouter.get('/mine', requireAuth, asyncHandler(getMyPetsController));
+// Public filter helpers: countries with listings, and locality suggestions.
+petRouter.get('/countries', asyncHandler(getPetCountriesController));
+petRouter.get(
+  '/localities',
+  localitySearchRateLimit,
+  asyncHandler(getLocalitySuggestionsController),
+);
 petRouter.get('/:id', asyncHandler(getPetByIdController));
 
 // Changes require a signed-in user (checked before validation, so anonymous

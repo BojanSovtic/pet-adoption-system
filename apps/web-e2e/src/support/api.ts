@@ -108,7 +108,8 @@ export const createPet = async (
     name: string;
     species?: string;
     age?: number;
-    location?: string;
+    location?: { country: string; locality: string };
+    handover?: string[];
     compatibility?: Record<string, string>;
   },
 ): Promise<TestPet> => {
@@ -117,7 +118,8 @@ export const createPet = async (
       species: 'dog',
       age: 3,
       description: 'Friendly and house-trained.',
-      location: 'beograd',
+      location: { country: 'RS', locality: 'Beograd' },
+      handover: ['meet'],
       ...pet,
     },
   });

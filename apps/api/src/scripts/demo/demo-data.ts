@@ -1,6 +1,8 @@
 import type {
   ApplicationStatus,
   CreatePetInput,
+  PetHandoverOption,
+  PetLocationInput,
   PetReportReason,
   PetSpecies,
   UserReportReason,
@@ -22,10 +24,16 @@ export const USERS = {
 
 export type UserKey = keyof typeof USERS;
 
-/** A demo pet: the create input (profile facts included) plus its owner. */
+/**
+ * A demo pet: the create input (profile facts included) plus its owner. The
+ * location and handover are required here, though the API still accepts pets
+ * without them while older web clients are being replaced.
+ */
 export type PetSpec = CreatePetInput & {
   owner: UserKey;
   species: PetSpecies;
+  location: PetLocationInput;
+  handover: PetHandoverOption[];
 };
 
 // 14 pets: more than one page of the pet list (12 per page). Similar names
@@ -40,7 +48,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Pip',
-    location: 'nis',
+    location: { country: 'RS', locality: 'Niš' },
+    handover: ['pickup'],
     species: 'rodent',
     age: 0,
     description: 'Young hamster, active in the evenings.',
@@ -52,7 +61,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Coco',
-    location: 'nis',
+    location: { country: 'RS', locality: 'Niš' },
+    handover: ['pickup', 'meet'],
     species: 'rabbit',
     age: 1,
     description: 'Gentle rabbit who likes fresh greens.',
@@ -64,7 +74,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Kiki',
-    location: 'beograd',
+    location: { country: 'BA', locality: 'Banja Luka' },
+    handover: ['meet'],
     species: 'bird',
     age: 2,
     description: 'Talkative budgie who whistles in the morning.',
@@ -76,7 +87,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Maxi',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['pickup', 'meet'],
     species: 'dog',
     age: 0,
     description:
@@ -89,7 +101,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Toby',
-    location: 'novi-sad',
+    location: { country: 'HR', locality: 'Zagreb' },
+    handover: ['meet', 'delivery'],
     species: 'dog',
     age: 10,
     description:
@@ -102,7 +115,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Nala',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['pickup'],
     species: 'cat',
     age: 0,
     description:
@@ -115,7 +129,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Max',
-    location: 'novi-sad',
+    location: { country: 'RS', locality: 'Novi Sad' },
+    handover: ['pickup', 'meet', 'delivery'],
     species: 'dog',
     age: 3,
     description:
@@ -128,7 +143,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Luna',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['meet'],
     species: 'cat',
     age: 1,
     description:
@@ -140,7 +156,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Rex',
-    location: 'pancevo',
+    location: { country: 'RS', locality: 'Pančevo' },
+    handover: ['pickup', 'delivery'],
     species: 'dog',
     age: 7,
     description:
@@ -153,7 +170,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Bella',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['pickup', 'meet'],
     species: 'cat',
     age: 2,
     description:
@@ -166,7 +184,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Oscar',
-    location: 'kragujevac',
+    location: { country: 'RS', locality: 'Kragujevac' },
+    handover: ['meet'],
     species: 'cat',
     age: 12,
     description:
@@ -179,7 +198,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Mila',
-    location: 'novi-sad',
+    location: { country: 'RS', locality: 'Novi Sad' },
+    handover: ['pickup', 'delivery'],
     species: 'cat',
     age: 0,
     description:
@@ -191,7 +211,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Daisy',
-    location: 'nis',
+    location: { country: 'RS', locality: 'Niš' },
+    handover: ['pickup', 'meet'],
     species: 'dog',
     age: 0,
     description:
@@ -204,7 +225,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Bello',
-    location: 'kragujevac',
+    location: { country: 'RS', locality: 'Kragujevac' },
+    handover: ['pickup', 'meet', 'delivery'],
     species: 'dog',
     age: 0,
     description:

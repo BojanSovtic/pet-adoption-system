@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { ApiError } from '../../../lib/api-client';
+import { formatCountry } from '../../../lib/format-country';
 import { formatDate } from '../../../lib/format-date';
 import { getErrorMessage } from '../../../lib/get-error-message';
 import { getPet } from '../api/get-pet';
@@ -103,12 +104,24 @@ const PetFacts = ({ pet }: { pet: Pet }) => {
       ? []
       : [{ label: t('facts.sex'), value: t(`sex.${pet.sex}`) }]),
     { label: t('facts.age'), value: t('age', { count: pet.age }) },
-    // Pets listed before locations existed have none: no "Unknown" tile.
+    // Pets listed before locations and handover existed have neither: no
+    // "Unknown" tiles.
     ...(pet.location
       ? [
+          { label: t('facts.locality'), value: pet.location.locality },
           {
-            label: t('facts.location'),
-            value: t(`locations.${pet.location}`),
+            label: t('facts.country'),
+            value: formatCountry(pet.location.country, i18n.language),
+          },
+        ]
+      : []),
+    ...(pet.handover.length > 0
+      ? [
+          {
+            label: t('facts.handover'),
+            value: pet.handover
+              .map((option) => t(`handover.${option}`))
+              .join(', '),
           },
         ]
       : []),
@@ -117,16 +130,21 @@ const PetFacts = ({ pet }: { pet: Pet }) => {
   ];
 
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {facts.map((fact) => (
-        <div key={fact.label} className="rounded-md bg-muted px-3 py-2">
-          <dt className="text-xs font-medium text-muted-foreground">
-            {fact.label}
-          </dt>
-          <dd className="text-sm font-semibold break-words">{fact.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="space-y-2">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {facts.map((fact) => (
+          <div key={fact.label} className="rounded-md bg-muted px-3 py-2">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {fact.label}
+            </dt>
+            <dd className="text-sm font-semibold break-words">{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {pet.handover.length > 0 && (
+        <p className="text-sm text-muted-foreground">{t('meetingSafety')}</p>
+      )}
+    </div>
   );
 };
 

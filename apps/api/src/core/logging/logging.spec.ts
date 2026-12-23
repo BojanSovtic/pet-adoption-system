@@ -253,7 +253,7 @@ describe('request ids and request logs', () => {
     const response = await agent.post('/api/pets').send({
       name: 'Milo',
       species: 'dog',
-      location: 'beograd',
+      location: { country: 'RS', locality: 'Beograd' },
       age: 3,
       description: 'A friendly dog.',
     });
@@ -332,7 +332,7 @@ describe('sensitive data', () => {
       .send({
         name: 'Milo',
         species: 'dog',
-        location: 'beograd',
+        location: { country: 'RS', locality: 'Beograd' },
         age: 3,
         description: secrets.description,
       });

@@ -53,13 +53,16 @@
       "breed": "Breed or type (optional)",
       "goodWith": "Gets along with",
       "aloneTime": "Comfortable alone for",
-      "location": "City"
+      "country": "Country",
+      "locality": "Town, village or neighbourhood",
+      "handover": "Handover options"
     },
     "placeholders": {
       "name": "e.g. Buddy",
       "age": "e.g. 3",
       "description": "Tell potential adopters about this pet...",
-      "location": "Choose a city"
+      "country": "Choose a country",
+      "locality": "e.g. Novi Sad"
     },
     "submit": "Create pet",
     "submitting": "Creating...",
@@ -77,7 +80,12 @@
       "imageTooLarge": "The photo must be at most 5 MB.",
       "tooManyImages": "Not added: a pet can have at most {{max}} photos.",
       "breedTooLong": "Breed must be at most 60 characters.",
-      "locationRequired": "Choose the city where the pet is."
+      "countryRequired": "Choose the country where the pet is.",
+      "localityRequired": "Enter the town, village or neighbourhood where the pet is.",
+      "localityTooShort": "Enter at least 2 characters.",
+      "localityTooLong": "Use at most 80 characters.",
+      "localityInvalid": "Enter the name of a place, using letters.",
+      "handoverRequired": "Choose at least one handover option."
     },
     "editTitle": "Edit pet",
     "saveChanges": "Save changes",
@@ -97,12 +105,21 @@
     "removeImageNumber": "Remove photo {{number}}",
     "sections": {
       "basics": "Basics",
+      "location": "Location and handover",
       "lifestyle": "Home and lifestyle"
     },
     "hints": {
       "breed": "For example \"Labrador mix\" or \"Syrian hamster\".",
       "lifestyle": "Choose \"Not sure\" if you don't know. Adopters use these answers to find a pet that suits their home.",
-      "location": "Where the pet is now. If your town isn't listed, choose the nearest city."
+      "locality": "Where the pet is now: a town, village or neighbourhood, never a street address. For a common place name, add the municipality, e.g. \"Kovilj, Novi Sad\".",
+      "localityAddressWarning": "This may contain a street address or house number. Enter only the town, village or neighbourhood: it is shown publicly.",
+      "handover": "How the pet can get to its new home. Choose every option you accept."
+    },
+    "handoverOptions": {
+      "pickup": "The adopter collects the pet in {{place}}, at a safe meeting place you agree on.",
+      "pickupNoPlace": "The adopter collects the pet in the listed place, at a safe meeting place you agree on.",
+      "meet": "You meet the adopter at a public place nearby.",
+      "delivery": "You bring the pet to the adopter's area, to a public meeting place."
     },
     "compatibilityOptions": {
       "yes": "Yes",
@@ -172,8 +189,13 @@
     "active": "Active filters:",
     "remove": "Remove filter: {{filter}}",
     "clearAll": "Clear all",
-    "location": "Filter by city",
-    "allLocations": "All cities"
+    "country": "Filter by country",
+    "allCountries": "All countries",
+    "locality": "Filter by town or village",
+    "localityPlaceholder": "Town or village",
+    "localityNeedsCountry": "Choose a country first",
+    "countryChip": "{{country}}",
+    "localityChip": "Place: “{{locality}}”"
   },
   "resultCount_one": "{{count}} pet found",
   "resultCount_other": "{{count}} pets found",
@@ -194,7 +216,9 @@
     "listed": "Listed",
     "sex": "Sex",
     "breed": "Breed",
-    "location": "Location"
+    "locality": "Place",
+    "country": "Country",
+    "handover": "Handover"
   },
   "about": "About {{name}}",
   "steps": {
@@ -262,33 +286,13 @@
     "noMatches": "None of your pets match your search and filters.",
     "noMatchesHint": "Try a different name, choose another status or clear the filters."
   },
-  "locations": {
-    "beograd": "Belgrade",
-    "novi-sad": "Novi Sad",
-    "nis": "Niš",
-    "kragujevac": "Kragujevac",
-    "subotica": "Subotica",
-    "zrenjanin": "Zrenjanin",
-    "pancevo": "Pančevo",
-    "cacak": "Čačak",
-    "kraljevo": "Kraljevo",
-    "novi-pazar": "Novi Pazar",
-    "smederevo": "Smederevo",
-    "leskovac": "Leskovac",
-    "valjevo": "Valjevo",
-    "krusevac": "Kruševac",
-    "vranje": "Vranje",
-    "sabac": "Šabac",
-    "uzice": "Užice",
-    "sombor": "Sombor",
-    "pozarevac": "Požarevac",
-    "pirot": "Pirot",
-    "zajecar": "Zaječar",
-    "kikinda": "Kikinda",
-    "sremska-mitrovica": "Sremska Mitrovica",
-    "jagodina": "Jagodina",
-    "vrsac": "Vršac"
+  "handover": {
+    "pickup": "Pickup",
+    "meet": "Meet nearby",
+    "delivery": "Delivery"
   },
+  "meetingSafety": "Agree on the time and a public meeting place in messages. Never share a home address.",
+  "canDeliver": "Can bring to you",
   "locationLabel": "Location:",
   "compare": {
     "add": "Add to compare",

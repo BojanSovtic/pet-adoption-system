@@ -54,13 +54,16 @@
       "breed": "Rasa ili vrsta (nije obavezno)",
       "goodWith": "Slaže se sa",
       "aloneTime": "Može da ostane sam",
-      "location": "Grad"
+      "country": "Država",
+      "locality": "Grad, selo ili naselje",
+      "handover": "Načini preuzimanja"
     },
     "placeholders": {
       "name": "npr. Bubi",
       "age": "npr. 3",
       "description": "Opiši ljubimca potencijalnim udomiteljima...",
-      "location": "Izaberi grad"
+      "country": "Izaberi državu",
+      "locality": "npr. Novi Sad"
     },
     "submit": "Dodaj ljubimca",
     "submitting": "Dodavanje...",
@@ -78,7 +81,12 @@
       "imageTooLarge": "Fotografija može imati najviše 5 MB.",
       "tooManyImages": "Nije dodato: ljubimac može imati najviše {{max}} fotografija.",
       "breedTooLong": "Rasa može imati najviše 60 znakova.",
-      "locationRequired": "Izaberi grad u kome je ljubimac."
+      "countryRequired": "Izaberi državu u kojoj je ljubimac.",
+      "localityRequired": "Unesi grad, selo ili naselje u kome je ljubimac.",
+      "localityTooShort": "Unesi najmanje 2 znaka.",
+      "localityTooLong": "Unesi najviše 80 znakova.",
+      "localityInvalid": "Unesi naziv mesta slovima.",
+      "handoverRequired": "Izaberi bar jedan način preuzimanja."
     },
     "editTitle": "Izmeni ljubimca",
     "saveChanges": "Sačuvaj izmene",
@@ -98,12 +106,21 @@
     "removeImageNumber": "Ukloni fotografiju {{number}}",
     "sections": {
       "basics": "Osnovno",
+      "location": "Mesto i preuzimanje",
       "lifestyle": "Dom i način života"
     },
     "hints": {
       "breed": "Na primer „labrador mešanac“ ili „sirijski hrčak“.",
       "lifestyle": "Izaberi „Ne znam“ ako nisi siguran. Udomitelji pomoću ovih odgovora traže ljubimca koji odgovara njihovom domu.",
-      "location": "Gde se ljubimac sada nalazi. Ako tvog mesta nema na listi, izaberi najbliži grad."
+      "locality": "Gde se ljubimac sada nalazi: grad, selo ili naselje, nikad adresa sa ulicom. Za česta imena mesta dodaj opštinu, npr. „Kovilj, Novi Sad“.",
+      "localityAddressWarning": "Ovo možda sadrži adresu ili kućni broj. Unesi samo grad, selo ili naselje: vidljivo je svima.",
+      "handover": "Kako ljubimac može da stigne u novi dom. Izaberi sve načine koje prihvataš."
+    },
+    "handoverOptions": {
+      "pickup": "Udomitelj preuzima ljubimca u mestu {{place}}, na bezbednom mestu za sastanak o kome se dogovorite.",
+      "pickupNoPlace": "Udomitelj preuzima ljubimca u navedenom mestu, na bezbednom mestu za sastanak o kome se dogovorite.",
+      "meet": "Sastaješ se sa udomiteljem na javnom mestu u blizini.",
+      "delivery": "Dovodiš ljubimca u udomiteljevo mesto, na javno mesto za sastanak."
     },
     "compatibilityOptions": {
       "yes": "Da",
@@ -178,8 +195,13 @@
     "active": "Aktivni filteri:",
     "remove": "Ukloni filter: {{filter}}",
     "clearAll": "Obriši sve",
-    "location": "Filtriraj po gradu",
-    "allLocations": "Svi gradovi"
+    "country": "Filtriraj po državi",
+    "allCountries": "Sve države",
+    "locality": "Filtriraj po mestu",
+    "localityPlaceholder": "Grad ili selo",
+    "localityNeedsCountry": "Prvo izaberi državu",
+    "countryChip": "{{country}}",
+    "localityChip": "Mesto: „{{locality}}“"
   },
   "resultCount_one": "Pronađen {{count}} ljubimac",
   "resultCount_few": "Pronađena {{count}} ljubimca",
@@ -201,7 +223,9 @@
     "listed": "Objavljen",
     "sex": "Pol",
     "breed": "Rasa",
-    "location": "Mesto"
+    "locality": "Mesto",
+    "country": "Država",
+    "handover": "Preuzimanje"
   },
   "about": "O ljubimcu",
   "steps": {
@@ -270,33 +294,13 @@
     "noMatches": "Nijedan tvoj ljubimac ne odgovara pretrazi i filterima.",
     "noMatchesHint": "Probaj drugo ime, izaberi drugi status ili obriši filtere."
   },
-  "locations": {
-    "beograd": "Beograd",
-    "novi-sad": "Novi Sad",
-    "nis": "Niš",
-    "kragujevac": "Kragujevac",
-    "subotica": "Subotica",
-    "zrenjanin": "Zrenjanin",
-    "pancevo": "Pančevo",
-    "cacak": "Čačak",
-    "kraljevo": "Kraljevo",
-    "novi-pazar": "Novi Pazar",
-    "smederevo": "Smederevo",
-    "leskovac": "Leskovac",
-    "valjevo": "Valjevo",
-    "krusevac": "Kruševac",
-    "vranje": "Vranje",
-    "sabac": "Šabac",
-    "uzice": "Užice",
-    "sombor": "Sombor",
-    "pozarevac": "Požarevac",
-    "pirot": "Pirot",
-    "zajecar": "Zaječar",
-    "kikinda": "Kikinda",
-    "sremska-mitrovica": "Sremska Mitrovica",
-    "jagodina": "Jagodina",
-    "vrsac": "Vršac"
+  "handover": {
+    "pickup": "Preuzimanje",
+    "meet": "Sastanak u blizini",
+    "delivery": "Dovođenje"
   },
+  "meetingSafety": "Vreme i javno mesto za sastanak dogovorite u porukama. Nikad ne deli kućnu adresu.",
+  "canDeliver": "Može da doveze",
   "locationLabel": "Mesto:",
   "compare": {
     "add": "Dodaj u poređenje",

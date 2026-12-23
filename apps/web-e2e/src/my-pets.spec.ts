@@ -31,7 +31,9 @@ test('an owner adds a pet from the account menu and manages it on My pets', asyn
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Age (years)').fill('2');
   await page.getByLabel('Description').fill('Loves naps in the sun.');
-  await page.getByLabel('City').selectOption({ label: 'Pančevo' });
+  await page.getByLabel('Country').selectOption({ label: 'Serbia' });
+  await page.getByLabel('Town, village or neighbourhood').fill('Pančevo');
+  await page.getByLabel('Pickup').check();
   await page.getByRole('button', { name: 'Create pet' }).click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
@@ -165,7 +167,8 @@ test.describe('on a phone', () => {
         species: 'dog',
         age: 3,
         description: 'Changed after the adoption.',
-        location: 'beograd',
+        location: { country: 'RS', locality: 'Beograd' },
+        handover: ['meet'],
       },
     });
     expect(update.status()).toBe(409);

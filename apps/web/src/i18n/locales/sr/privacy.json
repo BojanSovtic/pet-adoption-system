@@ -1,6 +1,6 @@
 {
   "title": "Obaveštenje o privatnosti",
-  "updated": "Poslednja izmena: 10. decembar 2026.",
+  "updated": "Poslednja izmena: 22. decembar 2026.",
   "intro": "Ova stranica objašnjava koje lične podatke sajt čuva, zašto, ko može da ih vidi i kako da kontaktiraš osobu koja vodi sajt. Opisuje kako aplikacija zaista radi; nije pravna potvrda usklađenosti.",
   "link": "Obaveštenje o privatnosti",
   "sections": {
@@ -32,7 +32,7 @@
         },
         {
           "term": "Ljubimci koje oglašavaš",
-          "text": "podaci koje uneseš (ime, vrsta, starost, opis, rasa, pol, grad, slaganje sa drugima i vreme koje može da provede sam) i fotografije. Fotografije se pri otpremanju ponovo kodiraju, čime se uklanjaju ugrađene informacije kao što je lokacija fotoaparata (GPS)."
+          "text": "podaci koje uneseš (ime, vrsta, starost, opis, rasa, pol, država, grad ili selo, način preuzimanja ljubimca, slaganje sa drugima i vreme koje može da provede sam) i fotografije. Unesi samo grad, selo ili naselje, nikad ulicu ili kućnu adresu: ljubimac se preuzima na javnom mestu za sastanak o kome se dogovorite u porukama. Fotografije se pri otpremanju ponovo kodiraju, čime se uklanjaju ugrađene informacije kao što je lokacija fotoaparata (GPS)."
         },
         {
           "term": "Zahtevi za udomljavanje",
@@ -73,7 +73,7 @@
       "items": [
         {
           "term": "Svi, uključujući posetioce koji nisu prijavljeni",
-          "text": "oglase za ljubimce sa podacima i fotografijama."
+          "text": "oglase za ljubimce sa podacima i fotografijama, uključujući državu, grad ili selo i načine preuzimanja (preuzimanje, sastanak u blizini ili dovođenje)."
         },
         {
           "term": "Prijavljeni članovi",

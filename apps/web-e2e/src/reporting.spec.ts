@@ -68,7 +68,8 @@ const expectNotSuspended = async (
       species: 'cat',
       age: 2,
       description: 'Posted after the report was decided.',
-      location: 'beograd',
+      location: { country: 'RS', locality: 'Beograd' },
+      handover: ['meet'],
     },
   });
 

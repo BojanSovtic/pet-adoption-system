@@ -25,7 +25,7 @@ const createAdmin = async (email = 'admin@example.com') => {
 const validPet = {
   name: 'Milo',
   species: 'dog',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd' },
   age: 3,
   description: 'A friendly dog.',
 };

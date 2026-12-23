@@ -20,7 +20,7 @@ import { verifyAuditChain } from './admin-audit.service';
 const validPet = {
   name: 'Milo',
   species: 'dog',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd' },
   age: 3,
   description: 'A friendly dog.',
 };

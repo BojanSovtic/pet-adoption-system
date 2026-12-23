@@ -1,18 +1,21 @@
 import { Schema, model, type Types } from 'mongoose';
 import {
+  COUNTRY_CODES,
   DEFAULT_PET_PROFILE,
   PET_AGE_MAX,
   PET_ALONE_TIME_VALUES,
   PET_BREED_MAX_LENGTH,
   PET_COMPATIBILITY_VALUES,
   PET_DESCRIPTION_MAX_LENGTH,
-  PET_LOCATIONS,
+  PET_HANDOVER_OPTIONS,
+  PET_LOCALITY_MAX_LENGTH,
   PET_NAME_MAX_LENGTH,
   PET_SEXES,
   PET_SPECIES,
   PET_STATUSES,
   type Pet,
   type PetCompatibility,
+  type PetHandoverOption,
   type PetLocation,
   type PetProfile,
 } from '@pet-adoption/models';
@@ -44,6 +47,7 @@ export type PetRecord = Omit<
   | 'updatedAt'
   | 'hidden'
   | 'location'
+  | 'handover'
   | keyof PetProfile
 > &
   // Pets saved before profile facts existed don't have them; the API reads
@@ -53,10 +57,15 @@ export type PetRecord = Omit<
   } & {
     owner: Types.ObjectId;
     /**
-     * Required by the create/update input, but missing on pets listed before
-     * locations existed; the API returns those as `null`. No migration.
+     * Missing on pets listed before locations existed; the API returns those
+     * as `null`. A string is an earlier, never released format that only
+     * development and QA databases can hold: lean reads return it unchanged
+     * (and saving a hydrated document holding it fails validation), so
+     * `toPetView` returns it as `null` too.
      */
-    location?: PetLocation;
+    location?: PetLocation | string;
+    /** Missing on pets listed before handover options existed. */
+    handover?: PetHandoverOption[];
     /** At most PET_IMAGE_MAX_COUNT; the first is the primary photo. */
     images?: PetImageRecord[];
     /**
@@ -101,10 +110,28 @@ const petSchema = new Schema<PetRecord>(
       trim: true,
       maxlength: PET_DESCRIPTION_MAX_LENGTH,
     },
-    // Not `required` here: older documents lack it (see PetRecord).
+    // Not `required` here: older documents lack it (see PetRecord). The
+    // input schema validates and normalizes the parts; `localityKey` is
+    // always derived on the server (`toLocalityKey`).
     location: {
-      type: String,
-      enum: [...PET_LOCATIONS],
+      type: new Schema<PetLocation>(
+        {
+          country: { type: String, enum: [...COUNTRY_CODES], required: true },
+          locality: {
+            type: String,
+            required: true,
+            trim: true,
+            maxlength: PET_LOCALITY_MAX_LENGTH,
+          },
+          localityKey: { type: String, required: true },
+        },
+        { _id: false },
+      ),
+    },
+    // No default: a missing array means "listed before handover existed".
+    handover: {
+      type: [{ type: String, enum: [...PET_HANDOVER_OPTIONS] }],
+      default: undefined,
     },
     status: {
       type: String,

@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   PET_COMPATIBILITY_TARGETS,
+  PET_HANDOVER_OPTIONS,
+  toLocalityKey,
   UNANSWERED_MESSAGES_LIMIT,
   type ApplicationStatus,
   type PetStatus,
@@ -143,20 +145,49 @@ describe('demo dataset', () => {
       }
     });
 
-    it('spreads the pets over several cities, enough to show the location filter', () => {
-      const perCity = new Map<string, number>();
+    it('gives every pet a location and handover options', () => {
       for (const pet of PETS) {
-        perCity.set(pet.location, (perCity.get(pet.location) ?? 0) + 1);
+        expect(pet.location.locality, pet.name).toBe(
+          pet.location.locality.trim(),
+        );
+        expect(pet.handover.length, pet.name).toBeGreaterThan(0);
+        // In the order the API stores them, so a re-run compares equal.
+        expect(pet.handover, pet.name).toEqual(
+          PET_HANDOVER_OPTIONS.filter((option) =>
+            pet.handover.includes(option),
+          ),
+        );
+      }
+      // Every option appears, so the cards and details show each wording.
+      expect(new Set(PETS.flatMap((pet) => pet.handover))).toEqual(
+        new Set(PET_HANDOVER_OPTIONS),
+      );
+    });
+
+    it('spreads the pets over several countries and localities, enough to show the filters', () => {
+      const countries = new Set(PETS.map((pet) => pet.location.country));
+      expect(countries.size).toBeGreaterThanOrEqual(3);
+
+      const serbian = PETS.filter((pet) => pet.location.country === 'RS');
+      const perLocality = new Map<string, number>();
+      for (const pet of serbian) {
+        const key = toLocalityKey(pet.location.locality);
+        perLocality.set(key, (perLocality.get(key) ?? 0) + 1);
       }
 
-      expect(perCity.size).toBeGreaterThanOrEqual(4);
-      // A filter that returns several pets, and more than one such city.
+      expect(perLocality.size).toBeGreaterThanOrEqual(4);
+      // A filter that returns several pets, and more than one such locality.
       expect(
-        [...perCity.values()].filter((count) => count >= 3).length,
+        [...perLocality.values()].filter((count) => count >= 3).length,
       ).toBeGreaterThanOrEqual(2);
       // Belgrade, the largest city, shows the most pets but not all of them.
-      expect(perCity.get('beograd')).toBe(Math.max(...perCity.values()));
-      expect(perCity.get('beograd')).toBeLessThan(PETS.length / 2);
+      expect(perLocality.get('beograd')).toBe(
+        Math.max(...perLocality.values()),
+      );
+      expect(perLocality.get('beograd')).toBeLessThan(PETS.length / 2);
+      // A locality with diacritics, to show that "nis" finds "Niš".
+      expect(perLocality.get('nis')).toBeGreaterThanOrEqual(1);
+      expect(serbian.map((pet) => pet.location.locality)).toContain('Niš');
     });
 
     // The seed finds a pet by name, and photo files are named after it

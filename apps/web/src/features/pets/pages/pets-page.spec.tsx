@@ -19,10 +19,14 @@ import {
 import '../../../i18n/config';
 import { formatDate } from '../../../lib/format-date';
 import { getCurrentUser } from '../../auth/api/get-current-user';
+import { getPetCountries } from '../api/get-pet-countries';
 import { getPets } from '../api/get-pets';
+import { searchLocalities } from '../api/search-localities';
 import { PetsPage } from './pets-page';
 
 vi.mock('../api/get-pets', () => ({ getPets: vi.fn() }));
+vi.mock('../api/get-pet-countries', () => ({ getPetCountries: vi.fn() }));
+vi.mock('../api/search-localities', () => ({ searchLocalities: vi.fn() }));
 
 vi.mock('../../auth/api/get-current-user', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../auth/api/get-current-user')>()),
@@ -46,7 +50,8 @@ const makePet = (index: number): Pet => ({
   species: 'dog',
   age: 2,
   description: 'A pet.',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -101,6 +106,10 @@ describe('PetsPage', () => {
     vi.mocked(getPets).mockResolvedValue(page());
     vi.mocked(getCurrentUser).mockReset();
     vi.mocked(getCurrentUser).mockResolvedValue(null);
+    vi.mocked(getPetCountries).mockReset();
+    vi.mocked(getPetCountries).mockResolvedValue(['RS', 'DE', 'XK']);
+    vi.mocked(searchLocalities).mockReset();
+    vi.mocked(searchLocalities).mockResolvedValue([]);
   });
 
   describe('"Your pet" indicator', () => {
@@ -342,75 +351,232 @@ describe('PetsPage', () => {
   });
 
   describe('location', () => {
-    it('shows the city on cards, and nothing for a pet without one', async () => {
+    const card = async (name: string) =>
+      (await screen.findByRole('link', { name })).closest(
+        '[data-slot="card"]',
+      ) as HTMLElement;
+    const countrySelect = () =>
+      screen.getByRole('combobox', {
+        name: 'Filter by country',
+      }) as HTMLSelectElement;
+    const localityInput = () =>
+      screen.getByRole('combobox', {
+        name: 'Filter by town or village',
+      }) as HTMLInputElement;
+
+    it('shows the place and country on cards, and nothing for a pet without one', async () => {
       vi.mocked(getPets).mockResolvedValue(
-        page({ items: [makePet(1), { ...makePet(2), location: null }] }),
+        page({
+          items: [makePet(1), { ...makePet(2), location: null, handover: [] }],
+        }),
       );
 
       renderPage();
 
-      const card = async (name: string) =>
-        (await screen.findByRole('link', { name })).closest(
-          '[data-slot="card"]',
-        ) as HTMLElement;
-
-      // Screen readers hear "Location: Belgrade".
+      // Screen readers hear "Location: Beograd, Serbia".
       expect(
-        within(await card('Pet 1')).getByText('Belgrade').textContent,
-      ).toBe('Location: Belgrade');
+        within(await card('Pet 1')).getByText('Beograd, Serbia').textContent,
+      ).toBe('Location: Beograd, Serbia');
       // The legacy pet still shows its listing date, without a dangling "·".
       const legacyCard = await card('Pet 2');
-      expect(within(legacyCard).queryByText('Belgrade')).toBeNull();
+      expect(within(legacyCard).queryByText(/Beograd/)).toBeNull();
       expect(within(legacyCard).queryByText('·')).toBeNull();
       expect(within(legacyCard).getByText(/^Listed /)).toBeTruthy();
     });
 
-    it('filters by city from page 1, keeping the other filters and the sort', async () => {
+    it('marks only pets whose owner can bring them to the adopter', async () => {
+      vi.mocked(getPets).mockResolvedValue(
+        page({
+          items: [
+            { ...makePet(1), handover: ['pickup', 'delivery'] },
+            makePet(2),
+          ],
+        }),
+      );
+
+      renderPage();
+
+      expect(
+        within(await card('Pet 1')).getByText('Can bring to you'),
+      ).toBeTruthy();
+      expect(within(await card('Pet 2')).queryByText('Can bring to you')).toBe(
+        null,
+      );
+    });
+
+    it('offers only the countries with listings, by name, with no country chosen', async () => {
+      renderPage();
+      await screen.findByText('Pet 1');
+
+      await waitFor(() => {
+        expect(
+          Array.from(countrySelect().options, (option) => option.text),
+        ).toEqual(['All countries', 'Germany', 'Kosovo', 'Serbia']);
+      });
+      expect(countrySelect().value).toBe('');
+      // A locality needs a country first.
+      expect(localityInput().disabled).toBe(true);
+    });
+
+    it('keeps a country from a link selected even without listings', async () => {
+      renderPage('/pets?country=FR');
+      await screen.findByText('Pet 1');
+
+      await waitFor(() => {
+        expect(
+          Array.from(countrySelect().options, (option) => option.value),
+        ).toContain('FR');
+      });
+      expect(countrySelect().value).toBe('FR');
+      expect(lastQuery()).toMatchObject({ country: 'FR' });
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: France' }),
+      ).toBeTruthy();
+    });
+
+    it('filters by country from page 1, keeping the other filters and the sort', async () => {
       const router = renderPage('/pets?species=dog&sort=age&page=3');
       await screen.findByText('Pet 1');
-      const city = screen.getByRole('combobox', { name: 'Filter by city' });
+      await waitFor(() => expect(countrySelect().options.length).toBe(4));
 
-      fireEvent.change(city, { target: { value: 'novi-sad' } });
+      fireEvent.change(countrySelect(), { target: { value: 'RS' } });
 
       await waitFor(() => {
         expect(lastQuery()).toMatchObject({
           species: 'dog',
-          location: 'novi-sad',
+          country: 'RS',
           sort: 'age',
           page: 1,
         });
       });
       expect(router.state.location.search).toBe(
-        '?species=dog&location=novi-sad&sort=age',
+        '?species=dog&country=RS&sort=age',
       );
       expect(
-        screen.getByRole('button', { name: 'Remove filter: Novi Sad' }),
+        screen.getByRole('button', { name: 'Remove filter: Serbia' }),
+      ).toBeTruthy();
+      expect(localityInput().disabled).toBe(false);
+    });
+
+    it('filters by a typed locality after a pause, not only by a suggestion', async () => {
+      const router = renderPage('/pets?country=RS&page=2');
+      await screen.findByText('Pet 1');
+
+      fireEvent.change(localityInput(), { target: { value: 'novi' } });
+      fireEvent.change(localityInput(), { target: { value: 'novi sad' } });
+
+      await waitFor(() => {
+        expect(lastQuery()).toMatchObject({
+          country: 'RS',
+          locality: 'novi sad',
+          page: 1,
+        });
+      });
+      expect(
+        vi
+          .mocked(getPets)
+          .mock.calls.filter(([query]) => query.locality === 'novi'),
+      ).toHaveLength(0);
+      expect(router.state.location.search).toBe(
+        '?country=RS&locality=novi+sad',
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Remove filter: Place: “novi sad”',
+        }),
       ).toBeTruthy();
     });
 
-    it('can be removed as a chip, showing all cities again', async () => {
-      const router = renderPage('/pets?location=nis&page=2');
+    it('suggests localities after a pause, sharing one request per locality key', async () => {
+      vi.mocked(searchLocalities).mockResolvedValue([
+        { key: 'novi-sad', label: 'Novi Sad' },
+        { key: 'novi-pazar', label: 'Novi Pazar' },
+      ]);
+      renderPage('/pets?country=RS');
       await screen.findByText('Pet 1');
 
+      fireEvent.change(localityInput(), { target: { value: 'N' } });
+      fireEvent.change(localityInput(), { target: { value: 'Novi' } });
+
+      const listId = localityInput().getAttribute('list') as string;
+      await waitFor(() => {
+        expect(
+          Array.from(
+            document.getElementById(listId)?.querySelectorAll('option') ?? [],
+            (option) => option.value,
+          ),
+        ).toEqual(['Novi Sad', 'Novi Pazar']);
+      });
+      // Only the text after the pause, as its locality key.
+      expect(vi.mocked(searchLocalities).mock.calls).toEqual([
+        [{ country: 'RS', q: 'novi' }],
+      ]);
+
+      // Another spelling of the same key is served from the cache.
+      fireEvent.change(localityInput(), { target: { value: 'NOVI ' } });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      expect(searchLocalities).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the locality with the country, as a chip or a new country', async () => {
+      const router = renderPage('/pets?country=RS&locality=Ni%C5%A1&page=2');
+      await screen.findByText('Pet 1');
+      expect(localityInput().value).toBe('Niš');
+
       fireEvent.click(
-        screen.getByRole('button', { name: 'Remove filter: Niš' }),
+        screen.getByRole('button', { name: 'Remove filter: Serbia' }),
       );
 
       await waitFor(() => {
         expect(router.state.location.search).toBe('');
       });
-      expect(lastQuery()).toMatchObject({ location: undefined, page: 1 });
-      expect(
-        (
-          screen.getByRole('combobox', {
-            name: 'Filter by city',
-          }) as HTMLSelectElement
-        ).value,
-      ).toBe('');
+      expect(lastQuery()).toMatchObject({
+        country: undefined,
+        locality: undefined,
+        page: 1,
+      });
+      expect(localityInput().value).toBe('');
+
+      await act(() => router.navigate('/pets?country=RS&locality=Ni%C5%A1'));
+      await waitFor(() => expect(countrySelect().options.length).toBe(4));
+      fireEvent.change(countrySelect(), { target: { value: 'DE' } });
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('?country=DE');
+      });
+      expect(localityInput().value).toBe('');
+    });
+
+    it('removes only the locality chip, keeping the country', async () => {
+      const router = renderPage('/pets?country=RS&locality=Ni%C5%A1');
+      await screen.findByText('Pet 1');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove filter: Place: “Niš”' }),
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('?country=RS');
+      });
+      expect(localityInput().value).toBe('');
+    });
+
+    it('clears country and locality with "Clear all", keeping the sort', async () => {
+      const router = renderPage(
+        '/pets?species=cat&country=RS&locality=Ni%C5%A1&sort=name',
+      );
+      await screen.findByText('Pet 1');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('?sort=name');
+      });
+      expect(localityInput().value).toBe('');
     });
 
     it('is restored by the Back button after opening a pet', async () => {
-      const router = renderPage('/pets?location=kragujevac');
+      const router = renderPage('/pets?country=RS&locality=Kragujevac');
 
       fireEvent.click(await screen.findByRole('link', { name: 'Pet 1' }));
       expect(await screen.findByText('Pet details')).toBeTruthy();
@@ -418,22 +584,23 @@ describe('PetsPage', () => {
       await router.navigate(-1);
 
       await waitFor(() => {
-        expect(
-          (
-            screen.getByRole('combobox', {
-              name: 'Filter by city',
-            }) as HTMLSelectElement
-          ).value,
-        ).toBe('kragujevac');
+        expect(countrySelect().value).toBe('RS');
       });
-      expect(lastQuery()).toMatchObject({ location: 'kragujevac' });
+      expect(localityInput().value).toBe('Kragujevac');
+      expect(lastQuery()).toMatchObject({
+        country: 'RS',
+        locality: 'Kragujevac',
+      });
     });
 
-    it('ignores an unknown city in the URL', async () => {
-      renderPage('/pets?location=atlantis');
+    it('ignores an unknown country, a locality without one and the old city parameter', async () => {
+      renderPage('/pets?country=XX&locality=Beograd&location=beograd');
       await screen.findByText('Pet 1');
 
-      expect(lastQuery()).toMatchObject({ location: undefined });
+      expect(lastQuery()).toMatchObject({
+        country: undefined,
+        locality: undefined,
+      });
       expect(screen.queryByText('Active filters:')).toBeNull();
     });
   });

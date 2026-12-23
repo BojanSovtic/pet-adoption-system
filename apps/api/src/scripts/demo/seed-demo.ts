@@ -455,6 +455,7 @@ const ensurePet = async (
           age: spec.age,
           description: spec.description,
           location: spec.location,
+          handover: spec.handover,
           sex: spec.sex,
           breed: spec.breed,
           compatibility: spec.compatibility,
@@ -940,13 +941,14 @@ const checkApiSupportsDemoData = async () => {
     }
   }
 
-  // Older code ignores an unknown `location` parameter (200) and would also
-  // drop the field from created pets silently; current code validates it.
-  const location = await probe('/pets?location=not-a-city&pageSize=1');
+  // Older code reads "countries" as a pet id (400) and would silently drop
+  // the location object and handover options from created pets; current code
+  // lists the countries with listings.
+  const countries = await probe('/pets/countries');
 
-  if (location.status !== 400) {
+  if (countries.status !== 200) {
     throw new Error(
-      `The API at ${target.apiUrl} doesn't know pet locations (HTTP ${location.status}), so it runs older code than this seed. ${fix}`,
+      `The API at ${target.apiUrl} doesn't know pet countries and handover options (HTTP ${countries.status}), so it runs older code than this seed. ${fix}`,
     );
   }
 
@@ -1179,7 +1181,7 @@ const main = async () => {
 
   await checkApiSupportsDemoData();
   console.log(
-    '  API supports the demo data, pet locations, /pets/mine, notifications and ratings',
+    '  API supports the demo data, pet countries, /pets/mine, notifications and ratings',
   );
 
   // A confirmed production run first makes the whole pass as a dry run and

@@ -66,7 +66,8 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -135,9 +136,13 @@ const fillRequiredFields = async () => {
   fireEvent.change(screen.getByLabelText('Description'), {
     target: { value: 'A friendly dog.' },
   });
-  fireEvent.change(screen.getByLabelText('City'), {
-    target: { value: 'novi-sad' },
+  fireEvent.change(screen.getByLabelText('Country'), {
+    target: { value: 'RS' },
   });
+  fireEvent.change(screen.getByLabelText('Town, village or neighbourhood'), {
+    target: { value: 'Novi Sad' },
+  });
+  fireEvent.click(screen.getByLabelText('Pickup'));
 };
 
 const choosePhotos = (...files: File[]) => {
