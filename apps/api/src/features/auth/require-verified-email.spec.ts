@@ -23,6 +23,9 @@ import { conversationRouter } from '../conversations/conversation.routes';
 import { notificationRouter } from '../notifications/notification.routes';
 import { PetModel } from '../pets/pet.model';
 import { petRouter } from '../pets/pet.routes';
+import { ratingRouter } from '../ratings/rating.routes';
+import { ReportModel } from '../reports/report.model';
+import { reportRouter } from '../reports/report.routes';
 import { UserModel } from '../users/user.model';
 import { authRouter } from './auth.routes';
 import { userRouter } from '../users/user.routes';
@@ -31,7 +34,7 @@ import { requireAuth, requireVerifiedEmail } from './require-auth';
 const PET = {
   name: 'Milo',
   species: 'dog',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
   age: 3,
   description: 'A friendly dog.',
 } as const;
@@ -97,6 +100,7 @@ const counts = () =>
     ApplicationModel.countDocuments(),
     ConversationModel.countDocuments(),
     MessageModel.countDocuments(),
+    ReportModel.countDocuments(),
   ]);
 
 type Action = {
@@ -135,6 +139,16 @@ const RESTRICTED: Action[] = [
       by
         .post(`/api/conversations/${conversationId}/messages`)
         .send({ body: 'Hi again' }),
+  },
+  {
+    label: 'report a listing',
+    send: (by, scenario, otherPetId) =>
+      by.post(`/api/pets/${otherPetId}/reports`).send({ reason: 'spam' }),
+  },
+  {
+    label: 'report a member',
+    send: (by, { owner }) =>
+      by.post(`/api/users/${owner.userId}/reports`).send({ reason: 'spam' }),
   },
 ];
 
@@ -304,6 +318,7 @@ describe('what an unverified user can still do', () => {
       `/api/users/${userId}`,
       `/api/users/${owner.userId}`,
       `/api/users/${owner.userId}/pets`,
+      `/api/users/${owner.userId}/ratings`,
       '/api/pets/mine',
     ]) {
       expect((await agent.get(path)).status).toBe(200);
@@ -513,6 +528,8 @@ describe('route inventory', () => {
     ['/users', userRouter],
     ['/admin', adminRouter],
     ['/notifications', notificationRouter],
+    ['', ratingRouter],
+    ['', reportRouter],
   ];
 
   /** Every route that isn't a GET, with its middleware in order. */
@@ -532,10 +549,13 @@ describe('route inventory', () => {
   // A new write route must be added to one of these two lists: decide
   // whether it publishes a listing or contacts another user.
   const restricted = [
+    'POST /applications/:id/rating',
     'POST /conversations/:id/messages',
     'POST /pets/',
+    'POST /pets/:id/reports',
     'POST /pets/:petId/applications',
     'POST /pets/:petId/conversations',
+    'POST /users/:id/reports',
   ];
   const open = [
     'DELETE /pets/:id',
@@ -543,6 +563,8 @@ describe('route inventory', () => {
     'DELETE /pets/:id/images/:imageId',
     'POST /admin/pets/:id/hide',
     'POST /admin/pets/:id/restore',
+    'POST /admin/reports/:id/dismiss',
+    'POST /admin/reports/:id/resolve',
     'POST /admin/users/:id/reinstate',
     'POST /admin/users/:id/suspend',
     'POST /applications/:id/accept',

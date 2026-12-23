@@ -83,4 +83,34 @@ describe('ConfirmDialog', () => {
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
+
+  it('stays open after a failure with closeOnError={false}, and closes after a success', async () => {
+    const onConfirm = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(undefined);
+    render(
+      <ConfirmDialog
+        trigger={<Button>Remove</Button>}
+        title="Remove Milo?"
+        description="This cannot be undone."
+        confirmLabel="Yes, remove"
+        closeOnError={false}
+        onConfirm={onConfirm}
+      />,
+    );
+    open();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    const retry = await screen.findByRole('button', { name: 'Yes, remove' });
+
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect((retry as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+  });
 });

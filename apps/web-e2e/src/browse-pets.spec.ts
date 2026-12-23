@@ -96,47 +96,94 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(/sort=age-desc/);
   });
 
-  test('visitors can filter by city, combined with species and sort, and go back to it', async ({
+  test('visitors filter by country and a typed locality in any spelling, combined with species and sort, and go back to it', async ({
     page,
     request,
   }) => {
     const tag = `Zed${uniqueId()}`;
+    const serbia = (locality: string) => ({ country: 'RS', locality });
     await registerUser(request, makeUser('Owner'));
-    await createPet(request, { name: `${tag} Ada`, location: 'nis', age: 5 });
-    await createPet(request, { name: `${tag} Bo`, location: 'nis', age: 1 });
+    // Three spellings of one place: they share the locality key "cacak".
     await createPet(request, {
-      name: `${tag} Cat`,
-      location: 'nis',
+      name: `${tag} Ada`,
+      location: serbia('Čačak'),
+      age: 5,
+    });
+    await createPet(request, {
+      name: `${tag} Bo`,
+      location: serbia('čačak'),
+      age: 1,
+    });
+    await createPet(request, {
+      name: `${tag} Cy`,
+      location: serbia('Cacak'),
       species: 'cat',
     });
-    await createPet(request, { name: `${tag} Dan`, location: 'beograd' });
+    await createPet(request, {
+      name: `${tag} Dan`,
+      location: serbia('Beograd'),
+    });
+    await createPet(request, {
+      name: `${tag} Eve`,
+      location: { country: 'HR', locality: 'Zagreb' },
+    });
     const petNames = page.getByRole('heading', { name: tag });
+    const country = page.getByLabel('Filter by country');
+    const locality = page.getByLabel('Filter by town or village');
 
     await page.goto(`/pets?search=${tag}`);
-    await expect(page.getByText('4 pets found')).toBeVisible();
+    await expect(page.getByText('5 pets found')).toBeVisible();
+    // A locality needs a country first.
+    await expect(locality).toBeDisabled();
 
-    await page.getByLabel('Filter by city').selectOption({ label: 'Niš' });
+    await country.selectOption({ label: 'Serbia' });
+    await expect(page.getByText('4 pets found')).toBeVisible();
+    await expect(page).toHaveURL(/country=RS/);
+
+    // Serbian Cyrillic finds the Latin spellings, without picking a suggestion.
+    await locality.fill('Чачак');
+    await expect(page.getByText('3 pets found')).toBeVisible();
+    await expect(page).toHaveURL(/locality=/);
+    // The three spellings are suggested once, as one place.
+    await expect(page.locator('datalist option')).toHaveCount(1);
+
     await page.getByLabel('Filter by species').selectOption({ label: 'Dog' });
     await page
       .getByLabel('Sort by')
       .selectOption({ label: 'Age: youngest first' });
 
     await expect(petNames).toHaveText([`${tag} Bo`, `${tag} Ada`]);
-    await expect(page).toHaveURL(/location=nis/);
-    await expect(page.getByText('Location: Niš').first()).toBeVisible();
+    // Each card shows the place as its owner wrote it.
+    await expect(
+      page.getByText('Location: čačak, Serbia', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Location: Čačak, Serbia', { exact: true }),
+    ).toBeVisible();
 
-    // Opening a pet and going back keeps the city.
+    // Opening a pet and going back keeps the country and the typed locality.
     await page.getByRole('link', { name: `${tag} Bo` }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       `${tag} Bo`,
     );
     await page.goBack();
-    await expect(page.getByLabel('Filter by city')).toHaveValue('nis');
+    await expect(country).toHaveValue('RS');
+    await expect(locality).toHaveValue('Чачак');
     await expect(petNames).toHaveText([`${tag} Bo`, `${tag} Ada`]);
 
-    await page.getByRole('button', { name: 'Remove filter: Niš' }).click();
+    // Without diacritics, the same pets.
+    await locality.fill('cacak');
+    await expect(page).toHaveURL(/locality=cacak/);
+    await expect(petNames).toHaveText([`${tag} Bo`, `${tag} Ada`]);
 
-    await expect(page.getByLabel('Filter by city')).toHaveValue('');
-    await expect(page.getByText('3 pets found')).toBeVisible();
+    // Removing the country removes the locality too.
+    await page.getByRole('button', { name: 'Remove filter: Serbia' }).click();
+
+    await expect(country).toHaveValue('');
+    await expect(locality).toHaveValue('');
+    await expect(locality).toBeDisabled();
+    // The dogs in every country: Ada, Bo, Dan and Eve.
+    await expect(page.getByText('4 pets found')).toBeVisible();
+    await expect(page).not.toHaveURL(/locality=/);
   });
 });

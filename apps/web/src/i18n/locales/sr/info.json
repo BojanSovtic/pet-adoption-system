@@ -1,0 +1,169 @@
+{
+  "links": {
+    "about": "O projektu",
+    "terms": "Uslovi korišćenja",
+    "contact": "Kontakt"
+  },
+  "about": {
+    "title": "O projektu Udomljavanje ljubimaca",
+    "intro": "Udomljavanje ljubimaca je demo veb aplikacija u kojoj ljudi oglašavaju ljubimce kojima je potreban novi dom, a drugi šalju zahteve da ih udome.",
+    "browseLink": "Pogledaj ljubimce",
+    "sourceLink": "Izvorni kod na GitHub-u",
+    "sections": {
+      "whatItIs": {
+        "title": "Šta je ovo",
+        "paragraphs": [
+          "Nezavisni portfolio projekat koji je napravio i vodi jedan programer, Bojan Sovtić, da pokaže kompletnu veb aplikaciju: front-end u React-u i TypeScript-u, Express API i MongoDB bazu podataka.",
+          "Ovo nije prihvatilište za životinje, udruženje za zaštitu životinja niti zvanična služba za udomljavanje i nije povezano ni sa jednim od njih. Ovde se ne dogovaraju prava udomljavanja. Oglasi su primeri podataka ili objave ljudi koji isprobavaju demo, pa se ne oslanjaj na njih da bi pronašao ili udomio pravog ljubimca."
+        ]
+      },
+      "audience": {
+        "title": "Kome je namenjen",
+        "paragraphs": [
+          "Svima koje zanima kako platforma za udomljavanje može da radi: ljudima koji žele da isprobaju oglašavanje ljubimca ili slanje zahteva i programerima ili regruterima koji razgledaju projekat."
+        ]
+      },
+      "howItWorks": {
+        "title": "Kako radi",
+        "items": [
+          {
+            "term": "Pregled",
+            "text": "svako može da pretražuje i filtrira oglase, otvori stranicu ljubimca i uporedi do 3 ljubimca jedne pored drugih, bez naloga."
+          },
+          {
+            "term": "Nalog",
+            "text": "registruj se imenom i imejl adresom, pa potvrdi adresu preko linka koji ti sajt pošalje. Potvrđena adresa je potrebna da bi oglasio ljubimca, poslao zahtev, slao poruke ili prijavio problem."
+          },
+          {
+            "term": "Za vlasnike ljubimaca",
+            "text": "oglasi ljubimca sa podacima i do 5 fotografija, čitaj zahteve koje dobiješ, prihvati jednog podnosioca ili odbij zahteve uz obrazloženje i odgovaraj na poruke o svojim ljubimcima."
+          },
+          {
+            "term": "Za udomitelje",
+            "text": "pošalji zahtev za ljubimca uz kratku poruku, prati status zahteva, povuci ga dok čeka odluku i piši vlasniku ljubimca."
+          },
+          {
+            "term": "Posle udomljavanja",
+            "text": "kada je zahtev prihvaćen, vlasnik i udomitelj mogu jednom da ocene jedno drugo."
+          },
+          {
+            "term": "Bezbednost",
+            "text": "članovi mogu da prijave oglase i druge članove administratorima, koji mogu da sakriju oglase i suspenduju naloge."
+          }
+        ]
+      },
+      "project": {
+        "title": "Više o projektu",
+        "paragraphs": [
+          "Kod je javan, a stranice ispod objašnjavaju pravila, kako se postupa sa ličnim podacima i kako da stupiš u kontakt."
+        ]
+      }
+    }
+  },
+  "terms": {
+    "title": "Uslovi korišćenja",
+    "updated": "Poslednja izmena: 22. decembar 2026.",
+    "intro": "Ovi uslovi objašnjavaju kako sme da se koristi ovaj sajt. Napisani su jednostavnim jezikom za demo projekat; nisu pravni dokument koji je pregledao stručnjak.",
+    "sections": {
+      "demo": {
+        "title": "Demo, a ne služba za udomljavanje",
+        "paragraphs": [
+          "Udomljavanje ljubimaca je portfolio demo koji vodi fizičko lice (vidi O projektu). Ovde se ne dogovaraju prava udomljavanja, a članovi, oglasi i ljubimci nisu provereni. Ne koristi sajt da bi poklonio, pronašao, kupio ili prodao pravu životinju."
+        ]
+      },
+      "account": {
+        "title": "Tvoj nalog",
+        "items": [
+          "Registruj se imejl adresom kojoj imaš pristup. Ime može biti bilo koje, ali se ne predstavljaj kao druga stvarna osoba ili organizacija.",
+          "Ne odaj svoju lozinku. Odgovoran si za ono što se radi sa tvojim nalogom.",
+          "Ne koristi tuđi nalog i ne pravi naloge automatski ili masovno."
+        ]
+      },
+      "content": {
+        "title": "Ono što objavljuješ",
+        "paragraphs": [
+          "Odgovoran si za oglase, fotografije, zahteve, poruke, ocene i prijave koje objaviš. Objavljuj samo fotografije i informacije koje imaš pravo da deliš i ne unosi tuđe lične podatke ni osetljive informacije.",
+          "Zadržavaš prava koja imaš na ono što objaviš. Objavljivanjem dozvoljavaš sajtu da to čuva, ponovo obradi fotografije i prikaže drugima kako je opisano u obaveštenju o privatnosti, dok god je na sajtu."
+        ]
+      },
+      "conduct": {
+        "title": "Nije dozvoljeno",
+        "items": [
+          "Lažni, prevarni ili obmanjujući oglasi i traženje novca, plaćanja ili depozita od bilo koga.",
+          "Uznemiravanje, pretnje, govor mržnje ili uvredljive poruke, zahtevi ili ocene.",
+          "Spam i reklamiranje.",
+          "Nezakonit, seksualni ili nasilan sadržaj ili sadržaj koji podstiče nanošenje štete životinjama.",
+          "Korišćenje podataka drugih članova, na primer imejl adrese podnosioca zahteva, za bilo šta osim udomljavanja zbog kog su podeljeni.",
+          "Pokušaji da se sajt pokvari, preoptereti ili da se zaobiđu njegova zaštita i ograničenja, uključujući automatsko prikupljanje sadržaja."
+        ]
+      },
+      "moderation": {
+        "title": "Moderacija",
+        "paragraphs": [
+          "Administratori mogu da sakriju oglase i suspenduju naloge koji krše ove uslove, a osoba koja vodi sajt može da ukloni sadržaj koji ih krši. Sajt se ne nadgleda stalno, pa problemi mogu da promaknu: prijavi ih dugmetom Prijavi oglas ili Prijavi člana ili kako je opisano na stranici Kontakt."
+        ]
+      },
+      "availability": {
+        "title": "Dostupnost",
+        "paragraphs": [
+          "Sajt radi na besplatnim hosting planovima. Može sporo da se pokreće, da bude nedostupan, izmenjen ili ugašen u bilo kom trenutku bez najave, a sadržaj koji objaviš može da se izgubi. Sačuvaj sopstvenu kopiju svega što ti je važno."
+        ]
+      },
+      "noGuarantees": {
+        "title": "Bez garancija",
+        "paragraphs": [
+          "Sajt se nudi takav kakav jeste, bez obećanja da je tačan, bezbedan, bez grešaka ili dostupan. Osoba koja vodi sajt ne proverava šta članovi objavljuju i nije strana u dogovorima između članova. Ništa u ovim uslovima ne oduzima prava koja imaš po zakonu."
+        ]
+      },
+      "leaving": {
+        "title": "Napuštanje sajta",
+        "paragraphs": [
+          "Možeš da prestaneš da koristiš sajt u bilo kom trenutku. Sajt još ne omogućava da sam obrišeš nalog; obaveštenje o privatnosti objašnjava kako da to zatražiš."
+        ]
+      },
+      "changes": {
+        "title": "Izmene ovih uslova",
+        "paragraphs": [
+          "Ako se ovi uslovi promene, menja se i datum na vrhu stranice."
+        ]
+      }
+    }
+  },
+  "contact": {
+    "title": "Kontakt i povratne informacije",
+    "intro": "Našao si grešku, netačan ili neprikladan oglas ili imaš pitanje o svojim podacima? Evo kako da stupiš u kontakt sa osobom koja vodi sajt.",
+    "issuesLink": "Otvori issue na GitHub-u",
+    "sections": {
+      "reports": {
+        "title": "Neprikladni oglasi ili članovi",
+        "paragraphs": [
+          "Ako si prijavljen sa potvrđenom imejl adresom, koristi Prijavi oglas na stranici ljubimca ili Prijavi člana na profilu člana. Prijave idu administratorima, a prijavljeni član ne dobija obaveštenje. Poruke i ocene još ne mogu da se prijave u aplikaciji: umesto toga piši na adresu ispod."
+        ]
+      },
+      "bugs": {
+        "title": "Greške i predlozi",
+        "paragraphs": [
+          "Otvori issue u GitHub repozitorijumu projekta (potreban je GitHub nalog). Issue-i su javni, pa ne unosi lične podatke, lozinke ni snimke ekrana na kojima se vide podaci drugih članova."
+        ]
+      },
+      "privacy": {
+        "title": "Zahtevi u vezi sa privatnošću",
+        "paragraphs": [
+          "Da zatražiš kopiju svojih podataka, ispravku ili brisanje naloga, piši na adresu ispod, po mogućstvu sa imejl adrese svog naloga. Obaveštenje o privatnosti objašnjava šta se čuva i šta brisanje uklanja."
+        ]
+      },
+      "email": {
+        "title": "Imejl",
+        "paragraphs": [
+          "Za sve ostalo ili za ono što ne želiš da objaviš javno. Ovo je projekat jedne osobe, pa odgovor može da potraje."
+        ]
+      },
+      "emergencies": {
+        "title": "Hitni slučajevi",
+        "paragraphs": [
+          "Ovaj sajt ne može da pomogne u hitnom slučaju koji uključuje životinju ili osobu. Obrati se veterinaru, lokalnom prihvatilištu za životinje ili hitnim službama."
+        ]
+      }
+    }
+  }
+}

@@ -15,12 +15,14 @@ import type {
 } from '@pet-adoption/models';
 
 import '../../../i18n/config';
+import { ApiError } from '../../../lib/api-client';
 import { pageOf } from '../../../lib/testing/page-of';
 import { getCurrentUser } from '../../auth/api/get-current-user';
 import {
   getMyApplications,
   getPendingApplicationCount,
   getReceivedApplications,
+  rateApplication,
   rejectApplication,
   runApplicationAction,
 } from '../api/applications';
@@ -31,6 +33,7 @@ vi.mock('../api/applications', async (importOriginal) => ({
   getMyApplications: vi.fn(),
   getReceivedApplications: vi.fn(),
   getPendingApplicationCount: vi.fn(),
+  rateApplication: vi.fn(),
   rejectApplication: vi.fn(),
   runApplicationAction: vi.fn(),
 }));
@@ -499,6 +502,238 @@ describe('ApplicationsPage', () => {
         ).toBeNull();
       });
       expect(getPendingApplicationCount).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('rating an accepted adoption', () => {
+    const acceptedReceived = (ratedByMe: boolean): ReceivedApplication => ({
+      ...received('received-1', 'accepted'),
+      pet: { _id: 'pet-1', name: 'Milo', species: 'dog', status: 'adopted' },
+      ratedByMe,
+    });
+    const acceptedMine = (ratedByMe: boolean): MyApplication => ({
+      ...mine,
+      status: 'accepted',
+      pet: { ...mine.pet, status: 'adopted' },
+      ratedByMe,
+    });
+    const rating = {
+      _id: 'rating-1',
+      score: 4,
+      raterRole: 'owner' as const,
+      rater: { _id: user._id, name: user.name },
+      createdAt: '2026-03-01T00:00:00.000Z',
+    };
+    const comment = () =>
+      within(screen.getByRole('alertdialog')).getByRole('textbox', {
+        name: 'Comment (optional)',
+      }) as HTMLTextAreaElement;
+    const star = (name: string) =>
+      within(screen.getByRole('alertdialog')).getByRole('radio', {
+        name,
+      }) as HTMLInputElement;
+    const submit = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Submit rating' }));
+
+    const openRatingDialog = async () => {
+      vi.mocked(getReceivedApplications).mockResolvedValue(
+        pageOf([acceptedReceived(false)]),
+      );
+      vi.mocked(getMyApplications).mockResolvedValue(pageOf([]));
+      renderPage(user);
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Rate the adopter' }),
+      );
+
+      return screen.getByRole('alertdialog');
+    };
+
+    beforeEach(() => {
+      vi.mocked(rateApplication).mockReset();
+    });
+
+    it('offers the right action on each side, and only on accepted applications', async () => {
+      vi.mocked(getReceivedApplications).mockResolvedValue(
+        pageOf([acceptedReceived(false), received('received-2', 'pending')]),
+      );
+      vi.mocked(getMyApplications).mockResolvedValue(
+        pageOf([acceptedMine(true)]),
+      );
+      renderPage(user);
+
+      expect(
+        await screen.findAllByRole('button', { name: 'Rate the adopter' }),
+      ).toHaveLength(1);
+      expect(
+        screen.queryByRole('button', { name: 'Rate the owner' }),
+      ).toBeNull();
+      expect(screen.getByText('You rated this adoption.')).toBeTruthy();
+    });
+
+    it('asks the applicant to rate the owner', async () => {
+      vi.mocked(getReceivedApplications).mockResolvedValue(pageOf([]));
+      vi.mocked(getMyApplications).mockResolvedValue(
+        pageOf([acceptedMine(false)]),
+      );
+      renderPage(user);
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Rate the owner' }),
+      );
+
+      expect(
+        screen.getByRole('alertdialog', { name: "Rate Luna's owner" }),
+      ).toBeTruthy();
+    });
+
+    it('offers five native radio buttons in one labelled group, and says ratings are final', async () => {
+      const dialog = await openRatingDialog();
+
+      expect(
+        within(dialog).getByRole('heading', {
+          name: 'Rate Ana as an adopter',
+        }),
+      ).toBeTruthy();
+      const group = within(dialog).getByRole('radiogroup', { name: /Score/ });
+      const stars = within(group).getAllByRole('radio');
+
+      expect(stars).toHaveLength(5);
+      ['1 star', '2 stars', '3 stars', '4 stars', '5 stars'].forEach(
+        (name, index) => {
+          expect(within(group).getByRole('radio', { name })).toBe(stars[index]);
+        },
+      );
+      // One name: the browser moves between them with the arrow keys.
+      expect(
+        new Set(stars.map((input) => input.getAttribute('name'))).size,
+      ).toBe(1);
+      expect(
+        within(dialog).getByText(
+          "Ratings can't be changed. Don't include contact details or personal information.",
+        ).id,
+      ).toBe(comment().getAttribute('aria-describedby'));
+    });
+
+    it('requires a score and moves focus to the stars', async () => {
+      const dialog = await openRatingDialog();
+
+      submit();
+
+      expect(
+        await within(dialog).findByText(
+          'Please choose a score from 1 to 5 stars.',
+        ),
+      ).toBeTruthy();
+      const group = within(dialog).getByRole('radiogroup', { name: /Score/ });
+      expect(group.getAttribute('aria-invalid')).toBe('true');
+      expect(group.getAttribute('aria-describedby')).toBe(
+        within(dialog).getByText('Please choose a score from 1 to 5 stars.').id,
+      );
+      await waitFor(() => {
+        expect(document.activeElement).toBe(group);
+      });
+      expect(rateApplication).not.toHaveBeenCalled();
+
+      fireEvent.click(star('2 stars'));
+      expect(
+        within(dialog).queryByText('Please choose a score from 1 to 5 stars.'),
+      ).toBeNull();
+    });
+
+    it('sends the score and trimmed comment once, then shows the rated state', async () => {
+      let resolve: ((value: typeof rating) => void) | undefined;
+      vi.mocked(rateApplication).mockReturnValue(
+        new Promise((done) => {
+          resolve = done;
+        }),
+      );
+      await openRatingDialog();
+
+      fireEvent.click(star('4 stars'));
+      fireEvent.change(comment(), {
+        target: { value: '  Very well prepared.  ' },
+      });
+      submit();
+
+      // While it is being sent, it can't be sent again.
+      const sending = await screen.findByRole('button', {
+        name: 'Submitting...',
+      });
+      expect(sending).toHaveProperty('disabled', true);
+      fireEvent.click(sending);
+      expect(rateApplication).toHaveBeenCalledTimes(1);
+      expect(rateApplication).toHaveBeenCalledWith('received-1', {
+        score: 4,
+        comment: 'Very well prepared.',
+      });
+
+      vi.mocked(getReceivedApplications).mockResolvedValue(
+        pageOf([acceptedReceived(true)]),
+      );
+      resolve?.(rating);
+
+      expect(await screen.findByText('You rated this adoption.')).toBeTruthy();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Rate the adopter' }),
+      ).toBeNull();
+    });
+
+    it('leaves out an empty or spaces-only comment', async () => {
+      vi.mocked(rateApplication).mockResolvedValue(rating);
+      await openRatingDialog();
+
+      fireEvent.click(star('5 stars'));
+      fireEvent.change(comment(), { target: { value: '   ' } });
+      submit();
+
+      await waitFor(() => {
+        expect(rateApplication).toHaveBeenCalledWith('received-1', {
+          score: 5,
+        });
+      });
+    });
+
+    it('keeps the dialog and what was typed when the server refuses', async () => {
+      vi.mocked(rateApplication).mockRejectedValue(
+        new ApiError(429, 'RATE_LIMITED'),
+      );
+      const dialog = await openRatingDialog();
+
+      fireEvent.click(star('3 stars'));
+      fireEvent.change(comment(), { target: { value: 'Friendly.' } });
+      submit();
+
+      expect(await within(dialog).findByRole('alert')).toBeTruthy();
+      expect(screen.getByRole('alertdialog')).toBe(dialog);
+      expect(comment().value).toBe('Friendly.');
+      expect(star('3 stars').checked).toBe(true);
+    });
+
+    it('shows the rated state when the adoption was already rated elsewhere', async () => {
+      vi.mocked(rateApplication).mockRejectedValue(
+        new ApiError(409, 'ALREADY_RATED'),
+      );
+      await openRatingDialog();
+      vi.mocked(getReceivedApplications).mockResolvedValue(
+        pageOf([acceptedReceived(true)]),
+      );
+
+      fireEvent.click(star('4 stars'));
+      submit();
+
+      expect(await screen.findByText('You rated this adoption.')).toBeTruthy();
+    });
+
+    it('starts empty again after cancelling', async () => {
+      await openRatingDialog();
+      fireEvent.click(star('4 stars'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Rate the adopter' }));
+
+      expect(star('4 stars').checked).toBe(false);
     });
   });
 });

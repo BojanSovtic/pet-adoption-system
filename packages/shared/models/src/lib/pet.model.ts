@@ -1,3 +1,10 @@
+import type {
+  CountryCode,
+  PetHandoverOption,
+  PetLocation,
+  PetLocationInput,
+} from './location.model.js';
+
 /** `rodent` covers hamsters, guinea pigs, rats, mice and similar. */
 export const PET_SPECIES = [
   'dog',
@@ -58,41 +65,6 @@ export type PetProfile = {
   aloneTime: PetAloneTime;
 };
 
-/**
- * Where the pet is: one of Serbia's larger cities, as a stable ASCII id
- * (names are translated in the web app). A fixed list keeps the location
- * filter an exact match; owners elsewhere choose the nearest city. Pets
- * listed before locations existed have none (`null`).
- */
-export const PET_LOCATIONS = [
-  'beograd',
-  'novi-sad',
-  'nis',
-  'kragujevac',
-  'subotica',
-  'zrenjanin',
-  'pancevo',
-  'cacak',
-  'kraljevo',
-  'novi-pazar',
-  'smederevo',
-  'leskovac',
-  'valjevo',
-  'krusevac',
-  'vranje',
-  'sabac',
-  'uzice',
-  'sombor',
-  'pozarevac',
-  'pirot',
-  'zajecar',
-  'kikinda',
-  'sremska-mitrovica',
-  'jagodina',
-  'vrsac',
-] as const;
-export type PetLocation = (typeof PET_LOCATIONS)[number];
-
 export const PET_STATUSES = ['available', 'pending', 'adopted'] as const;
 export type PetStatus = (typeof PET_STATUSES)[number];
 
@@ -144,8 +116,13 @@ export type Pet = PetProfile & {
   species: PetSpecies;
   age: number;
   description: string;
-  /** `null` for pets listed before locations existed. */
+  /**
+   * Where the pet can be handed over (see location.model.ts); `null` for
+   * pets listed before locations existed.
+   */
   location: PetLocation | null;
+  /** At least one option; empty for pets listed before handover existed. */
+  handover: PetHandoverOption[];
   status: PetStatus;
   /**
    * `true` when an admin hid the listing. Hidden pets are left out of the
@@ -167,14 +144,20 @@ export type Pet = PetProfile & {
 /**
  * The photo is not part of this input; it has its own endpoint. Profile facts
  * are optional (older clients don't send them); omitted ones are stored as
- * their DEFAULT_PET_PROFILE value. The location is required.
+ * their DEFAULT_PET_PROFILE value.
+ *
+ * `location` and `handover` are optional only while clients released before
+ * them may still be open: the API accepts their requests, and an update that
+ * omits either keeps the stored value. Current clients always send both; the
+ * API will require them again once old clients are gone.
  */
 export type CreatePetInput = {
   name: string;
   species: PetSpecies;
   age: number;
   description: string;
-  location: PetLocation;
+  location?: PetLocationInput;
+  handover?: PetHandoverOption[];
   sex?: PetSex;
   breed?: string;
   compatibility?: Partial<PetCompatibility>;
@@ -183,7 +166,8 @@ export type CreatePetInput = {
 
 /**
  * `PUT` replaces every client-editable field, so it takes the same input as
- * create: an omitted profile fact is reset to its default. Photos, `status`
+ * create: an omitted profile fact is reset to its default (an omitted
+ * `location` or `handover` is kept, see CreatePetInput). Photos, `status`
  * and timestamps are server-managed and never part of the input.
  */
 export type UpdatePetInput = CreatePetInput;
@@ -223,8 +207,14 @@ export type PetListQuery = {
   search?: string;
   species?: PetSpecies;
   status?: PetStatus;
-  /** Exact match; pets without a location never match. */
-  location?: PetLocation;
+  /** Exact match on the country; pets without a location never match. */
+  country?: CountryCode;
+  /**
+   * A locality as typed or suggested. The API compares its `toLocalityKey`
+   * with the stored keys, so any spelling with the same key matches. Needs
+   * `country`: the same name exists in many countries.
+   */
+  locality?: string;
   sex?: PetSexFilter;
   goodWith?: PetCompatibilityTarget[];
   ageMin?: number;

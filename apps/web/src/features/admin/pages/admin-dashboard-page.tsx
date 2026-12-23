@@ -67,11 +67,11 @@ const AdminDashboardPage = () => {
       <PageHeader title={t('title')} description={t('dashboard.description')} />
 
       {isPending ? (
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           <p role="status" className="sr-only">
             {t('loading')}
           </p>
-          {[0, 1, 2].map((index) => (
+          {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className="h-44 rounded-lg" />
           ))}
         </div>
@@ -88,7 +88,7 @@ const AdminDashboardPage = () => {
         />
       ) : (
         <>
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
             <StatCard
               title={t('dashboard.users')}
               total={data.users.total}
@@ -129,6 +129,15 @@ const AdminDashboardPage = () => {
                   data.applications[status],
                 ])}
               />
+            </StatCard>
+
+            {/* The reports page shows open reports by default. */}
+            <StatCard
+              title={t('dashboard.reports')}
+              total={data.reports.open}
+              to="/admin/reports"
+            >
+              {t('dashboard.reportsHint')}
             </StatCard>
           </div>
 

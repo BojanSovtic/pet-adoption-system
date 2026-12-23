@@ -162,7 +162,7 @@ export const toPublicUser = (user: StoredUser): User => ({
  */
 export const findPublicProfile = async (
   id: string,
-): Promise<PublicUserProfile | null> => {
+): Promise<Omit<PublicUserProfile, 'ratingSummary'> | null> => {
   const user = await UserModel.findById(id, 'name createdAt').lean();
 
   return user

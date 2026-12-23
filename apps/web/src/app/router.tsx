@@ -5,15 +5,19 @@ import {
   type RouteObject,
 } from 'react-router-dom';
 
+import { AboutPage } from './about-page';
 import { AppShell } from './app-shell';
+import { ContactPage } from './contact-page';
 import { NotFoundPage } from './not-found-page';
 import { PrivacyPage } from './privacy-page';
 import { RouteErrorPage } from './route-error-page';
+import { TermsPage } from './terms-page';
 import { AdminLayout } from '../features/admin/components/admin-layout';
 import { AdminApplicationsPage } from '../features/admin/pages/admin-applications-page';
 import { AdminAuditPage } from '../features/admin/pages/admin-audit-page';
 import { AdminDashboardPage } from '../features/admin/pages/admin-dashboard-page';
 import { AdminPetsPage } from '../features/admin/pages/admin-pets-page';
+import { AdminReportsPage } from '../features/admin/pages/admin-reports-page';
 import { AdminUsersPage } from '../features/admin/pages/admin-users-page';
 import { ApplicationsPage } from '../features/applications/pages/applications-page';
 import { LoginPage } from '../features/auth/pages/login-page';
@@ -21,6 +25,7 @@ import { ConversationPage } from '../features/messages/pages/conversation-page';
 import { ConversationsPage } from '../features/messages/pages/conversations-page';
 import { RegisterPage } from '../features/auth/pages/register-page';
 import { VerifyEmailPage } from '../features/auth/pages/verify-email-page';
+import { ComparePetsPage } from '../features/pets/pages/compare-pets-page';
 import { PetsPage } from '../features/pets/pages/pets-page';
 import { PetDetailsPage } from '../features/pets/pages/pet-details-page';
 import { MyPetsPage } from '../features/pets/pages/my-pets-page';
@@ -55,6 +60,7 @@ export const routes: RouteObject[] = [
             element: <PetsPage />,
           },
           { path: '/pets/:id', element: <PetDetailsPage /> },
+          { path: '/compare', element: <ComparePetsPage /> },
           {
             path: '/pets/new',
             element: <PetFormPage />,
@@ -77,6 +83,7 @@ export const routes: RouteObject[] = [
               { path: 'users', element: <AdminUsersPage /> },
               { path: 'pets', element: <AdminPetsPage /> },
               { path: 'applications', element: <AdminApplicationsPage /> },
+              { path: 'reports', element: <AdminReportsPage /> },
               { path: 'audit', element: <AdminAuditPage /> },
             ],
           },
@@ -84,7 +91,10 @@ export const routes: RouteObject[] = [
           { path: '/register', element: <RegisterPage /> },
           // The link in the confirmation email (the API builds it).
           { path: '/verify-email', element: <VerifyEmailPage /> },
+          { path: '/about', element: <AboutPage /> },
+          { path: '/terms', element: <TermsPage /> },
           { path: '/privacy', element: <PrivacyPage /> },
+          { path: '/contact', element: <ContactPage /> },
           {
             path: '*',
             element: <NotFoundPage />,

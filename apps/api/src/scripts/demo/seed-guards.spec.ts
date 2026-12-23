@@ -12,6 +12,7 @@ import {
   isRepeatSafeRequest,
   missingDemoMessages,
   pendingApplicationsOutsideSeed,
+  reportSubmission,
 } from './seed-guards';
 
 const PET_ID = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -52,12 +53,15 @@ describe('isAllowedSeedRequest', () => {
     ['POST', `/applications/${APPLICATION_ID}/accept`],
     ['POST', `/applications/${APPLICATION_ID}/reject`],
     ['POST', `/applications/${APPLICATION_ID}/withdraw`],
+    ['POST', `/applications/${APPLICATION_ID}/rating`],
     ['GET', `/conversations?pet=${PET_ID}&pageSize=1`],
     ['GET', `/conversations/${APPLICATION_ID}/messages`],
     ['POST', `/pets/${PET_ID}/conversations`],
     ['POST', `/conversations/${APPLICATION_ID}/messages`],
     ['GET', '/notifications'],
     ['POST', `/notifications/${APPLICATION_ID}/read`],
+    ['POST', `/pets/${PET_ID}/reports`],
+    ['POST', `/users/${LUKA}/reports`],
   ])('allows %s %s', (method, apiPath) => {
     expect(isAllowedSeedRequest(method, apiPath)).toBe(true);
   });
@@ -83,6 +87,11 @@ describe('isAllowedSeedRequest', () => {
     // Notifications: only one at a time, never all of them.
     ['POST', '/notifications/read-all'],
     ['GET', `/conversations/${APPLICATION_ID}`],
+    // Reports: filing only, never reading or deciding them.
+    ['GET', '/admin/reports'],
+    ['POST', `/admin/reports/${APPLICATION_ID}/dismiss`],
+    ['POST', `/users/${LUKA}/reports/extra`],
+    ['POST', '/users/mine/reports'],
   ])('refuses %s %s', (method, apiPath) => {
     expect(isAllowedSeedRequest(method, apiPath)).toBe(false);
   });
@@ -131,6 +140,8 @@ describe('isRepeatSafeRequest', () => {
     ['POST', `/applications/${APPLICATION_ID}/reject`],
     ['POST', `/applications/${APPLICATION_ID}/withdraw`],
     ['POST', '/auth/login/extra'],
+    ['POST', `/pets/${PET_ID}/reports`],
+    ['POST', `/users/${LUKA}/reports`],
     ['PUT', `/pets/${PET_ID}`],
     ['DELETE', `/pets/${PET_ID}`],
   ])('treats %s %s as a change', (method, apiPath) => {
@@ -249,5 +260,34 @@ describe('demoNotificationsToMarkRead', () => {
     expect(
       demoNotificationsToMarkRead(list, seedUsers).map(({ _id }) => _id),
     ).toEqual(['1']);
+  });
+});
+
+describe('reportSubmission', () => {
+  it('counts a new report as created', () => {
+    expect(reportSubmission(201, null)).toBe('created');
+  });
+
+  it('counts "already reported" as the open report being there, so a rerun adds none', () => {
+    expect(reportSubmission(409, { code: 'ALREADY_REPORTED' })).toBe(
+      'alreadyOpen',
+    );
+  });
+
+  it('recognises an API without the report routes', () => {
+    expect(reportSubmission(404, { code: 'ROUTE_NOT_FOUND' })).toBe(
+      'unsupported',
+    );
+  });
+
+  it.each([
+    [409, { code: 'CANNOT_REPORT_SELF' }],
+    [404, { code: 'PET_NOT_FOUND' }],
+    [403, { code: 'EMAIL_NOT_VERIFIED' }],
+    [429, { code: 'RATE_LIMITED' }],
+    [409, null],
+    [500, '<html>'],
+  ])('treats %s %j as a failure', (status, body) => {
+    expect(reportSubmission(status, body)).toBeNull();
   });
 });

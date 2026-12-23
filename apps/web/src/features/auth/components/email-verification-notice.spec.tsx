@@ -20,6 +20,12 @@ import { http } from '../../../lib/api-client';
 import { respondWith } from '../../../lib/testing/mock-http-adapter';
 import { pageOf } from '../../../lib/testing/page-of';
 
+// Typing a locality asks for suggestions after a pause, which can come after
+// a test has restored the real adapter.
+vi.mock('../../pets/api/search-localities', () => ({
+  searchLocalities: vi.fn().mockResolvedValue([]),
+}));
+
 const RESEND = '/auth/email-verification/resend';
 const NOTICE = 'Confirm your email address';
 const NOT_VERIFIED =
@@ -43,7 +49,8 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -327,9 +334,11 @@ describe('an action the API refuses with EMAIL_NOT_VERIFIED', () => {
         });
         type(/^Age/, '3');
         type('Description', 'Calm and friendly.');
-        fireEvent.change(screen.getByLabelText('City'), {
-          target: { value: 'nis' },
+        fireEvent.change(screen.getByLabelText('Country'), {
+          target: { value: 'RS' },
         });
+        type('Town, village or neighbourhood', 'Niš');
+        fireEvent.click(screen.getByLabelText('Meet nearby'));
         const form = screen.getByLabelText('Name').closest('form');
         fireEvent.submit(form as HTMLFormElement);
       },

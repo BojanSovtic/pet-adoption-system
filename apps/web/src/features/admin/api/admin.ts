@@ -5,7 +5,10 @@ import type {
   AdminAuditListQuery,
   AdminPet,
   AdminPetListQuery,
+  AdminReport,
+  AdminReportListQuery,
   AdminStats,
+  CloseReportInput,
   AdminUserListQuery,
   AdminUser,
   ModerationInput,
@@ -29,6 +32,8 @@ export const adminQueryKeys = {
   applications: (query: AdminApplicationListQuery) =>
     ['admin', 'applications', query] as const,
   audit: (query: AdminAuditListQuery) => ['admin', 'audit', query] as const,
+  reports: (query: AdminReportListQuery) =>
+    ['admin', 'reports', query] as const,
 };
 
 export const getAdminStats = async (): Promise<AdminStats> => {
@@ -98,6 +103,38 @@ export const hidePet = async (
 
 export const restorePet = async (petId: string): Promise<Pet> => {
   const { data } = await http.post<Pet>(`/admin/pets/${petId}/restore`);
+  return data;
+};
+
+export const getAdminReports = async (
+  query: AdminReportListQuery,
+): Promise<Paginated<AdminReport>> => {
+  const { data } = await http.get<Paginated<AdminReport>>('/admin/reports', {
+    params: query,
+  });
+  return data;
+};
+
+/** Final: a closed report can't be reopened or decided again. */
+export const resolveReport = async (
+  reportId: string,
+  input: CloseReportInput,
+): Promise<AdminReport> => {
+  const { data } = await http.post<AdminReport>(
+    `/admin/reports/${reportId}/resolve`,
+    input,
+  );
+  return data;
+};
+
+export const dismissReport = async (
+  reportId: string,
+  input: CloseReportInput,
+): Promise<AdminReport> => {
+  const { data } = await http.post<AdminReport>(
+    `/admin/reports/${reportId}/dismiss`,
+    input,
+  );
   return data;
 };
 

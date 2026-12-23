@@ -78,5 +78,25 @@
     "yourReason": "Your explanation to the applicant",
     "noReason": "No explanation was recorded for this decision.",
     "noReasonAdopted": "No explanation was recorded for this decision. {{name}} has since been adopted."
+  },
+  "rating": {
+    "rateAdopter": "Rate the adopter",
+    "rateOwner": "Rate the owner",
+    "rated": "You rated this adoption.",
+    "titleAdopter": "Rate {{name}} as an adopter",
+    "titleOwner": "Rate {{pet}}'s owner",
+    "description": "How was the adoption process with this person? Your rating appears on their profile with your name.",
+    "hint": "Ratings can't be changed. Don't include contact details or personal information.",
+    "scoreLabel": "Score",
+    "star_one": "{{count}} star",
+    "star_other": "{{count}} stars",
+    "scoreRequired": "Please choose a score from 1 to 5 stars.",
+    "commentLabel": "Comment (optional)",
+    "commentTooLong": "The comment must be at most 500 characters.",
+    "submit": "Submit rating",
+    "submitting": "Submitting...",
+    "cancel": "Cancel",
+    "success": "Your rating was saved.",
+    "error": "The rating could not be saved. Please try again."
   }
 }

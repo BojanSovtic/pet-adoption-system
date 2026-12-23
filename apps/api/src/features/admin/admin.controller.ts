@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
 import type {
   AdminAuditAction,
+  CloseReportInput,
   ModerationInput,
   UpdateUserRoleInput,
 } from '@pet-adoption/models';
@@ -17,10 +18,12 @@ import {
   adminApplicationListQuerySchema,
   adminAuditListQuerySchema,
   adminPetListQuerySchema,
+  adminReportListQuerySchema,
   adminUserListQuerySchema,
 } from './admin.schema';
 import { getAdminStats, listAdminPets, listAdminUsers } from './admin.service';
 import { hidePet, restorePet } from './pet-moderation.service';
+import { closeReport, listAdminReports } from './report-review.service';
 import {
   changeUserRole,
   reinstateUser,
@@ -43,6 +46,14 @@ const getUserId = (req: Request<Params>): string => {
 const getPetId = (req: Request<Params>): string => {
   if (!mongoose.isValidObjectId(req.params.id)) {
     throw new BadRequestError('INVALID_PET_ID');
+  }
+
+  return req.params.id;
+};
+
+const getReportId = (req: Request<Params>): string => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    throw new BadRequestError('INVALID_REPORT_ID');
   }
 
   return req.params.id;
@@ -184,6 +195,38 @@ export const listAdminApplicationsController = async (
   await recordListView(req, 'applications.viewed', query, page.items.length);
   res.json(page);
 };
+
+/** The report queue: it shows who reported whom, so the view is recorded. */
+export const listAdminReportsController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const query = parseInput(adminReportListQuerySchema, req.query);
+  const page = await listAdminReports(query);
+
+  await recordListView(req, 'reports.viewed', query, page.items.length);
+  res.json(page);
+};
+
+const closeReportController =
+  (status: 'resolved' | 'dismissed') =>
+  async (
+    req: Request<Params, unknown, CloseReportInput>,
+    res: Response,
+  ): Promise<void> => {
+    res.json(
+      await closeReport({
+        reportId: getReportId(req),
+        status,
+        note: req.body.note,
+        actorId: getAuthenticatedUserId(req),
+        source: 'admin-ui',
+      }),
+    );
+  };
+
+export const resolveReportController = closeReportController('resolved');
+export const dismissReportController = closeReportController('dismissed');
 
 /** Reading the audit log itself isn't recorded (it holds no new data). */
 export const listAdminAuditController = async (

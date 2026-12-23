@@ -4,6 +4,7 @@ import type {
   ApplicationStatus,
 } from './adoption-application.model.js';
 import type { Pet, PetListQuery, PetStatus } from './pet.model.js';
+import type { ReportTargetType } from './report.model.js';
 import type { User, UserRole } from './user.model.js';
 
 // Types of the administration API (`/api/admin`, admins only). Responses
@@ -25,6 +26,8 @@ export type AdminStats = {
   users: { total: number; admins: number; suspended: number };
   pets: { total: number; hidden: number } & Record<PetStatus, number>;
   applications: { total: number } & Record<ApplicationStatus, number>;
+  /** Reports still waiting for an admin. */
+  reports: { open: number };
   /** The most recent audited admin *changes* (no read events), newest first. */
   recentActivity: AdminAuditEntry[];
 };
@@ -116,6 +119,8 @@ export const ADMIN_CHANGE_ACTIONS = [
   'user.email.verified',
   'pet.hidden',
   'pet.restored',
+  'report.resolved',
+  'report.dismissed',
 ] as const;
 
 /** Reads of lists that show other people's names and email addresses. */
@@ -123,6 +128,7 @@ export const ADMIN_READ_ACTIONS = [
   'users.viewed',
   'pets.viewed',
   'applications.viewed',
+  'reports.viewed',
 ] as const;
 
 export const ADMIN_AUDIT_ACTIONS = [
@@ -150,6 +156,9 @@ export type AdminAuditMetadata = {
   search?: boolean;
   filters?: string[];
   resultCount?: number;
+  /** The closed report; never its comment or the admin's note. */
+  reportId?: string;
+  reportTargetType?: ReportTargetType;
 };
 
 /** One audited admin action. */

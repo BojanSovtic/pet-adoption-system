@@ -37,8 +37,9 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 
 ### Browsing (no account needed)
 
-- Paginated pet list with name search, species, status and city filters, collapsible profile filters (sex, good with children/dogs/cats, age range, time alone) shown as removable chips, and sorting by listing date, name or age in either direction. The search state lives in the URL, so the Back button and shared links keep it.
-- Pet pages with a photo gallery and profile facts: species, age, sex, breed, how the pet gets along with children, dogs and cats, and how long it can be left alone.
+- Paginated pet list with name search, species, status, country and locality filters (the locality matches any spelling: case, diacritics and Serbian Cyrillic or Latin), collapsible profile filters (sex, good with children/dogs/cats, age range, time alone) shown as removable chips, and sorting by listing date, name or age in either direction. The search state lives in the URL, so the Back button and shared links keep it.
+- Pet pages with a photo gallery and profile facts: species, age, sex, breed, how the pet gets along with children, dogs and cats, how long it can be left alone, where it is (country and town, village or neighbourhood, never an address) and how it can be handed over (pickup, meeting nearby or delivery, always at a public meeting place).
+- A comparison of up to 3 pets side by side. Pets are picked from the list or their pages into a bar at the bottom of the page; the comparison itself has its own link, so it can be shared or reloaded.
 - English and Serbian interface, switchable from the header.
 
 ### Accounts
@@ -47,6 +48,7 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 - Email confirmation: new accounts confirm their address through a single-use link before they can list a pet, apply or send messages.
 - An account menu with My pets, Add a pet, Applications, Messages and My profile.
 - A privacy notice (`/privacy`) describing what is stored, who sees it, the one session cookie and how to ask for a copy or deletion.
+- Public About (`/about`), Terms of use (`/terms`) and Contact (`/contact`) pages, linked from the footer.
 - Public member profiles (visible to signed-in users) that show only the name, join date and currently listed pets.
 
 ### Listing pets
@@ -68,10 +70,15 @@ It is a portfolio and learning project built with React, Express and MongoDB in 
 - At most 5 messages can wait for a reply at once; answering someone is always possible.
 - In-app notifications behind a bell in the header: new messages, new applications for your pets, and decisions on your applications. Each opens the related conversation, applications page or pet page.
 
+### Reports
+
+- Signed-in members with a confirmed email address can report another member's profile or a pet listing to the admins, choosing a reason and adding optional details. One open report per member and target; nobody can report themselves or their own pets.
+- Only admins see reports. The reported member isn't notified, and a report hides or suspends nothing by itself.
+
 ### Administration
 
-- An admin area for users with the `admin` role: platform statistics and lists of all users, pets and applications.
-- Admins can grant or remove the admin role, suspend and reinstate accounts, and hide or restore listings. Applications are read-only for admins, and adoption decisions stay with the pet's owner.
+- An admin area for users with the `admin` role: platform statistics and lists of all users, pets and applications, and a queue of members' reports.
+- Admins can grant or remove the admin role, suspend and reinstate accounts, hide or restore listings, and resolve or dismiss reports with an internal note. Nobody decides a report about themselves. Applications are read-only for admins, and adoption decisions stay with the pet's owner.
 - Every admin change, refused change attempt and view of personal data is recorded in a hash-chained audit log, which `pnpm audit:verify` checks for tampering.
 - The first admin is created from the command line. Registration never assigns a role.
 
@@ -90,15 +97,15 @@ All rules, including rate limits and edge cases, are in [docs/requirements.md](d
 
 ## Tech stack
 
-| Area                 | Technologies                                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Frontend             | React 19, TypeScript, Vite, React Router 7, TanStack Query, Axios, Tailwind CSS 4 with shadcn/ui, react-i18next, zod  |
-| Backend              | Node.js 22, Express 4, express-session with connect-mongo, Argon2, multer with sharp, express-rate-limit, helmet, zod |
-| Database and storage | MongoDB 8 (replica set, for transactions) with Mongoose 9; pet photos on local disk or in Cloudinary                  |
-| Shared code          | `@pet-adoption/models`: API types, constants and state machines, with no runtime dependencies                         |
-| Testing              | Vitest, Testing Library, Supertest, mongodb-memory-server, Playwright                                                 |
-| Tooling              | Nx 23 monorepo, pnpm workspaces, esbuild (API bundle), ESLint, Prettier, Docker and Docker Compose, GitHub Actions    |
-| Hosting (live demo)  | Cloudflare Pages (web app and an `/api` proxy Function), Render (API Docker image), MongoDB Atlas, Cloudinary         |
+| Area                 | Technologies                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Frontend             | React 19, TypeScript, Vite, React Router 7, TanStack Query, Zustand, Axios, Tailwind CSS 4 with shadcn/ui, react-i18next, zod |
+| Backend              | Node.js 22, Express 4, express-session with connect-mongo, Argon2, multer with sharp, express-rate-limit, helmet, zod         |
+| Database and storage | MongoDB 8 (replica set, for transactions) with Mongoose 9; pet photos on local disk or in Cloudinary                          |
+| Shared code          | `@pet-adoption/models`: API types, constants and state machines, with no runtime dependencies                                 |
+| Testing              | Vitest, Testing Library, Supertest, mongodb-memory-server, Playwright                                                         |
+| Tooling              | Nx 23 monorepo, pnpm workspaces, esbuild (API bundle), ESLint, Prettier, Docker and Docker Compose, GitHub Actions            |
+| Hosting (live demo)  | Cloudflare Pages (web app and an `/api` proxy Function), Render (API Docker image), MongoDB Atlas, Cloudinary                 |
 
 ## Architecture
 
@@ -112,9 +119,9 @@ docs/                    Project documentation
 ```
 
 - **Monorepo.** Both apps depend on `@pet-adoption/models` and on nothing else in the workspace; the web app and the API never import each other. Linting rejects relative imports across projects, the library's `package.json` `exports` allow only its entry point, and pnpm links only declared workspace packages. Nx tags exist but don't restrict anything yet ([architecture.md §7](docs/architecture.md#7-nx-workspace-and-module-boundaries)).
-- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `notifications`, `users`, `auth`, `admin`), each with `api/` (one function per endpoint and its query keys), `pages/`, `components/` and, where needed, `hooks/` and `utils/`. It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling; React Router only chooses the page.
+- **Web app.** A Vite-built React SPA organized into feature folders (`pets`, `applications`, `messages`, `notifications`, `users`, `reports`, `auth`, `admin`), each with `api/` (one function per endpoint and its query keys), `pages/`, `components/` and, where needed, `hooks/`, `utils/` and `stores/`. It talks to the API over JSON with Axios. The base URL comes from `VITE_API_URL`, and the session cookie is sent with each request. TanStack Query handles caching, retries and error handling; React Router only chooses the page. State is kept by kind: server data in TanStack Query, shareable state (list filters, the comparison) in the URL, and the one piece of temporary UI state shared across pages, the comparison shortlist, in a small in-memory Zustand store.
 - **API.** An Express app with routes, controllers, services and Mongoose models per feature. It validates every request with zod, authenticates and authorizes it, applies rate limits, runs adoption changes in transactions, and processes and stores photos. Errors go through one error handler that returns the shared error format.
-- **Database.** MongoDB stores users, sessions, pets, applications, conversations, messages and the admin audit log. It must run as a replica set because adoption decisions use transactions.
+- **Database.** MongoDB stores users, sessions, pets, applications, conversations, messages, notifications, ratings, reports and the admin audit log. It must run as a replica set because adoption decisions use transactions.
 - **Photo storage.** Photos go through a small `FileStorage` interface. Local development and Docker QA store them on disk. The live demo stores them in Cloudinary, because the API host has no persistent disk. MongoDB keeps only the storage keys.
 
 In the live demo, the browser loads the app from Cloudflare Pages and sends API requests to the same origin. A Pages Function forwards them to the API on Render, and the API refuses requests that don't come through the proxy. Keeping a single origin lets the `SameSite=Lax` session cookie work without cross-site cookies.
@@ -138,7 +145,7 @@ flowchart LR
   browser -- photo URLs --> photos
 ```
 
-Detailed diagrams are in [docs/architecture.md](docs/architecture.md): the frontend layers and a request from form to database (§2), sign-in, sessions and roles (§3), the data model (§4), the adoption state machines and the messaging and notification flow (§5), the Docker QA and E2E environments (§6) and the Nx project graph (§7).
+This is a simplified overview. The detailed diagrams are in [docs/diagrams](docs/diagrams/README.md), indexed by feature, by question and by diagram type: the system and Nx projects, a request from page to database, sign-in, email confirmation and permissions, the data model, the adoption workflow and ratings, messaging and notifications, photo uploads, administration and the environments. The explanations behind them are in [docs/architecture.md](docs/architecture.md).
 
 ## Running locally
 
@@ -350,7 +357,8 @@ The repository also contains a self-hosted alternative that was prepared and tes
 | Document                                                     | Contents                                                                                                        |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | [docs/requirements.md](docs/requirements.md)                 | Roles, workflows, business rules, rate limits and known limitations                                             |
-| [docs/architecture.md](docs/architecture.md)                 | Mermaid diagrams of the system, request pipeline, auth, data model and workflows; how the API code is organised |
+| [docs/architecture.md](docs/architecture.md)                 | How the system, request pipeline, auth, data model and workflows work; how the API code is organised            |
+| [docs/diagrams](docs/diagrams/README.md)                     | Mermaid diagrams, indexed by feature, by question and by diagram type                                           |
 | [docs/design-system.md](docs/design-system.md)               | UI tokens, components and form conventions                                                                      |
 | [docs/production-readiness.md](docs/production-readiness.md) | Security controls in place and the gaps before real users                                                       |
 | [docs/deployment.md](docs/deployment.md)                     | Operating the live demo, and the self-hosted deployment plan and configuration reference                        |
@@ -364,7 +372,7 @@ This is a portfolio project, not a service for real adoptions. It has no organiz
 
 - No password reset, account editing or self-service account deletion (deletion requests are handled by hand), and no fixed data-retention periods.
 - Messaging is basic: text only, with in-app notifications but no email notifications, per-conversation unread counts or live updates.
-- Users can't report listings or accounts. Admins act on what they find themselves.
+- Reports cover members and listings, not ratings or messages, and the reporter isn't told the outcome.
 - Rate limits are kept in memory, which suits a single API instance.
 
 The full list is in [docs/requirements.md](docs/requirements.md#known-limitations).

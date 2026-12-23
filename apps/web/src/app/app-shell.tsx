@@ -6,6 +6,7 @@ import { PawPrint } from 'lucide-react';
 import { EmailVerificationNotice } from '../features/auth/components/email-verification-notice';
 import { UserMenu } from '../features/auth/components/user-menu';
 import { NotificationMenu } from '../features/notifications/components/notification-menu';
+import { PetShortlistTray } from '../features/pets/components/pet-shortlist-tray';
 import { AppFooter } from './app-footer';
 import { LanguageSelect } from './language-select';
 
@@ -63,6 +64,10 @@ const AppShell = ({ children }: AppShellProps) => {
       >
         {children}
       </main>
+
+      {/* After <main> in the flow: sticky while scrolling, but it never
+          covers the end of the page or the footer. */}
+      <PetShortlistTray />
 
       <AppFooter />
     </div>

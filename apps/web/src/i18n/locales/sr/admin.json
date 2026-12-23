@@ -6,6 +6,7 @@
     "users": "Korisnici",
     "pets": "Ljubimci",
     "applications": "Zahtevi",
+    "reports": "Prijave",
     "audit": "Dnevnik izmena"
   },
   "loading": "Učitavanje...",
@@ -25,6 +26,8 @@
     "users": "Korisnici",
     "pets": "Ljubimci",
     "applications": "Zahtevi",
+    "reports": "Otvorene prijave",
+    "reportsHint": "Prijave članova koje čekaju odluku.",
     "viewAll": "Prikaži sve",
     "recentActivity": "Nedavne administratorske izmene",
     "noActivity": "Još nema administratorskih izmena.",
@@ -119,6 +122,56 @@
     "owner": "Vlasnik",
     "submitted": "Podnet {{date}}"
   },
+  "reports": {
+    "description": "Prijave članova protiv drugih članova i oglasa. Odluka o prijavi ne menja ništa drugo: člana suspenduj ili oglas sakrij posebno.",
+    "filterByStatus": "Filtriraj po statusu",
+    "filterByType": "Filtriraj po vrsti",
+    "allTypes": "Članovi i oglasi",
+    "status": {
+      "open": "Otvorena",
+      "resolved": "Rešena",
+      "dismissed": "Odbačena"
+    },
+    "type": {
+      "user": "Član",
+      "pet": "Oglas"
+    },
+    "typeFilter": {
+      "user": "Članovi",
+      "pet": "Oglasi"
+    },
+    "resultCount_one": "{{count}} prijava",
+    "resultCount_few": "{{count}} prijave",
+    "resultCount_other": "{{count}} prijava",
+    "empty": "Nijedna prijava ne odgovara ovim filterima.",
+    "pageOutOfRange": "Na ovoj strani nema prijava.",
+    "reportedMember": "Prijavljeni član",
+    "listing": "Oglas",
+    "owner": "Vlasnik",
+    "reporter": "Prijavio/la",
+    "reportedOn": "Datum prijave",
+    "comment": "Komentar",
+    "decidedBy": {
+      "resolved": "Rešio/la",
+      "dismissed": "Odbacio/la"
+    },
+    "decidedOn": "Datum odluke",
+    "note": "Interna napomena",
+    "deletedAccount": "Ovaj nalog više ne postoji",
+    "deletedListing": "Ovaj oglas više ne postoji",
+    "deletedSubject": "obrisano",
+    "ownReport": "Ova prijava se odnosi na tebe ili tvoj oglas, pa o njoj mora da odluči drugi administrator.",
+    "resolve": "Reši",
+    "dismiss": "Odbaci",
+    "actionName": "{{action}}: prijava za {{subject}} ({{reason}})",
+    "confirmResolve": "Rešiti prijavu za {{subject}}? Izaberi ovo kada je prijava opravdana i kada si je obradio/la. Ne menja ništa drugo i ne može se poništiti.",
+    "confirmResolveButton": "Da, reši",
+    "confirmDismiss": "Odbaciti prijavu za {{subject}}? Izaberi ovo kada ništa ne treba preduzeti. Ne može se poništiti.",
+    "confirmDismissButton": "Da, odbaci",
+    "noteLabel": "Interna napomena (nije obavezno, vide je samo administratori)",
+    "resolved": "Prijava je rešena.",
+    "dismissed": "Prijava je odbačena."
+  },
   "cancel": "Otkaži",
   "reasonLabel": "Razlog (nije obavezno, čuva se u dnevniku)",
   "audit": {
@@ -146,9 +199,12 @@
       "user_email_verified": "Potvrđene email adrese",
       "pet_hidden": "Sakriveni oglasi",
       "pet_restored": "Vraćeni oglasi",
+      "report_resolved": "Rešene prijave",
+      "report_dismissed": "Odbačene prijave",
       "users_viewed": "Pregledi korisnika",
       "pets_viewed": "Pregledi ljubimaca",
-      "applications_viewed": "Pregledi zahteva"
+      "applications_viewed": "Pregledi zahteva",
+      "reports_viewed": "Pregledi prijava"
     },
     "events": {
       "user_role_changed": "{{actor}}: uloga korisnika {{target}} {{from}} → {{to}}",
@@ -157,9 +213,12 @@
       "user_email_verified": "{{actor}}: potvrđena email adresa korisnika {{target}}",
       "pet_hidden": "{{actor}} je sakrio oglas {{pet}}",
       "pet_restored": "{{actor}} je vratio oglas {{pet}}",
+      "report_resolved": "{{actor}} je rešio prijavu u vezi sa korisnikom {{target}}",
+      "report_dismissed": "{{actor}} je odbacio prijavu u vezi sa korisnikom {{target}}",
       "users_viewed": "{{actor}} je pregledao spisak korisnika",
       "pets_viewed": "{{actor}} je pregledao spisak ljubimaca",
-      "applications_viewed": "{{actor}} je pregledao spisak zahteva"
+      "applications_viewed": "{{actor}} je pregledao spisak zahteva",
+      "reports_viewed": "{{actor}} je pregledao spisak prijava"
     }
   }
 }

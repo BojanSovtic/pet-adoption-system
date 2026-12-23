@@ -80,5 +80,26 @@
     "yourReason": "Tvoje obrazloženje podnosiocu",
     "noReason": "Za ovu odluku nije zabeleženo obrazloženje.",
     "noReasonAdopted": "Za ovu odluku nije zabeleženo obrazloženje. Ljubimac {{name}} je u međuvremenu udomljen."
+  },
+  "rating": {
+    "rateAdopter": "Oceni udomitelja",
+    "rateOwner": "Oceni vlasnika",
+    "rated": "Tvoja ocena za ovo udomljavanje je sačuvana.",
+    "titleAdopter": "Oceni udomitelja: {{name}}",
+    "titleOwner": "Oceni vlasnika ljubimca {{pet}}",
+    "description": "Kako je izgledao proces udomljavanja sa ovom osobom? Ocena se prikazuje na njenom profilu, uz tvoje ime.",
+    "hint": "Ocena se ne može menjati. Ne upisuj kontakt podatke ni lične informacije.",
+    "scoreLabel": "Ocena",
+    "star_one": "{{count}} zvezdica",
+    "star_few": "{{count}} zvezdice",
+    "star_other": "{{count}} zvezdica",
+    "scoreRequired": "Izaberi ocenu od 1 do 5 zvezdica.",
+    "commentLabel": "Komentar (nije obavezno)",
+    "commentTooLong": "Komentar može imati najviše 500 znakova.",
+    "submit": "Pošalji ocenu",
+    "submitting": "Slanje...",
+    "cancel": "Otkaži",
+    "success": "Tvoja ocena je sačuvana.",
+    "error": "Ocenu nije moguće sačuvati. Pokušaj ponovo."
   }
 }

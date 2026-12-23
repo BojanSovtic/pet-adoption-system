@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
@@ -11,7 +11,9 @@ import {
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
+  COUNTRY_CODES,
   DEFAULT_PET_PROFILE,
+  isCountryCode,
   isPetEditable,
   PET_AGE_MAX,
   PET_ALONE_TIME_VALUES,
@@ -19,12 +21,17 @@ import {
   PET_COMPATIBILITY_TARGETS,
   PET_COMPATIBILITY_VALUES,
   PET_DESCRIPTION_MAX_LENGTH,
-  PET_LOCATIONS,
+  PET_HANDOVER_OPTIONS,
+  PET_LOCALITY_MAX_LENGTH,
+  PET_LOCALITY_MIN_LENGTH,
   PET_NAME_MAX_LENGTH,
   PET_SEXES,
   PET_SPECIES,
+  normalizeLocalityText,
+  toLocalityKey,
   type CreatePetInput,
   type Pet,
+  type PetHandoverOption,
 } from '@pet-adoption/models';
 
 import { FieldError } from '@/components/field-error';
@@ -50,7 +57,8 @@ import {
 } from '../api/pet-image';
 import { petQueryKeys } from '../api/pet-query-keys';
 import { updatePet } from '../api/update-pet';
-import { useLocationOptions } from '../hooks/use-location-options';
+import { useCountryOptions } from '../hooks/use-country-options';
+import { useLocalitySuggestions } from '../hooks/use-locality-suggestions';
 import {
   NO_IMAGE_CHANGE,
   PetImagesField,
@@ -90,10 +98,26 @@ const petFormSchema = z.object({
     .trim()
     .min(1, 'form.validation.descriptionRequired')
     .max(PET_DESCRIPTION_MAX_LENGTH, 'form.validation.descriptionTooLong'),
-  // A string in the form ('' until chosen); the API needs one of the ids.
-  location: z
+  // A string in the form ('' until chosen); the API needs one of the codes.
+  country: z
     .string()
-    .pipe(z.enum(PET_LOCATIONS, 'form.validation.locationRequired')),
+    .pipe(z.enum(COUNTRY_CODES, 'form.validation.countryRequired')),
+  // The same rules as the API, which stores the text as entered.
+  locality: z
+    .string()
+    .transform(normalizeLocalityText)
+    .pipe(
+      z
+        .string()
+        .min(1, 'form.validation.localityRequired')
+        .min(PET_LOCALITY_MIN_LENGTH, 'form.validation.localityTooShort')
+        .max(PET_LOCALITY_MAX_LENGTH, 'form.validation.localityTooLong')
+        .regex(/\p{L}/u, 'form.validation.localityInvalid')
+        .regex(/^\P{Cc}*$/u, 'form.validation.localityInvalid'),
+    ),
+  handover: z
+    .array(z.enum(PET_HANDOVER_OPTIONS))
+    .min(1, 'form.validation.handoverRequired'),
   sex: z.enum(PET_SEXES),
   breed: z
     .string()
@@ -113,7 +137,10 @@ const initialValues: FormValues = {
   species: 'dog',
   age: '',
   description: '',
-  location: '',
+  // No default country or handover: the owner must choose them.
+  country: '',
+  locality: '',
+  handover: [],
   sex: DEFAULT_PET_PROFILE.sex,
   breed: DEFAULT_PET_PROFILE.breed,
   ...DEFAULT_PET_PROFILE.compatibility,
@@ -124,11 +151,74 @@ const toPetInput = ({
   children,
   dogs,
   cats,
+  country,
+  locality,
+  handover,
   ...rest
 }: z.output<typeof petFormSchema>): CreatePetInput => ({
   ...rest,
+  location: { country, locality },
+  // In the canonical order, as the API stores it.
+  handover: PET_HANDOVER_OPTIONS.filter((option) => handover.includes(option)),
   compatibility: { children, dogs, cats },
 });
+
+/**
+ * The API reports location issues on its nested fields ("location.locality");
+ * the form's controls are flat. Renamed so the issue shows on, and focuses,
+ * the control the user can fix, instead of only the form's general message.
+ * A missing location object as a whole goes to the country, the first of
+ * the two controls.
+ */
+const toFormFieldError = (error: Error | null): Error | null => {
+  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_FAILED') {
+    return error;
+  }
+
+  return new ApiError(
+    error.status,
+    error.code,
+    error.details.map((issue) => ({
+      ...issue,
+      field: issue.field.startsWith('location.locality')
+        ? 'locality'
+        : issue.field.startsWith('location')
+          ? 'country'
+          : issue.field,
+    })),
+  );
+};
+
+// Words that suggest a street address rather than a town or neighbourhood.
+const STREET_WORDS = new Set([
+  'ulica',
+  'ul',
+  'bulevar',
+  'bul',
+  'broj',
+  'br',
+  'street',
+  'road',
+  'rd',
+  'avenue',
+  'ave',
+  'lane',
+  'strasse',
+  'apartment',
+  'apt',
+  'stan',
+]);
+
+/**
+ * Whether the text looks like it holds a street address: a digit or a street
+ * word. Only a warning, never a validation rule: some places have numbers in
+ * their names.
+ */
+const looksLikeAddress = (locality: string): boolean =>
+  /\p{Nd}/u.test(locality) ||
+  toLocalityKey(locality)
+    .split('-')
+    .some((word) => STREET_WORDS.has(word));
 
 // A native legend sits on the fieldset border; floating it puts it inside
 // the card like a heading (the content after it uses `clear-both`).
@@ -164,7 +254,8 @@ const PetFormPage = () => {
   const { id } = useParams();
   const isEditing = Boolean(id);
   const { data: currentUser, isPending: isUserPending } = useCurrentUser();
-  const locationOptions = useLocationOptions();
+  const countryOptions = useCountryOptions();
+  const handoverHintId = useId();
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [imageChange, setImageChange] =
@@ -257,10 +348,16 @@ const PetFormPage = () => {
     },
   });
 
+  const formServerError = useMemo(
+    () => toFormFieldError(mutation.error),
+    [mutation.error],
+  );
+
   const validation = useFormValidation({
     schema: petFormSchema,
     values,
-    serverError: mutation.error,
+    // Memoized: a new error object would count as a new server error.
+    serverError: formServerError,
     translate: (key) => t(key),
   });
   const { reset: resetValidation } = validation;
@@ -275,8 +372,11 @@ const PetFormPage = () => {
       species: existingPet.species,
       age: String(existingPet.age),
       description: existingPet.description,
-      // Pets listed before locations existed: the owner must choose one.
-      location: existingPet.location ?? '',
+      // Pets listed before locations and handover existed: the owner must
+      // enter them on the first edit.
+      country: existingPet.location?.country ?? '',
+      locality: existingPet.location?.locality ?? '',
+      handover: existingPet.handover,
       sex: existingPet.sex,
       breed: existingPet.breed,
       ...existingPet.compatibility,
@@ -285,13 +385,21 @@ const PetFormPage = () => {
     resetValidation();
   }, [existingPet, resetValidation]);
 
-  const updateField = (field: FieldName, value: string) => {
-    const nextValues = { ...values, [field]: value };
+  const localitySuggestions = useLocalitySuggestions(
+    isCountryCode(values.country) ? values.country : undefined,
+    values.locality,
+  );
+
+  const changeValues = (field: FieldName, nextValues: FormValues) => {
     setValues(nextValues);
     validation.fieldChanged(field, nextValues);
     // Clears the form-level error; server field errors are kept per field.
     mutation.reset();
   };
+
+  // Every control except the handover checkboxes holds a string.
+  const updateField = (field: Exclude<FieldName, 'handover'>, value: string) =>
+    changeValues(field, { ...values, [field]: value });
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -307,7 +415,27 @@ const PetFormPage = () => {
 
   const getFieldError = validation.getError;
 
-  const controlProps = (field: FieldName, describedBy?: string) => {
+  const toggleHandover = (option: PetHandoverOption, checked: boolean) =>
+    changeValues('handover', {
+      ...values,
+      handover: checked
+        ? [...values.handover, option]
+        : values.handover.filter((other) => other !== option),
+    });
+
+  // Pickup names the place entered above, once there is one.
+  const handoverDescription = (option: PetHandoverOption) => {
+    const place = normalizeLocalityText(values.locality);
+
+    return option === 'pickup' && !place
+      ? t('form.handoverOptions.pickupNoPlace')
+      : t(`form.handoverOptions.${option}`, { place });
+  };
+
+  const controlProps = (
+    field: Exclude<FieldName, 'handover'>,
+    describedBy?: string,
+  ) => {
     const error = getFieldError(field);
     const ids = [describedBy, error ? `${field}-error` : undefined]
       .filter(Boolean)
@@ -435,36 +563,6 @@ const PetFormPage = () => {
               <FieldError id="name-error" message={getFieldError('name')} />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="location" required>
-                {t('form.fields.location')}
-              </Label>
-              <NativeSelect
-                {...controlProps('location', 'location-hint')}
-                required
-                onChange={(event) =>
-                  updateField('location', event.target.value)
-                }
-                containerClassName="sm:max-w-xs"
-              >
-                <option value="" disabled>
-                  {t('form.placeholders.location')}
-                </option>
-                {locationOptions.map(({ value, label }) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </NativeSelect>
-              <p id="location-hint" className="text-sm text-muted-foreground">
-                {t('form.hints.location')}
-              </p>
-              <FieldError
-                id="location-error"
-                message={getFieldError('location')}
-              />
-            </div>
-
             <div className="grid gap-6 sm:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="species" required>
@@ -549,6 +647,160 @@ const PetFormPage = () => {
                 message={getFieldError('description')}
               />
             </div>
+          </div>
+        </fieldset>
+
+        <fieldset
+          aria-describedby="handover-privacy"
+          className="rounded-lg border bg-card p-6 shadow-card"
+        >
+          <legend className={legendClassName}>
+            {t('form.sections.location')}
+          </legend>
+
+          <div className="clear-both space-y-6">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="country" required>
+                  {t('form.fields.country')}
+                </Label>
+                <NativeSelect
+                  {...controlProps('country')}
+                  required
+                  onChange={(event) =>
+                    updateField('country', event.target.value)
+                  }
+                >
+                  <option value="" disabled>
+                    {t('form.placeholders.country')}
+                  </option>
+                  {countryOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <FieldError
+                  id="country-error"
+                  message={getFieldError('country')}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="locality" required>
+                  {t('form.fields.locality')}
+                </Label>
+                <Input
+                  {...controlProps(
+                    'locality',
+                    looksLikeAddress(values.locality)
+                      ? 'locality-hint locality-warning'
+                      : 'locality-hint',
+                  )}
+                  onChange={(event) =>
+                    updateField('locality', event.target.value)
+                  }
+                  list="locality-suggestions"
+                  autoComplete="off"
+                  maxLength={PET_LOCALITY_MAX_LENGTH}
+                  required
+                  placeholder={t('form.placeholders.locality')}
+                />
+                <datalist id="locality-suggestions">
+                  {localitySuggestions.map((label) => (
+                    <option key={label} value={label} />
+                  ))}
+                </datalist>
+                <FieldError
+                  id="locality-error"
+                  message={getFieldError('locality')}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p id="locality-hint" className="text-sm text-muted-foreground">
+                {t('form.hints.locality')}
+              </p>
+              {looksLikeAddress(values.locality) && (
+                <p
+                  id="locality-warning"
+                  className="text-sm font-medium text-warning"
+                >
+                  {t('form.hints.localityAddressWarning')}
+                </p>
+              )}
+            </div>
+
+            <fieldset
+              className="space-y-3"
+              aria-describedby={
+                getFieldError('handover')
+                  ? `${handoverHintId} handover-error`
+                  : handoverHintId
+              }
+              onBlur={(event) => {
+                // Checked once focus leaves the whole group, not when it
+                // moves from one option to the next.
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  validation.fieldBlurred('handover');
+                }
+              }}
+            >
+              <legend className="flex items-baseline gap-0.5 text-sm font-medium">
+                {t('form.fields.handover')}
+                <span aria-hidden="true" className="text-destructive">
+                  *
+                </span>
+              </legend>
+              <p id={handoverHintId} className="text-sm text-muted-foreground">
+                {t('form.hints.handover')}
+              </p>
+              <div className="space-y-3">
+                {PET_HANDOVER_OPTIONS.map((option) => (
+                  <div key={option} className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      id={`handover-${option}`}
+                      name="handover"
+                      value={option}
+                      checked={values.handover.includes(option)}
+                      onChange={(event) =>
+                        toggleHandover(option, event.target.checked)
+                      }
+                      aria-invalid={Boolean(getFieldError('handover'))}
+                      aria-describedby={`handover-${option}-hint`}
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                    />
+                    <div>
+                      <label
+                        htmlFor={`handover-${option}`}
+                        className="font-medium"
+                      >
+                        {t(`handover.${option}`)}
+                      </label>
+                      <p
+                        id={`handover-${option}-hint`}
+                        className="text-muted-foreground"
+                      >
+                        {handoverDescription(option)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <FieldError
+                id="handover-error"
+                message={getFieldError('handover')}
+              />
+            </fieldset>
+
+            <p
+              id="handover-privacy"
+              className="rounded-md bg-muted p-3 text-sm text-muted-foreground"
+            >
+              {t('meetingSafety')}
+            </p>
           </div>
         </fieldset>
 

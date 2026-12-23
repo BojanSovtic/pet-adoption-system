@@ -70,7 +70,8 @@ const pet: Pet = {
   species: 'dog',
   age: 3,
   description: 'A friendly dog.',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
+  handover: ['meet'],
   status: 'available',
   ...DEFAULT_PET_PROFILE,
   hidden: false,
@@ -145,6 +146,7 @@ beforeEach(() => {
     _id: 'owner-1',
     name: 'Ana',
     memberSince: '2026-01-01T00:00:00.000Z',
+    ratingSummary: { average: null, count: 0 },
   });
   vi.mocked(getConversations).mockResolvedValue(pageOf([]));
   vi.mocked(getConversation).mockResolvedValue(conversation);

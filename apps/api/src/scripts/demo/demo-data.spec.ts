@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   PET_COMPATIBILITY_TARGETS,
+  PET_HANDOVER_OPTIONS,
+  toLocalityKey,
   UNANSWERED_MESSAGES_LIMIT,
   type ApplicationStatus,
   type PetStatus,
@@ -11,11 +13,18 @@ import { createApplicationSchema } from '../../features/applications/application
 import { registerSchema } from '../../features/auth/auth.schema';
 import { sendMessageSchema } from '../../features/conversations/conversation.schema';
 import { createPetSchema } from '../../features/pets/pet.schema';
+import { createRatingSchema } from '../../features/ratings/rating.schema';
+import {
+  createPetReportSchema,
+  createUserReportSchema,
+} from '../../features/reports/report.schema';
 import {
   APPLICATIONS,
   applicationMessage,
   CONVERSATIONS,
   PETS,
+  RATINGS,
+  REPORTS,
   USERS,
   type ApplicationSpec,
   type Outcome,
@@ -136,20 +145,49 @@ describe('demo dataset', () => {
       }
     });
 
-    it('spreads the pets over several cities, enough to show the location filter', () => {
-      const perCity = new Map<string, number>();
+    it('gives every pet a location and handover options', () => {
       for (const pet of PETS) {
-        perCity.set(pet.location, (perCity.get(pet.location) ?? 0) + 1);
+        expect(pet.location.locality, pet.name).toBe(
+          pet.location.locality.trim(),
+        );
+        expect(pet.handover.length, pet.name).toBeGreaterThan(0);
+        // In the order the API stores them, so a re-run compares equal.
+        expect(pet.handover, pet.name).toEqual(
+          PET_HANDOVER_OPTIONS.filter((option) =>
+            pet.handover.includes(option),
+          ),
+        );
+      }
+      // Every option appears, so the cards and details show each wording.
+      expect(new Set(PETS.flatMap((pet) => pet.handover))).toEqual(
+        new Set(PET_HANDOVER_OPTIONS),
+      );
+    });
+
+    it('spreads the pets over several countries and localities, enough to show the filters', () => {
+      const countries = new Set(PETS.map((pet) => pet.location.country));
+      expect(countries.size).toBeGreaterThanOrEqual(3);
+
+      const serbian = PETS.filter((pet) => pet.location.country === 'RS');
+      const perLocality = new Map<string, number>();
+      for (const pet of serbian) {
+        const key = toLocalityKey(pet.location.locality);
+        perLocality.set(key, (perLocality.get(key) ?? 0) + 1);
       }
 
-      expect(perCity.size).toBeGreaterThanOrEqual(4);
-      // A filter that returns several pets, and more than one such city.
+      expect(perLocality.size).toBeGreaterThanOrEqual(4);
+      // A filter that returns several pets, and more than one such locality.
       expect(
-        [...perCity.values()].filter((count) => count >= 3).length,
+        [...perLocality.values()].filter((count) => count >= 3).length,
       ).toBeGreaterThanOrEqual(2);
       // Belgrade, the largest city, shows the most pets but not all of them.
-      expect(perCity.get('beograd')).toBe(Math.max(...perCity.values()));
-      expect(perCity.get('beograd')).toBeLessThan(PETS.length / 2);
+      expect(perLocality.get('beograd')).toBe(
+        Math.max(...perLocality.values()),
+      );
+      expect(perLocality.get('beograd')).toBeLessThan(PETS.length / 2);
+      // A locality with diacritics, to show that "nis" finds "Niš".
+      expect(perLocality.get('nis')).toBeGreaterThanOrEqual(1);
+      expect(serbian.map((pet) => pet.location.locality)).toContain('Niš');
     });
 
     // The seed finds a pet by name, and photo files are named after it
@@ -293,6 +331,75 @@ describe('demo dataset', () => {
 
         expect(unanswered, user).toBeLessThan(UNANSWERED_MESSAGES_LIMIT);
       }
+    });
+  });
+
+  describe('ratings', () => {
+    it('sends ratings the API accepts', () => {
+      for (const { score, comment } of RATINGS) {
+        expect(createRatingSchema.safeParse({ score, comment }).success).toBe(
+          true,
+        );
+      }
+    });
+
+    // Only an accepted application can be rated, once per side.
+    it('rates only adopted pets, each side at most once', () => {
+      for (const spec of RATINGS) {
+        expect(
+          applicationsFor(spec.pet).filter((a) => a.outcome === 'accepted'),
+          spec.pet,
+        ).toHaveLength(1);
+      }
+
+      const sides = RATINGS.map((spec) => `${spec.pet}|${spec.by}`);
+      expect(new Set(sides).size).toBe(sides.length);
+    });
+
+    it('leaves one side of an adoption unrated, so the demo shows the action', () => {
+      const adopted = new Set(RATINGS.map((spec) => spec.pet));
+
+      expect(
+        [...adopted].some(
+          (pet) => RATINGS.filter((spec) => spec.pet === pet).length < 2,
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe('reports', () => {
+    it('sends reports the API accepts', () => {
+      for (const spec of REPORTS) {
+        const schema =
+          'pet' in spec ? createPetReportSchema : createUserReportSchema;
+
+        expect(
+          schema.safeParse({ reason: spec.reason, comment: spec.comment })
+            .success,
+          `${spec.by} → ${'pet' in spec ? spec.pet : spec.user}`,
+        ).toBe(true);
+      }
+    });
+
+    // The API refuses reports about oneself or one's own listing.
+    it('reports existing demo listings and profiles of other members', () => {
+      for (const spec of REPORTS) {
+        const targetOwner =
+          'pet' in spec ? petNamed(spec.pet).owner : spec.user;
+
+        expect(userKeys).toContain(targetOwner);
+        expect(targetOwner).not.toBe(spec.by);
+      }
+    });
+
+    it('shows one open report of each kind, at most one per reporter and target', () => {
+      expect(REPORTS.filter((spec) => 'pet' in spec)).toHaveLength(1);
+      expect(REPORTS.filter((spec) => 'user' in spec)).toHaveLength(1);
+
+      const pairs = REPORTS.map(
+        (spec) => `${spec.by}|${'pet' in spec ? spec.pet : spec.user}`,
+      );
+      expect(new Set(pairs).size).toBe(pairs.length);
     });
   });
 

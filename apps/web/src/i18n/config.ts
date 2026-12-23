@@ -5,18 +5,22 @@ import enAdmin from './locales/en/admin.json';
 import enApplications from './locales/en/applications.json';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
+import enInfo from './locales/en/info.json';
 import enMessages from './locales/en/messages.json';
 import enPets from './locales/en/pets.json';
 import enPrivacy from './locales/en/privacy.json';
 import enProfile from './locales/en/profile.json';
+import enReports from './locales/en/reports.json';
 import srAdmin from './locales/sr/admin.json';
 import srApplications from './locales/sr/applications.json';
 import srAuth from './locales/sr/auth.json';
 import srCommon from './locales/sr/common.json';
+import srInfo from './locales/sr/info.json';
 import srMessages from './locales/sr/messages.json';
 import srPets from './locales/sr/pets.json';
 import srPrivacy from './locales/sr/privacy.json';
 import srProfile from './locales/sr/profile.json';
+import srReports from './locales/sr/reports.json';
 
 export const resources = {
   en: {
@@ -24,20 +28,24 @@ export const resources = {
     applications: enApplications,
     auth: enAuth,
     common: enCommon,
+    info: enInfo,
     messages: enMessages,
     pets: enPets,
     privacy: enPrivacy,
     profile: enProfile,
+    reports: enReports,
   },
   sr: {
     admin: srAdmin,
     applications: srApplications,
     auth: srAuth,
     common: srCommon,
+    info: srInfo,
     messages: srMessages,
     pets: srPets,
     privacy: srPrivacy,
     profile: srProfile,
+    reports: srReports,
   },
 } as const;
 
@@ -89,6 +97,8 @@ i18n.use(initReactI18next).init({
     'messages',
     'profile',
     'privacy',
+    'info',
+    'reports',
   ],
   interpolation: {
     escapeValue: false,

@@ -8,7 +8,7 @@ import { UserModel } from './user.model';
 const validPet = {
   name: 'Milo',
   species: 'dog',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd', localityKey: 'beograd' },
   age: 3,
   description: 'A friendly dog.',
 };
@@ -43,6 +43,7 @@ describe('public user profiles', { timeout: 20_000 }, () => {
         '_id',
         'memberSince',
         'name',
+        'ratingSummary',
       ]);
       expect(response.body).toMatchObject({ _id: owner.userId, name: 'Ana' });
       expect(Number.isNaN(Date.parse(response.body.memberSince))).toBe(false);

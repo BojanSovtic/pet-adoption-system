@@ -97,20 +97,27 @@ describe('RegisterPage', () => {
     ).toBe(hint.id);
   });
 
-  it('links to the privacy notice before the account is created', async () => {
+  it('links to the privacy notice and the terms before the account is created', async () => {
     renderRegisterPage();
     await screen.findByLabelText('Confirm password');
 
-    const link = screen.getByRole('link', { name: 'Privacy notice' });
-    expect(link.getAttribute('href')).toBe('/privacy');
-    expect(link.parentElement?.textContent).toMatch(
+    const privacyLink = screen.getByRole('link', { name: 'Privacy notice' });
+    expect(privacyLink.getAttribute('href')).toBe('/privacy');
+    expect(privacyLink.parentElement?.textContent).toMatch(
       /Other signed-in members will see your name/,
     );
+
+    const termsLink = screen.getByRole('link', { name: 'Terms of use' });
+    expect(termsLink.getAttribute('href')).toBe('/terms');
+    expect(termsLink.parentElement?.textContent).toMatch(
+      /By creating an account, you agree to the site's rules/,
+    );
+
     expect(
       screen
         .getByRole('button', { name: 'Create account' })
         .getAttribute('aria-describedby'),
-    ).toBe(link.parentElement?.id);
+    ).toBe(`${privacyLink.parentElement?.id} ${termsLink.parentElement?.id}`);
   });
 
   it.each([

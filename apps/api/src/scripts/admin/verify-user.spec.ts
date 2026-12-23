@@ -14,7 +14,7 @@ const EMAIL = 'ana@demo.example.com';
 const PET = {
   name: 'Milo',
   species: 'dog',
-  location: 'beograd',
+  location: { country: 'RS', locality: 'Beograd' },
   age: 3,
   description: 'A friendly dog.',
 };

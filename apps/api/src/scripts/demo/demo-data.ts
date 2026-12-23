@@ -1,7 +1,11 @@
 import type {
   ApplicationStatus,
   CreatePetInput,
+  PetHandoverOption,
+  PetLocationInput,
+  PetReportReason,
   PetSpecies,
+  UserReportReason,
 } from '@pet-adoption/models';
 
 /**
@@ -20,10 +24,16 @@ export const USERS = {
 
 export type UserKey = keyof typeof USERS;
 
-/** A demo pet: the create input (profile facts included) plus its owner. */
+/**
+ * A demo pet: the create input (profile facts included) plus its owner. The
+ * location and handover are required here, though the API still accepts pets
+ * without them while older web clients are being replaced.
+ */
 export type PetSpec = CreatePetInput & {
   owner: UserKey;
   species: PetSpecies;
+  location: PetLocationInput;
+  handover: PetHandoverOption[];
 };
 
 // 14 pets: more than one page of the pet list (12 per page). Similar names
@@ -38,7 +48,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Pip',
-    location: 'nis',
+    location: { country: 'RS', locality: 'Niš' },
+    handover: ['pickup'],
     species: 'rodent',
     age: 0,
     description: 'Young hamster, active in the evenings.',
@@ -50,7 +61,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Coco',
-    location: 'nis',
+    location: { country: 'RS', locality: 'Niš' },
+    handover: ['pickup', 'meet'],
     species: 'rabbit',
     age: 1,
     description: 'Gentle rabbit who likes fresh greens.',
@@ -62,7 +74,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Kiki',
-    location: 'beograd',
+    location: { country: 'BA', locality: 'Banja Luka' },
+    handover: ['meet'],
     species: 'bird',
     age: 2,
     description: 'Talkative budgie who whistles in the morning.',
@@ -74,7 +87,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Maxi',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['pickup', 'meet'],
     species: 'dog',
     age: 0,
     description:
@@ -87,7 +101,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Toby',
-    location: 'novi-sad',
+    location: { country: 'HR', locality: 'Zagreb' },
+    handover: ['meet', 'delivery'],
     species: 'dog',
     age: 10,
     description:
@@ -100,7 +115,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Nala',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['pickup'],
     species: 'cat',
     age: 0,
     description:
@@ -113,7 +129,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Max',
-    location: 'novi-sad',
+    location: { country: 'RS', locality: 'Novi Sad' },
+    handover: ['pickup', 'meet', 'delivery'],
     species: 'dog',
     age: 3,
     description:
@@ -126,7 +143,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Luna',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['meet'],
     species: 'cat',
     age: 1,
     description:
@@ -138,7 +156,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Rex',
-    location: 'pancevo',
+    location: { country: 'RS', locality: 'Pančevo' },
+    handover: ['pickup', 'delivery'],
     species: 'dog',
     age: 7,
     description:
@@ -151,7 +170,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Bella',
-    location: 'beograd',
+    location: { country: 'RS', locality: 'Beograd' },
+    handover: ['pickup', 'meet'],
     species: 'cat',
     age: 2,
     description:
@@ -164,7 +184,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Oscar',
-    location: 'kragujevac',
+    location: { country: 'RS', locality: 'Kragujevac' },
+    handover: ['meet'],
     species: 'cat',
     age: 12,
     description:
@@ -177,7 +198,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'ana',
     name: 'Mila',
-    location: 'novi-sad',
+    location: { country: 'RS', locality: 'Novi Sad' },
+    handover: ['pickup', 'delivery'],
     species: 'cat',
     age: 0,
     description:
@@ -189,7 +211,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Daisy',
-    location: 'nis',
+    location: { country: 'RS', locality: 'Niš' },
+    handover: ['pickup', 'meet'],
     species: 'dog',
     age: 0,
     description:
@@ -202,7 +225,8 @@ export const PETS: PetSpec[] = [
   {
     owner: 'marko',
     name: 'Bello',
-    location: 'kragujevac',
+    location: { country: 'RS', locality: 'Kragujevac' },
+    handover: ['pickup', 'meet', 'delivery'],
     species: 'dog',
     age: 0,
     description:
@@ -305,5 +329,73 @@ export const CONVERSATIONS: ConversationSpec[] = [
         body: 'Hi Marko, is Daisy still available? I work from home, so she would rarely be alone. How does she cope with car rides?',
       },
     ],
+  },
+];
+
+/**
+ * A demo rating: one party of an accepted application rates the other.
+ * `by: 'owner'` is the pet's owner rating the adopter; `'adopter'` the reverse.
+ */
+export type RatingSpec = {
+  /** The adopted pet; its accepted application is the one rated. */
+  pet: string;
+  by: 'owner' | 'adopter';
+  score: number;
+  comment?: string;
+};
+
+// Both sides of Maxi's adoption (Ana and Jelena) rated each other; for
+// Oscar's, only Luka rated Marko, so Marko still sees "Rate adopter".
+export const RATINGS: RatingSpec[] = [
+  {
+    pet: 'Maxi',
+    by: 'owner',
+    score: 5,
+    comment:
+      'Jelena asked thoughtful questions and was well prepared for a puppy. The whole process was easy.',
+  },
+  {
+    pet: 'Maxi',
+    by: 'adopter',
+    score: 5,
+    comment:
+      'Ana answered everything quickly and shared Maxi’s routine and vet records. Very kind.',
+  },
+  {
+    pet: 'Oscar',
+    by: 'adopter',
+    score: 4,
+    comment:
+      'Friendly and honest about Oscar’s habits. Took a while to reply at first.',
+  },
+];
+
+/**
+ * A demo report, so the admin reports page has something to decide: about
+ * another demo account's listing (`pet`) or profile (`user`). Only admins
+ * see reports, and demo accounts are never admins.
+ */
+export type ReportSpec = { by: UserKey; comment?: string } & (
+  | { pet: string; reason: PetReportReason }
+  | { user: UserKey; reason: UserReportReason }
+);
+
+// One of each kind, both open. Jelena's application for Pip is still
+// pending, and Luka applied for four of Ana's pets (APPLICATIONS): an admin
+// would probably dismiss both. "other" shows its required comment.
+export const REPORTS: ReportSpec[] = [
+  {
+    by: 'jelena',
+    pet: 'Pip',
+    reason: 'other',
+    comment:
+      'I applied for Pip a while ago and haven’t heard back. Is this listing still active?',
+  },
+  {
+    by: 'ana',
+    user: 'luka',
+    reason: 'spam',
+    comment:
+      'Applied for four of my pets with almost the same message. Maybe just keen, but worth a look.',
   },
 ];

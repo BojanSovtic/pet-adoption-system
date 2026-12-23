@@ -1,3 +1,5 @@
+import type { RatingSummary } from './rating.model.js';
+
 export const USER_NAME_MAX_LENGTH = 100;
 export const EMAIL_MAX_LENGTH = 254;
 export const PASSWORD_MIN_LENGTH = 8;
@@ -53,4 +55,6 @@ export type PublicUserProfile = {
   name: string;
   /** When the account was created (ISO date). */
   memberSince: string;
+  /** The ratings other members gave this user after accepted adoptions. */
+  ratingSummary: RatingSummary;
 };

@@ -36,6 +36,12 @@ type ConfirmDialogProps = {
    */
   onConfirm: () => Promise<unknown>;
   /**
+   * `false`: a rejected `onConfirm` keeps the dialog open, for dialogs whose
+   * fields hold typed text and that show the error themselves (in
+   * `children`), so the user can retry without losing it.
+   */
+  closeOnError?: boolean;
+  /**
    * Checks the extra fields first: returning `false` keeps the dialog open
    * without running the action (the fields show their own errors).
    */
@@ -44,6 +50,12 @@ type ConfirmDialogProps = {
   children?: ReactNode;
   /** Called after the dialog closes, e.g. to reset a reason field. */
   onClose?: () => void;
+  /**
+   * Where focus goes when the dialog closes, for actions that remove their
+   * own trigger (focus would otherwise fall back to the page body). `null`
+   * keeps the default: back to the trigger.
+   */
+  focusAfterClose?: () => HTMLElement | null;
 };
 
 /**
@@ -60,9 +72,11 @@ const ConfirmDialog = ({
   cancelLabel,
   destructive = true,
   onConfirm,
+  closeOnError = true,
   beforeConfirm,
   children,
   onClose,
+  focusAfterClose,
 }: ConfirmDialogProps) => {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
@@ -95,21 +109,35 @@ const ConfirmDialog = ({
     }
 
     setIsPending(true);
+    let failed = false;
 
     try {
       await onConfirm();
     } catch {
-      // Already reported by the global error toast.
+      // Reported by the global error toast, or by the dialog's own fields.
+      failed = true;
     } finally {
       setIsPending(false);
-      close();
+
+      if (!failed || closeOnError) {
+        close();
+      }
     }
   };
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          const target = focusAfterClose?.();
+
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+      >
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
 

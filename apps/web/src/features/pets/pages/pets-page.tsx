@@ -1,12 +1,13 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  isCountryCode,
+  PET_LOCALITY_MAX_LENGTH,
   PET_SORT_OPTIONS,
   PET_SPECIES,
   PET_STATUSES,
-  type PetLocation,
   type PetSort,
   type PetSpecies,
   type PetStatus,
@@ -30,12 +31,15 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { cn } from '@/lib/utils';
 
+import { formatCountry } from '../../../lib/format-country';
 import { getErrorMessage } from '../../../lib/get-error-message';
 import { useDebouncedSearchInput } from '../../../lib/use-debounced-search-input';
 import { useCurrentUser } from '../../auth/hooks/use-current-user';
+import { getPetCountries } from '../api/get-pet-countries';
 import { getPets } from '../api/get-pets';
 import { petQueryKeys } from '../api/pet-query-keys';
-import { useLocationOptions } from '../hooks/use-location-options';
+import { useCountryOptions } from '../hooks/use-country-options';
+import { useLocalitySuggestions } from '../hooks/use-locality-suggestions';
 import { PetCard, PetCardSkeleton } from '../components/pet-card';
 import {
   ActiveFilterList,
@@ -55,15 +59,18 @@ import {
 
 const SKELETON_COUNT = 8;
 
+// The countries with listings change only when someone lists or removes a pet.
+const COUNTRIES_STALE_MS = 5 * 60 * 1000;
+
 // 1 column on phones, up to 4 on wide screens (12 per page divides evenly by 2, 3 and 4).
 const gridClassName = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
 
 const PetsPage = () => {
-  const { t } = useTranslation('pets');
+  const { t, i18n } = useTranslation('pets');
+  const localityListId = useId();
   // One cached query for the whole list; undefined while loading, so no
   // card is marked as yours until the session is known.
   const { data: currentUser } = useCurrentUser();
-  const locationOptions = useLocationOptions();
 
   // The URL holds the list state, so back/forward and shared links restore
   // the same search, filters and page.
@@ -82,6 +89,33 @@ const PetsPage = () => {
     params.search,
     (search) => updateParams({ search }),
   );
+
+  // A separate box like the name search: the URL (and the request) follow
+  // after a pause, and any typed text filters, not only a suggestion.
+  const [localityInput, setLocalityInput] = useDebouncedSearchInput(
+    params.locality,
+    (locality) => updateParams({ locality }),
+  );
+  const localitySuggestions = useLocalitySuggestions(
+    params.country,
+    localityInput,
+  );
+
+  // Only countries with listings are offered, but a country from a link
+  // stays selected (and named) even when it has none.
+  const { data: listedCountries } = useQuery({
+    queryKey: petQueryKeys.countries(),
+    queryFn: getPetCountries,
+    staleTime: COUNTRIES_STALE_MS,
+  });
+  const countryCodes = useMemo(() => {
+    const codes = listedCountries ?? [];
+
+    return params.country && !codes.includes(params.country)
+      ? [...codes, params.country]
+      : codes;
+  }, [listedCountries, params.country]);
+  const countryOptions = useCountryOptions(countryCodes);
 
   const query = toPetListQuery(params);
 
@@ -102,6 +136,7 @@ const PetsPage = () => {
   // Clearing keeps the sort order: it isn't a filter.
   const clearFilters = () => {
     setSearchInput('');
+    setLocalityInput('');
     setSearchParams(
       toPetListSearchParams({
         ...DEFAULT_PET_LIST_FILTERS,
@@ -116,10 +151,15 @@ const PetsPage = () => {
     if (id === 'search') {
       setSearchInput('');
     }
+    if (id === 'country' || id === 'locality') {
+      setLocalityInput('');
+    }
     updateParams(remove);
   };
 
-  const activeFilters = getActiveFilters(params);
+  const activeFilters = getActiveFilters(params, (code) =>
+    formatCountry(code, i18n.language),
+  );
   const filtersActive = activeFilters.length > 0;
   const moreFilterCount = countMoreFilters(params);
   // Open when a shared link already uses these filters; closed otherwise.
@@ -162,9 +202,9 @@ const PetsPage = () => {
 
       <div
         role="search"
-        className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3 shadow-card md:grid-cols-4 lg:grid-cols-[minmax(0,1fr)_repeat(4,minmax(9rem,auto))]"
+        className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3 shadow-card md:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_repeat(5,minmax(8rem,auto))]"
       >
-        <div className="relative col-span-2 md:col-span-4 lg:col-span-1">
+        <div className="relative col-span-2 md:col-span-3 lg:col-span-1">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -216,22 +256,45 @@ const PetsPage = () => {
         </NativeSelect>
 
         <NativeSelect
-          value={params.location ?? ''}
-          onChange={(event) =>
+          value={params.country ?? ''}
+          onChange={(event) => {
+            const { value } = event.target;
+            // Another country's locality would match nothing.
+            setLocalityInput('');
             updateParams({
-              location: (event.target.value || undefined) as
-                PetLocation | undefined,
-            })
-          }
-          aria-label={t('filters.location')}
+              country: isCountryCode(value) ? value : undefined,
+              locality: '',
+            });
+          }}
+          aria-label={t('filters.country')}
         >
-          <option value="">{t('filters.allLocations')}</option>
-          {locationOptions.map(({ value, label }) => (
+          <option value="">{t('filters.allCountries')}</option>
+          {countryOptions.map(({ value, label }) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
         </NativeSelect>
+
+        <Input
+          value={localityInput}
+          onChange={(event) => setLocalityInput(event.target.value)}
+          disabled={!params.country}
+          list={localityListId}
+          autoComplete="off"
+          maxLength={PET_LOCALITY_MAX_LENGTH}
+          placeholder={
+            params.country
+              ? t('filters.localityPlaceholder')
+              : t('filters.localityNeedsCountry')
+          }
+          aria-label={t('filters.locality')}
+        />
+        <datalist id={localityListId}>
+          {localitySuggestions.map((label) => (
+            <option key={label} value={label} />
+          ))}
+        </datalist>
 
         <NativeSelect
           value={params.sort}
@@ -247,7 +310,7 @@ const PetsPage = () => {
           ))}
         </NativeSelect>
 
-        <div className="col-span-2 md:col-span-4 lg:col-span-5">
+        <div className="col-span-2 md:col-span-3 lg:col-span-6">
           <Button
             variant="ghost"
             size="sm"
@@ -273,7 +336,7 @@ const PetsPage = () => {
         {moreFiltersOpen && (
           <div
             id={moreFiltersId}
-            className="col-span-2 border-t pt-4 md:col-span-4 lg:col-span-5"
+            className="col-span-2 border-t pt-4 md:col-span-3 lg:col-span-6"
           >
             <PetMoreFilters params={params} onChange={updateParams} />
           </div>
@@ -355,11 +418,15 @@ const PetsPage = () => {
             />
           ) : (
             <ul className={gridClassName}>
-              {data.items.map((pet) => (
-                <li key={pet._id}>
-                  <PetCard pet={pet} isOwn={isPetOwner(pet, currentUser)} />
-                </li>
-              ))}
+              {data.items.map((pet) => {
+                const isOwn = isPetOwner(pet, currentUser);
+
+                return (
+                  <li key={pet._id}>
+                    <PetCard pet={pet} isOwn={isOwn} canCompare={!isOwn} />
+                  </li>
+                );
+              })}
             </ul>
           )}
 

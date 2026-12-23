@@ -5,10 +5,12 @@ import { grantAdmin } from './support/admin';
 import {
   applyForPet,
   createPet,
+  currentUserId,
   makeUser,
   registerUser,
   uniqueId,
 } from './support/api';
+import { E2E_API_URL } from './support/config';
 
 // Automated WCAG 2.2 A/AA checks (axe) of representative pages and states.
 // Each check runs after the state is visible; the journeys themselves are
@@ -56,7 +58,7 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA rules) @a11y', () => {
   });
 
   test('signed-in pages, forms and dialogs', async ({ page, request }) => {
-    // Two registrations with the production Argon2 parameters and seven page
+    // Two registrations with the production Argon2 parameters and eight page
     // states, each scanned.
     test.slow();
 
@@ -75,6 +77,17 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA rules) @a11y', () => {
       page.getByRole('button', { name: 'Send application' }),
     ).toBeVisible();
     await expectNoAccessibilityViolations(page, 'pet details, can apply');
+
+    await page.getByRole('button', { name: 'Report listing' }).click();
+    const reportDialog = page.getByRole('alertdialog');
+    await reportDialog.getByRole('button', { name: 'Send report' }).click();
+    await expect(reportDialog.getByLabel('Reason')).toBeFocused();
+    await expectNoAccessibilityViolations(
+      page,
+      'report dialog with field errors',
+    );
+    await reportDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(reportDialog).toHaveCount(0);
 
     const menuButton = page.getByRole('button', { name: /Account menu/ });
     await menuButton.click();
@@ -114,10 +127,26 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA rules) @a11y', () => {
     await expectNoAccessibilityViolations(page, 'messages, empty');
   });
 
-  test('admin area', async ({ page }) => {
+  test('admin area', async ({ page, request }) => {
+    // Three registrations with the production Argon2 parameters, an
+    // admin:grant run and four scans.
+    test.slow();
+
     const admin = makeUser('Admin');
     await registerUser(page.request, admin);
     grantAdmin(admin.email);
+
+    // An open report for the queue: one member reports another.
+    const reported = makeUser('Reported');
+    await registerUser(request, reported);
+    const reportedId = await currentUserId(request);
+    const reporter = makeUser('Reporter');
+    await registerUser(request, reporter);
+    const report = await request.post(
+      `${E2E_API_URL}/users/${reportedId}/reports`,
+      { data: { reason: 'spam', comment: 'Copies the same text everywhere.' } },
+    );
+    expect(report.status()).toBe(201);
 
     await page.goto('/admin');
     await expect(
@@ -128,5 +157,20 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA rules) @a11y', () => {
     await page.goto('/admin/users');
     await expect(page.getByText(admin.email)).toBeVisible();
     await expectNoAccessibilityViolations(page, 'admin users');
+
+    await page.goto('/admin/reports');
+    const row = page.getByRole('listitem').filter({ hasText: reporter.email });
+    await expect(row).toBeVisible();
+    await expectNoAccessibilityViolations(page, 'admin reports');
+
+    await row
+      .getByRole('button', {
+        name: `Resolve: report about ${reported.name} (Spam)`,
+      })
+      .click();
+    await expect(
+      page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }),
+    ).toBeFocused();
+    await expectNoAccessibilityViolations(page, 'admin report decision dialog');
   });
 });

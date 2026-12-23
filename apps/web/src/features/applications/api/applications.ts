@@ -1,9 +1,11 @@
 import type {
   ApplicationAction,
   CreateApplicationInput,
+  CreateRatingInput,
   MyApplication,
   MyApplicationListQuery,
   Paginated,
+  Rating,
   ReceivedApplication,
   ReceivedApplicationListQuery,
   RejectApplicationInput,
@@ -77,6 +79,21 @@ export const runApplicationAction = async (
 ): Promise<MyApplication | ReceivedApplication> => {
   const { data } = await http.post<MyApplication | ReceivedApplication>(
     `/applications/${applicationId}/${action}`,
+  );
+  return data;
+};
+
+/**
+ * Rates the other party of an accepted application. The API works out who
+ * that is from the session; only the score and comment are sent.
+ */
+export const rateApplication = async (
+  applicationId: string,
+  input: CreateRatingInput,
+): Promise<Rating> => {
+  const { data } = await http.post<Rating>(
+    `/applications/${applicationId}/rating`,
+    input,
   );
   return data;
 };

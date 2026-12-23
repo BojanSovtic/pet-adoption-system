@@ -1,4 +1,4 @@
-import { mongo, type QueryFilter, type Types } from 'mongoose';
+import { mongo, Types, type QueryFilter } from 'mongoose';
 import {
   APPLICATION_TRANSITIONS,
   getApplicationTransitionTarget,
@@ -23,6 +23,7 @@ import { notifyApplicationEvents } from '../notifications/notification.service';
 import { PetModel, type PetRecord } from '../pets/pet.model';
 import { UserModel } from '../users/user.model';
 import { lockPet, transitionPetStatus } from '../pets/pet.service';
+import { findRatedApplicationIds } from '../ratings/rating.service';
 import { ApplicationModel, type ApplicationRecord } from './application.model';
 import type {
   ParsedMyApplicationListQuery,
@@ -83,22 +84,53 @@ const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
 
 type Paging = { page: number; pageSize: number };
 
-/** Applicant view: the application with a pet summary (no owner details). */
+/**
+ * `ratedByMe` for the accepted applications of one page (the only ones that
+ * can be rated), looked up with one query for the whole page.
+ */
+const withRatedByMe = async <T extends { _id: string; status: string }>(
+  userId: string,
+  views: T[],
+): Promise<T[]> => {
+  const accepted = views.filter(({ status }) => status === 'accepted');
+  const rated = await findRatedApplicationIds(
+    userId,
+    accepted.map(({ _id }) => new Types.ObjectId(_id)),
+  );
+
+  return views.map((view) =>
+    view.status === 'accepted'
+      ? { ...view, ratedByMe: rated.has(view._id) }
+      : view,
+  );
+};
+
+/**
+ * Applicant view: the application with a pet summary (no owner details).
+ * Always scoped to `applicantId`.
+ */
 const findApplicantViews = async (
+  applicantId: string,
   filter: QueryFilter<ApplicationRecord>,
   { page, pageSize }: Paging,
 ): Promise<MyApplication[]> => {
-  const applications = await ApplicationModel.find(filter)
+  const applications = await ApplicationModel.find({
+    ...filter,
+    applicant: applicantId,
+  })
     .sort(NEWEST_FIRST)
     .skip((page - 1) * pageSize)
     .limit(pageSize)
     .populate<{ pet: PopulatedPet }>('pet', PET_SUMMARY_FIELDS)
     .lean();
 
-  return applications.map((application) => ({
-    ...toBaseView(application),
-    pet: toPetSummary(application.pet),
-  }));
+  return withRatedByMe(
+    applicantId,
+    applications.map((application) => ({
+      ...toBaseView(application),
+      pet: toPetSummary(application.pet),
+    })),
+  );
 };
 
 /**
@@ -124,11 +156,14 @@ const findOwnerViews = async (
     )
     .lean();
 
-  return applications.map((application) => ({
-    ...toBaseView(application),
-    pet: toPetSummary(application.pet),
-    applicant: toApplicantSummary(application.applicant),
-  }));
+  return withRatedByMe(
+    ownerId,
+    applications.map((application) => ({
+      ...toBaseView(application),
+      pet: toPetSummary(application.pet),
+      applicant: toApplicantSummary(application.applicant),
+    })),
+  );
 };
 
 const toPage = <T>(
@@ -155,7 +190,7 @@ export const listMyApplications = async (
   }
 
   const [items, totalItems] = await Promise.all([
-    findApplicantViews(filter, paging),
+    findApplicantViews(applicantId, filter, paging),
     ApplicationModel.countDocuments(filter),
   ]);
 
@@ -234,10 +269,7 @@ export const getApplicationView = async (
   const [view] =
     role === 'owner'
       ? await findOwnerViews(userId, { _id: applicationId }, SINGLE)
-      : await findApplicantViews(
-          { _id: applicationId, applicant: userId },
-          SINGLE,
-        );
+      : await findApplicantViews(userId, { _id: applicationId }, SINGLE);
 
   return view;
 };

@@ -8,10 +8,14 @@ import {
   ADMIN_USER_STATUSES,
   APPLICATION_STATUSES,
   MODERATION_REASON_MAX_LENGTH,
+  REPORT_STATUSES,
+  REPORT_TARGET_TYPES,
   USER_ROLES,
   type AdminApplicationListQuery,
   type AdminAuditListQuery,
+  type AdminReportListQuery,
   type AdminUserListQuery,
+  type CloseReportInput,
   type ModerationInput,
   type UpdateUserRoleInput,
 } from '@pet-adoption/models';
@@ -110,3 +114,31 @@ export const moderationSchema = z.object({
     .optional()
     .transform((reason) => (reason === '' ? undefined : reason)),
 }) satisfies z.ZodType<ModerationInput>;
+
+// The report queue opens on what still needs a decision.
+export const adminReportListQuerySchema = z.object({
+  status: z.preprocess(
+    emptyToUndefined,
+    z.enum(REPORT_STATUSES).default('open'),
+  ),
+  targetType: z.preprocess(
+    emptyToUndefined,
+    z.enum(REPORT_TARGET_TYPES).optional(),
+  ),
+  ...paging,
+}) satisfies z.ZodType<AdminReportListQuery>;
+
+export type ParsedAdminReportListQuery = z.output<
+  typeof adminReportListQuerySchema
+>;
+
+// Resolve and dismiss: an optional private note, stored on the report and
+// never in the audit log. Trimmed; a note of only spaces counts as none.
+export const closeReportSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .max(MODERATION_REASON_MAX_LENGTH)
+    .optional()
+    .transform((note) => note || undefined),
+}) satisfies z.ZodType<CloseReportInput>;

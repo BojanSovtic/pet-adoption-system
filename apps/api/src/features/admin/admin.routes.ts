@@ -8,18 +8,25 @@ import {
 } from '../../core/middleware/rate-limit';
 import { validateBody } from '../../core/middleware/validate';
 import {
+  dismissReportController,
   getAdminStatsController,
   hidePetController,
   listAdminApplicationsController,
   listAdminAuditController,
   listAdminPetsController,
+  listAdminReportsController,
   listAdminUsersController,
   reinstateUserController,
+  resolveReportController,
   restorePetController,
   suspendUserController,
   updateUserRoleController,
 } from './admin.controller';
-import { moderationSchema, updateUserRoleSchema } from './admin.schema';
+import {
+  closeReportSchema,
+  moderationSchema,
+  updateUserRoleSchema,
+} from './admin.schema';
 
 // Mounted at /api/admin. For every request on this router, including paths
 // that match no route: `requireAdmin` (401 signed out, 403 suspended or not
@@ -66,3 +73,20 @@ adminRouter.post('/pets/:id/restore', asyncHandler(restorePetController));
 // Read-only oversight: applications change only through the owner and
 // applicant actions, which keep the adoption rules and locking.
 adminRouter.get('/applications', asyncHandler(listAdminApplicationsController));
+
+// Members' reports. Resolving or dismissing only records the decision (final,
+// with an optional private note); suspending or hiding stays a separate
+// action above. Admins can't decide reports about themselves or their pets.
+adminRouter.get('/reports', asyncHandler(listAdminReportsController));
+
+adminRouter.post(
+  '/reports/:id/resolve',
+  validateBody(closeReportSchema),
+  asyncHandler(resolveReportController),
+);
+
+adminRouter.post(
+  '/reports/:id/dismiss',
+  validateBody(closeReportSchema),
+  asyncHandler(dismissReportController),
+);

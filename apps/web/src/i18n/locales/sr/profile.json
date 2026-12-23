@@ -11,5 +11,23 @@
   "petsError": "Ljubimce nije moguće učitati.",
   "petsPagination": "Strane ljubimaca",
   "pageOutOfRange": "Na ovoj strani nema ljubimaca.",
-  "firstPage": "Idi na prvu stranu"
+  "firstPage": "Idi na prvu stranu",
+  "ratings": {
+    "title": "Ocene",
+    "hint": "Članovi mogu da ocene jedni druge kada je zahtev za udomljavanje između njih prihvaćen. Ocene opisuju proces udomljavanja i ne mogu se menjati.",
+    "none": "Još nema ocena",
+    "count_one": "{{count}} ocena",
+    "count_few": "{{count}} ocene",
+    "count_other": "{{count}} ocena",
+    "outOf": "{{score}} od {{max}}",
+    "as": {
+      "owner": "kao vlasnik",
+      "adopter": "kao udomitelj"
+    },
+    "loading": "Učitavanje ocena...",
+    "error": "Ocene nije moguće učitati.",
+    "empty": "Korisnik {{name}} još nema ocena.",
+    "pagination": "Strane ocena",
+    "pageOutOfRange": "Na ovoj strani nema ocena."
+  }
 }
